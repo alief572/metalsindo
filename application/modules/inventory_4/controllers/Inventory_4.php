@@ -1420,9 +1420,7 @@ class Inventory_4 extends Admin_Controller
 				}
 			}
 			if ($ENABLE_MANAGE) {
-				if ($id_bentuk != 'B2000001') {
-					$action .= '<a class="btn btn-success btn-sm edit" href="javascript:void(0)" title="Edit" data-id_inventory3="' . $record->id_category3 . '"><i class="fa fa-edit"></i></a> ';
-				}
+				$action .= '<a class="btn btn-success btn-sm edit" href="javascript:void(0)" title="Edit" data-id_inventory3="' . $record->id_category3 . '"><i class="fa fa-edit"></i></a> ';
 			}
 			if ($ENABLE_DELETE) {
 				$action .= '<a class="btn btn-danger btn-sm delete" href="javascript:void(0)" title="Delete" data-id_inventory3="' . $record->id_category3 . '"><i class="fa fa-trash"></i></a>';
