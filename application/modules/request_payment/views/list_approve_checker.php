@@ -10,6 +10,7 @@ $count_expense = 0;
 $count_periodik = 0;
 $count_pembayaran_po = 0;
 $count_direct_payment = 0;
+$count_invoice_po = 0;
 
 foreach ($data as $item) :
     if ($item->tipe == 'transportasi') {
@@ -30,6 +31,9 @@ foreach ($data as $item) :
     }
     if ($item->tipe == 'direct_payment') {
         $count_direct_payment += 1;
+    }
+    if ($item->tipe == 'po') {
+        $count_invoice_po += 1;
     }
 endforeach;
 ?>
@@ -103,6 +107,17 @@ endforeach;
                     </div>
                     <div class="panel-footer w-100">
                         <button type="button" class="btn btn-sm btn-primary btn_view_req" style="width: 100%;" data-val="direct_payment"><i class="fa fa-eye"></i> View</button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4" style="margin-top: 2vh;">
+                <div class="panel panel-default">
+                    <div class="panel-heading" style="background:#8e44ad; color:#fff;">Pembayaran Invoice PO</div>
+                    <div class="panel-body">
+                        <h2><?= $count_invoice_po ?></h2>
+                    </div>
+                    <div class="panel-footer w-100">
+                        <button type="button" class="btn btn-sm btn-primary btn_view_req" style="width: 100%;" data-val="invoice_po"><i class="fa fa-eye"></i> View</button>
                     </div>
                 </div>
             </div>
@@ -570,6 +585,74 @@ endforeach;
                 </tbody>
             </table>
         </div>
+        <!-- Panel Pembayaran Invoice PO (tipe='po') — dari modul Receive Invoice terpadu -->
+        <div class="col-md-12 list_invoice_po" style="display: none;">
+            <h2>Pembayaran Invoice PO</h2>
+            <p class="text-muted">Request Payment yang terbentuk otomatis dari
+                <a href="<?= base_url('purchase_order_payment') ?>" target="_blank">Receive Invoice</a>
+                (DP, Incoming, Progress). Invoice dapat diperbaiki di modul asal jika ditolak.
+            </p>
+            <table class="table table-bordered" id="table_invoice_po" width="100%">
+                <thead>
+                    <tr>
+                        <th class="text-center">No. Dokumen</th>
+                        <th class="text-center">No. Invoice</th>
+                        <th class="text-center">Request By</th>
+                        <th class="text-center">Tanggal</th>
+                        <th class="text-center">Keperluan</th>
+                        <th class="text-center">Tipe</th>
+                        <th class="text-right">Nilai Pengajuan</th>
+                        <th class="text-center">Tanggal Pembayaran</th>
+                        <th class="text-center">Status</th>
+                        <th class="text-center" width="130">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php
+                    foreach ($data as $item_inv_po) :
+                        if ($item_inv_po->tipe !== 'po') continue;
+
+                        $no_invoice_po = !empty($item_inv_po->no_invoice) ? $item_inv_po->no_invoice
+                            : (isset($list_no_invoice[$item_inv_po->no_doc]) ? $list_no_invoice[$item_inv_po->no_doc] : '-');
+
+                        // Status: cek app_checker dan sts_reject
+                        $is_waiting = ($item_inv_po->app_checker === null && $item_inv_po->status == 0);
+                        $is_rejected = ($item_inv_po->sts_reject == '1');
+
+                        echo '<tr>';
+                        echo '<td>' . htmlspecialchars($item_inv_po->no_doc) . '</td>';
+                        echo '<td>' . htmlspecialchars($no_invoice_po) . '</td>';
+                        echo '<td>' . htmlspecialchars($item_inv_po->nama) . '</td>';
+                        echo '<td>' . $item_inv_po->tgl_doc . '</td>';
+                        echo '<td>' . htmlspecialchars($item_inv_po->keperluan) . '</td>';
+                        echo '<td><span class="label" style="background:#8e44ad">Pembayaran PO</span></td>';
+                        echo '<td class="text-right">' . number_format($item_inv_po->jumlah, 0, ',', '.') . '</td>';
+                        echo '<td class="text-center">' . ($item_inv_po->tanggal ?: '-') . '</td>';
+                        echo '<td class="text-center">';
+                        if ($is_rejected) {
+                            echo '<label class="label label-danger">Rejected</label>';
+                        } elseif ($is_waiting) {
+                            echo '<label class="label label-info">Waiting Checker</label>';
+                        } else {
+                            echo '<label class="label label-default">' . $item_inv_po->status . '</label>';
+                        }
+                        echo '</td>';
+                        echo '<td class="text-center">';
+                        if ($ENABLE_MANAGE && $is_waiting) :
+                            echo '<a href="' . base_url($this->uri->segment(1) . '/approval_payment_checker/?type=po&id=' . $item_inv_po->id) . '"
+                                class="btn btn-primary btn-sm"><i class="fa fa-check-square-o"></i> Approve</a> ';
+                        endif;
+                        // Link ke modul Receive Invoice untuk lihat/perbaiki
+                        echo '<a href="' . base_url('purchase_order_payment') . '" target="_blank"
+                            class="btn btn-sm btn-info" title="Lihat di Receive Invoice">
+                            <i class="fa fa-external-link"></i></a>';
+                        echo '</td>';
+                        echo '</tr>';
+                    endforeach;
+                    ?>
+                </tbody>
+            </table>
+        </div>
         <!-- </div> -->
     </div>
 
@@ -613,6 +696,8 @@ endforeach;
         $('#table_expense').dataTable();
         $('#table_periodik').dataTable();
         $('#table_pembayaran_po').dataTable();
+        $('#table_invoice_po').dataTable();
+        $('#table_direct_payment').dataTable();
     })
 
     $(document).on("click", ".btn_view_req", function() {
@@ -661,6 +746,15 @@ endforeach;
             $(".list_expense").hide();
             $(".list_periodik").hide();
             $(".list_pembayaran_po").hide();
+            $(".list_invoice_po").hide();
+        }
+        if (val == "invoice_po") {
+            $(".list_transportasi").hide();
+            $(".list_kasbon").hide();
+            $(".list_expense").hide();
+            $(".list_periodik").hide();
+            $(".list_pembayaran_po").hide();
+            $(".list_direct_payment").hide();
         }
     });
 

@@ -1,117 +1,57 @@
-<div class="row">
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Nomor PO</label>
-            <input type="text" name="nomor_po" id="" class="form-control form-control-sm nomor_po" value="<?= $data_invoice['id'] ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Nama Supplier</label>
-            <input type="text" name="nm_supplier" id="" class="form-control form-control-sm" value="<?= $data_invoice['nm_supplier'] ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Receive Invoice Date</label>
-            <input type="date" name="invoice_date" id="" class="form-control form-control-sm" value="<?= $data_invoice['invoice_date'] ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Persentase DP (%)</label>
-            <input type="number" name="persen_dp" id="" class="form-control form-control-sm persen_dp" step="0.01" value="<?= number_format($data_invoice['persen_dp'], 2) ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Invoice Date</label>
-            <input type="date" name="invoice_date_real" id="" class="form-control form-control-sm invoice_date_real" value="<?= $data_invoice['invoice_date_real'] ?>" reaodnly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">DPP</label>
-            <input type="text" name="total_pembelian" id="" class="form-control form-control-sm text-right total_pembelian" value="<?= number_format($data_invoice['total_pembelian'], 2) ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Nomor Invoice</label>
-            <input type="text" name="nomor_invoice" id="" class="form-control form-control-sm nomor_invoice" value="<?= $data_invoice['invoice_no'] ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Nilai PPn</label>
-            <input type="text" name="nilai_ppn" id="" class="form-control form-control-sm text-right auto_num nilai_ppn" value="<?= number_format($nilai_ppn, 2) ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Nilai Disc</label>
-            <input type="text" name="nilai_disc" id="" class="form-control form-control-sm text-right auto_num nilai_disc" value="<?= number_format($nilai_disc, 2) ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Value DP</label>
-            <input type="text" name="value_dp" id="" class="form-control form-control-sm text-right value_dp" value="<?= number_format($nilai_top) ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Currency</label>
-            <input type="text" name="currency" id="" class="form-control form-control-sm" value="<?= $data_invoice['curr'] ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Upload Invoice</label>
-            <input type="file" name="upload_invoice" id="" class="form-control form-control-sm upload_invoice">
-            <?php
-            if (file_exists($data_invoice['link_doc']) && $data_invoice['link_doc'] !== '' && $data_invoice['link_doc'] !== null) {
-                echo '<a href="' . base_url($data_invoice['link_doc']) . '" class="btn btn-sm btn-primary" target="_blank"><i class="fa fa-download"></i> Download</a>';
-            }
-            ?>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Kurs</label>
-            <input type="text" name="kurs" id="" class="form-control form-control-sm text-right auto_num" value="<?= number_format($data_invoice['kurs'], 2) ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <b>Informasi Bank :</b>
-        <div class="form-group">
-            <label for="">Bank</label>
-            <input type="text" name="bank" id="" class="form-control form-control-sm" placeholder="- Bank -" value="<?= $data_invoice['bank'] ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Nomor Faktur Pajak</label>
-            <input type="text" name="nomor_faktur_pajak" id="" class="form-control form-control-sm nomor_faktur_pajak" value="<?= $data_invoice['no_faktur_pajak'] ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">No. Bank</label>
-            <input type="text" name="no_bank" id="" class="form-control form-control-sm" placeholder="- No. Bank -" value="<?= $data_invoice['no_bank'] ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Tanggal Faktur Pajak</label>
-            <input type="date" name="tanggal_faktur_pajak" id="" class="form-control form-control-sm tanggal_faktur_pajak" value="<?= $data_invoice['tanggal_faktur_pajak'] ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6"></div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Nama</label>
-            <input type="text" name="nm_acc_bank" id="" class="form-control form-control-sm" placeholder="- Nama Acc Bank -" value="<?= $data_invoice['nm_acc_bank'] ?>" readonly>
-        </div>
-    </div>
+<!-- View detail invoice — dirender di dalam modal -->
+<?php
+$inv    = $invoice;
+$status = $inv['status'] ?? 'draft';
+$tipe   = $inv['tipe']   ?? '-';
+$src    = $inv['src']    ?? '-';
+
+$status_map = [
+    'draft'              => ['label' => 'Draft',              'cls' => 'default'],
+    'waiting_checker'    => ['label' => 'Waiting Checker',    'cls' => 'info'],
+    'waiting_management' => ['label' => 'Waiting Management', 'cls' => 'primary'],
+    'paid'               => ['label' => 'Paid',               'cls' => 'success'],
+    'rejected'           => ['label' => 'Rejected',           'cls' => 'danger'],
+];
+$st = $status_map[$status] ?? ['label' => $status, 'cls' => 'default'];
+?>
+
+<?php if ($status === 'rejected' && !empty($inv['reject_reason'])): ?>
+<div class="alert alert-danger">
+    <b>Request Payment Ditolak.</b> Alasan: <?= htmlspecialchars($inv['reject_reason']) ?><br>
+    <small>Klik <b>Edit</b> untuk memperbaiki dan mengirim ulang ke Checker.</small>
 </div>
+<?php endif; ?>
+
+<table class="table table-bordered table-condensed" style="margin-bottom:12px">
+    <tr><th width="40%">ID Invoice</th><td><?= $inv['id'] ?></td></tr>
+    <tr><th>Tipe</th><td><?= $tipe ?> / <?= strtoupper($src) ?></td></tr>
+    <tr><th>No. PO / Incoming</th><td><?= htmlspecialchars($inv['no_po']) ?></td></tr>
+    <tr><th>Supplier</th><td><?= htmlspecialchars($inv['nm_supplier']) ?></td></tr>
+    <tr><th>Tanggal Invoice</th><td><?= $inv['invoice_date'] ? date('d-m-Y', strtotime($inv['invoice_date'])) : '-' ?></td></tr>
+    <tr><th>Invoice Date (Supplier)</th><td><?= $inv['invoice_date_real'] ? date('d-m-Y', strtotime($inv['invoice_date_real'])) : '-' ?></td></tr>
+    <tr><th>Nomor Invoice</th><td><?= htmlspecialchars($inv['invoice_no']) ?></td></tr>
+    <tr><th>Nomor Faktur Pajak</th><td><?= htmlspecialchars($inv['no_faktur_pajak']) ?></td></tr>
+    <tr><th>Tanggal Faktur Pajak</th><td><?= $inv['tanggal_faktur_pajak'] ? date('d-m-Y', strtotime($inv['tanggal_faktur_pajak'])) : '-' ?></td></tr>
+    <tr><th>Bank</th><td><?= htmlspecialchars($inv['bank'] . ' ' . $inv['no_bank'] . ($inv['nm_acc_bank'] ? ' a.n. ' . $inv['nm_acc_bank'] : '')) ?></td></tr>
+    <tr><th>Dokumen</th><td><?= $inv['link_doc'] ? '<a href="' . base_url($inv['link_doc']) . '" target="_blank">' . basename($inv['link_doc']) . '</a>' : 'Tidak ada' ?></td></tr>
+    <tr><th>Catatan</th><td><?= htmlspecialchars($inv['notes'] ?? '') ?></td></tr>
+</table>
+
+<h5>Rincian Nilai</h5>
+<table class="table table-bordered table-condensed">
+    <tr><th width="40%">Nilai (sebelum PPN)</th><td class="text-right"><?= number_format($inv['total_pembelian'], 2, ',', '.') ?></td></tr>
+    <tr><th>DPP <small>(Nilai × 11/12)</small></th><td class="text-right"><?= number_format($inv['dpp'], 2, ',', '.') ?></td></tr>
+    <tr><th>PPn <small>(12% × DPP)</small></th><td class="text-right"><?= number_format($inv['ppn_amount'], 2, ',', '.') ?></td></tr>
+    <tr><th><b>Nilai Invoice</b></th><td class="text-right"><b><?= $inv['curr'] ?> <?= number_format($inv['total_invoice'], 2, ',', '.') ?></b></td></tr>
+    <?php if ($inv['curr'] !== 'IDR' && $inv['kurs'] > 1): ?>
+    <tr><th>Kurs</th><td class="text-right"><?= number_format($inv['kurs'], 2, ',', '.') ?></td></tr>
+    <tr><th>Nilai Rupiah</th><td class="text-right">Rp <?= number_format($inv['total_invoice'] * $inv['kurs'], 0, ',', '.') ?></td></tr>
+    <?php endif; ?>
+</table>
+
+<h5>Status</h5>
+<table class="table table-bordered table-condensed">
+    <tr><th width="40%">Status Invoice</th><td><span class="label label-<?= $st['cls'] ?>"><?= $st['label'] ?></span></td></tr>
+    <tr><th>No. Request Payment</th><td><?= htmlspecialchars($inv['no_payment'] ?? '-') ?></td></tr>
+    <tr><th>No. Payment</th><td><?= htmlspecialchars($inv['rp_status'] === 'paid' ? ($inv['no_payment'] ?? '-') : '-') ?></td></tr>
+</table>

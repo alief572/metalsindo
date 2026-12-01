@@ -1,262 +1,141 @@
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-<input type="hidden" name="tipe_req" value="dp">
-<input type="hidden" name="id_top" value="<?= $id_top ?>">
+<!-- Form Receive Invoice DP — dirender di dalam modal -->
+<input type="hidden" name="tipe_req"    value="dp">
+<input type="hidden" name="src"         value="nm">
+<input type="hidden" name="id_supplier" value="<?= $get_supplier['id_suplier'] ?>">
+<input type="hidden" name="nm_supplier" value="<?= htmlspecialchars($get_supplier['name_suplier']) ?>">
+<input type="hidden" name="id_top"      value="<?= $id_top ?>">
+<input type="hidden" name="persen_top"  value="<?= $persen_top ?>">
+<input type="hidden" name="cur_code"    value="<?= $cur ?>">
+
 <div class="row">
-    <div class="col-md-6">
+    <!-- Kiri -->
+    <div class="col-sm-6">
         <div class="form-group">
-            <label for="">Nomor PO</label>
-            <input type="text" name="nomor_po" id="" class="form-control form-control-sm nomor_po" value="<?= $data_po['no_surat'] ?>" readonly>
+            <label>Nomor PO</label>
+            <input type="text" name="nomor_po" class="form-control input-sm" readonly
+                value="<?= htmlspecialchars($data_po['no_surat']) ?>">
+        </div>
+        <div class="form-group">
+            <label>Supplier</label>
+            <input type="text" class="form-control input-sm" readonly
+                value="<?= htmlspecialchars($get_supplier['name_suplier']) ?>">
+        </div>
+        <div class="form-group">
+            <label>Currency</label>
+            <input type="text" name="currency" class="form-control input-sm" readonly value="<?= $cur ?>">
+        </div>
+        <div class="form-group">
+            <label>Kurs</label>
+            <input type="text" name="kurs" class="form-control input-sm text-right" readonly
+                value="<?= number_format($kurs, 2, ',', '.') ?>">
+        </div>
+        <div class="form-group">
+            <label>Persen Termin DP</label>
+            <input type="text" class="form-control input-sm" readonly
+                value="<?= $persen_top ?>% — <?= htmlspecialchars($get_top['keterangan']) ?>">
+        </div>
+        <div class="form-group">
+            <label>Total PO (sebelum PPN)</label>
+            <input type="text" class="form-control input-sm text-right" readonly
+                value="<?= $cur ?> <?= number_format($data_po['hargatotal'], 2, ',', '.') ?>">
         </div>
     </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Nama Supplier</label>
-            <input type="text" name="nm_supplier" id="" class="form-control form-control-sm" value="<?= $get_supplier['name_suplier'] ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Receive Invoice Date <span class="text-red">*</span></label>
-            <input type="date" name="invoice_date" id="" class="form-control form-control-sm" required>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Persentase DP (%)</label>
-            <input type="number" name="persen_dp" id="" class="form-control form-control-sm persen_dp" step="0.01" value="<?= number_format($get_top->progress, 2) ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Invoice Date <span class="text-red">*</span></label>
-            <input type="date" name="invoice_date_real" id="" class="form-control form-control-sm invoice_date_real change_tgl_faktur_pajak" required>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">DPP</label>
-            <input type="text" name="total_pembelian" id="" class="form-control form-control-sm text-right total_pembelian" value="<?= number_format($get_total_po['ttl_po'], 2) ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Nomor Invoice <span class="text-red">*</span></label>
-            <input type="text" name="nomor_invoice" id="" class="form-control form-control-sm nomor_invoice" required>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Nilai PPn</label>
-            <input type="text" name="nilai_ppn" id="" class="form-control form-control-sm text-right auto_num nilai_ppn" value="<?= number_format($nilai_ppn, 2) ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Nilai Disc</label>
-            <input type="text" name="nilai_disc" id="" class="form-control form-control-sm text-right auto_num nilai_disc" value="<?= number_format($nilai_disc, 2) ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Value DP</label>
-            <input type="text" name="value_dp" id="" class="form-control form-control-sm text-right value_dp" value="<?= number_format($get_top->nilai) ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Currency</label>
-            <input type="text" name="currency" id="" class="form-control form-control-sm" value="<?= $data_po['matauang'] ?>" readonly>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Upload Invoice <span class="text-red">*</span></label>
-            <input type="file" name="upload_invoice" id="" class="form-control form-control-sm upload_invoice" required>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Kurs <span class="text-red">*</span></label>
-            <input type="text" name="kurs" id="" class="form-control form-control-sm text-right auto_num" value="1" required>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <b>Informasi Bank :</b>
-        <div class="form-group">
-            <label for="">Bank</label>
-            <input type="text" name="bank" id="" class="form-control form-control-sm" placeholder="- Bank -" value="<?= $get_supplier['name_bank'] ?>">
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Nomor Faktur Pajak <span class="text-red">*</span></label>
-            <input type="text" name="nomor_faktur_pajak" id="" class="form-control form-control-sm nomor_faktur_pajak" required>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">No. Bank</label>
-            <input type="text" name="no_bank" id="" class="form-control form-control-sm" placeholder="- No. Bank -" value="<?= $get_supplier['no_rekening'] ?>">
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Tanggal Faktur Pajak</label>
-            <input type="date" name="tanggal_faktur_pajak" id="" class="form-control form-control-sm tanggal_faktur_pajak" readonly>
-        </div>
-    </div>
-    <div class="col-md-6"></div>
-    <div class="col-md-6">
-        <div class="form-group">
-            <label for="">Nama</label>
-            <input type="text" name="nm_acc_bank" id="" class="form-control form-control-sm" placeholder="- Nama Acc Bank -" value="<?= $get_supplier['nama_rekening'] ?>">
-        </div>
-    </div>
-    <br>
-    <!-- <div class="col-md-12">
-        <h4>Jurnal Receive Invoice DP</h4>
-        <table class="table table-bordered">
-            <thead>
-                <tr>
-                    <th class="text-center">Tanggal Jurnal</th>
-                    <th class="text-center">Company</th>
-                    <th class="text-center">Divisi</th>
-                    <th class="text-center">COA</th>
-                    <th class="text-center">Deskripsi</th>
-                    <th class="text-center">Debit</th>
-                    <th class="text-center">Kredit</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php
-                // print_r($hasil_jurnal);
-                // exit;
-                $ttl_debit = 0;
-                $ttl_kredit = 0;
-                if (isset($hasil_jurnal) && !empty($hasil_jurnal)) {
-                    $no_jurnal = 0;
-                    foreach ($hasil_jurnal as $item_jurnal) {
-                        $no_jurnal++;
 
-                        echo '<tr>';
-
-                        echo '<td class="text-center">';
-                        echo date('d F Y', strtotime($item_jurnal['tanggal_jurnal']));
-                        echo '<input type="hidden" name="jurnal[' . $no_jurnal . '][tanggal_jurnal]" value="' . $item_jurnal['tanggal_jurnal'] . '">';
-                        echo '</td>';
-
-                        echo '<td class="text-center">';
-                        echo $item_jurnal['nm_company'];
-                        echo '<input type="hidden" name="jurnal[' . $no_jurnal . '][id_company]" value="' . $item_jurnal['id_company'] . '">';
-                        echo '<input type="hidden" name="jurnal[' . $no_jurnal . '][nm_company]" value="' . $item_jurnal['nm_company'] . '">';
-                        echo '</td>';
-
-                        echo '<td class="text-center">';
-                        echo $item_jurnal['nm_div'];
-                        echo '<input type="hidden" name="jurnal[' . $no_jurnal . '][id_divisi]" value="' . $item_jurnal['id_div'] . '">';
-                        echo '<input type="hidden" name="jurnal[' . $no_jurnal . '][nm_divisi]" value="' . $item_jurnal['nm_div'] . '">';
-                        echo '</td>';
-
-                        echo '<td class="text-left">';
-                        echo $item_jurnal['nm_coa'];
-                        echo '<input type="hidden" name="jurnal[' . $no_jurnal . '][id_coa]" value="' . $item_jurnal['id_coa'] . '">';
-                        echo '<input type="hidden" name="jurnal[' . $no_jurnal . '][nm_coa]" value="' . $item_jurnal['nm_coa'] . '">';
-                        echo '</td>';
-
-                        echo '<td class="text-left">';
-                        echo $item_jurnal['deskripsi'];
-                        echo '<input type="hidden" name="jurnal[' . $no_jurnal . '][deskripsi]" value="' . $item_jurnal['deskripsi'] . '">';
-                        echo '</td>';
-
-                        echo '<td class="text-right">';
-                        echo number_format($item_jurnal['debit']);
-                        echo '<input type="hidden" name="jurnal[' . $no_jurnal . '][debit]" value="' . $item_jurnal['debit'] . '">';
-                        echo '</td>';
-
-                        echo '<td class="text-right">';
-                        echo number_format($item_jurnal['kredit']);
-                        echo '<input type="hidden" name="jurnal[' . $no_jurnal . '][kredit]" value="' . $item_jurnal['kredit'] . '">';
-                        echo '</td>';
-
-                        echo '</tr>';
-
-                        $ttl_debit += $item_jurnal['debit'];
-                        $ttl_kredit += $item_jurnal['kredit'];
-                    }
-                }
-                ?>
-            </tbody>
-            <tfoot>
-                <tr>
-                    <th class="text-center" colspan="5">Balancing</th>
-                    <th class="text-right"><?= number_format($ttl_debit) ?></th>
-                    <th class="text-right"><?= number_format($ttl_kredit) ?></th>
-                </tr>
-            </tfoot>
-        </table>
-    </div> -->
+    <!-- Kanan: nilai termin & pajak (readonly, kalkulasi otomatis) -->
+    <div class="col-sm-6">
+        <div class="form-group">
+            <label>Nilai DP <small class="text-muted">(<?= $persen_top ?>% × Total PO)</small></label>
+            <input type="text" id="nilai_top_dp" class="form-control input-sm text-right" readonly
+                value="<?= number_format($nilai_top, 2, ',', '.') ?>">
+            <input type="hidden" name="nilai_net" value="<?= $nilai_top ?>">
+        </div>
+        <div class="form-group">
+            <label>DPP <small class="text-muted">(Nilai × 11/12)</small></label>
+            <input type="text" class="form-control input-sm text-right" readonly
+                value="<?= number_format($dpp, 2, ',', '.') ?>">
+        </div>
+        <div class="form-group">
+            <label>PPn <small class="text-muted">(12% × DPP)</small></label>
+            <input type="text" class="form-control input-sm text-right" readonly
+                value="<?= number_format($ppn, 2, ',', '.') ?>">
+        </div>
+        <div class="form-group">
+            <label><b>Nilai Invoice (DPP + PPn)</b></label>
+            <input type="text" class="form-control input-sm text-right" readonly
+                style="font-weight:bold; background:#f9f9f9"
+                value="<?= $cur ?> <?= number_format($inv, 2, ',', '.') ?>">
+        </div>
+        <?php if ($cur !== 'IDR'): ?>
+        <div class="form-group">
+            <label>Nilai Rupiah</label>
+            <input type="text" class="form-control input-sm text-right" readonly
+                value="Rp <?= number_format($inv * $kurs, 0, ',', '.') ?>">
+        </div>
+        <?php endif; ?>
+    </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script src="<?= base_url('assets/js/autoNumeric.js') ?>"></script>
+<hr>
+<h5>Informasi Invoice Supplier</h5>
+<div class="row">
+    <div class="col-sm-6">
+        <div class="form-group">
+            <label>Receive Invoice Date *</label>
+            <input type="date" name="invoice_date" class="form-control input-sm" required
+                value="<?= date('Y-m-d') ?>">
+        </div>
+        <div class="form-group">
+            <label>Invoice Date (di invoice supplier) *</label>
+            <input type="date" name="invoice_date_real" class="form-control input-sm" required
+                value="<?= date('Y-m-d') ?>">
+        </div>
+        <div class="form-group">
+            <label>Nomor Invoice *</label>
+            <input type="text" name="nomor_invoice" class="form-control input-sm" required>
+        </div>
+        <div class="form-group">
+            <label>Nomor Faktur Pajak *</label>
+            <input type="text" name="nomor_faktur_pajak" class="form-control input-sm" required>
+        </div>
+        <div class="form-group">
+            <label>Tanggal Faktur Pajak</label>
+            <input type="date" name="tanggal_faktur_pajak" class="form-control input-sm">
+        </div>
+        <div class="form-group">
+            <label>Upload Invoice *</label>
+            <input type="file" name="upload_invoice" class="form-control input-sm" required>
+        </div>
+    </div>
+    <div class="col-sm-6">
+        <div class="form-group">
+            <label>Bank</label>
+            <input type="text" name="bank" class="form-control input-sm" required
+                value="<?= htmlspecialchars($get_supplier['bank_name'] ?? '') ?>">
+        </div>
+        <div class="form-group">
+            <label>No. Rekening</label>
+            <input type="text" name="no_bank" class="form-control input-sm" required
+                value="<?= htmlspecialchars($get_supplier['no_rekening'] ?? '') ?>">
+        </div>
+        <div class="form-group">
+            <label>Nama Pemilik Rekening</label>
+            <input type="text" name="nm_acc_bank" class="form-control input-sm" required
+                value="<?= htmlspecialchars($get_supplier['name_suplier']) ?>">
+        </div>
+        <div class="form-group">
+            <label>Tanggal Pembayaran *</label>
+            <input type="date" name="tgl_bayar" class="form-control input-sm" required
+                value="<?= date('Y-m-d') ?>">
+        </div>
+        <div class="form-group">
+            <label>Catatan</label>
+            <textarea name="notes" class="form-control input-sm" rows="2"></textarea>
+        </div>
+    </div>
+</div>
 
-<script>
-    $(document).ready(function() {
-        $('.auto_num').autoNumeric('init');
-
-        $('.select2_modal').select2({
-            width: '100%',
-            dropdownParent: $('#dialog-popup')
-        });
-    });
-
-    $(document).on('change', '.persen_dp', function() {
-        var total_pembelian = $('.total_pembelian').val();
-        if (total_pembelian == '' || total_pembelian == null) {
-            total_pembelian = 0;
-        } else {
-            total_pembelian = total_pembelian.split(',').join('');
-            total_pembelian = parseFloat(total_pembelian);
-        }
-        var nilai_disc = $('.nilai_disc').val();
-        if (nilai_disc == '' || nilai_disc == null) {
-            nilai_disc = 0;
-        } else {
-            nilai_disc = nilai_disc.split(',').join('');
-            nilai_disc = parseFloat(nilai_disc);
-        }
-        var persen_dp = parseFloat($(this).val());
-
-        var value_dp = ((total_pembelian - nilai_disc) * persen_dp / 100);
-
-        $('.value_dp').val(value_dp.toLocaleString());
-    });
-
-    $(document).on('change', '.value_dp', function() {
-        var total_pembelian = $('.total_pembelian').val();
-        if (total_pembelian == '' || total_pembelian == null) {
-            total_pembelian = 0;
-        } else {
-            total_pembelian = total_pembelian.split(',').join('');
-            total_pembelian = parseFloat(total_pembelian);
-        }
-
-        var value_dp = $(this).val();
-        if (value_dp == '' || value_dp == null) {
-            value_dp = 0;
-        } else {
-            value_dp = value_dp.split(',').join('');
-            value_dp = parseFloat(value_dp);
-        }
-
-        var persen_dp = parseFloat((value_dp / total_pembelian) * 100);
-        $('.value_dp').val(value_dp.toLocaleString());
-        $('.persen_dp').val(persen_dp.toFixed(2));
-    });
-
-    $(document).on('change', '.change_tgl_faktur_pajak', function() {
-        var invoice_date = $(this).val();
-
-        $('.tanggal_faktur_pajak').val(invoice_date);
-    });
-</script>
+<div class="alert alert-info" style="margin-top:8px">
+    <i class="fa fa-info-circle"></i>
+    Setelah disimpan, <b>Request Payment otomatis dibuat</b> dan langsung masuk ke antrian
+    <a href="<?= base_url('request_payment/list_approve_checker') ?>" target="_blank">Checker</a>.
+</div>
