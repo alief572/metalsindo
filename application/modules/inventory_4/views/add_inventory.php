@@ -45,7 +45,10 @@
 								<label for="customer">Spesifikasi</label>
 							</div>
 							<div class="col-md-6">
-								<input type="text" class="form-control" id="nm_inventory" required name="hd1[1][nm_inventory]" placeholder="Spesifikasi">
+								<select id="id_spesifikasi" name="hd1[1][id_spesifikasi]" class="form-control">
+									<option value="">-- Pilih Type Alloy dulu --</option>
+								</select>
+								<input type="hidden" id="nm_inventory" name="hd1[1][nm_inventory]" value="">
 							</div>
 						</div>
 						<div class="form-group row">
@@ -293,6 +296,33 @@
 		cariAlloy();
 	});
 
+	$(function() {
+		$('#id_spesifikasi').chosen({ width: '100%', search_contains: true, no_results_text: 'Spesifikasi tidak ditemukan' });
+	});
+	function load_spek(c2, keep) {
+		var $s = $('#id_spesifikasi');
+		if (!c2) {
+			$s.html('<option value="">-- Pilih Type Alloy dulu --</option>').trigger('chosen:updated');
+			$('#nm_inventory').val('');
+			return;
+		}
+		$.getJSON(siteurl + 'inventory_4/sheet_opsi', { level: 'spek', parent: c2, keep: keep || '' }, function(list) {
+			var h = '<option value="">-- Pilih Spesifikasi --</option>';
+			$.each(list, function(i, o) {
+				h += '<option value="' + o.id + '">' + $('<div>').text(o.nama).html() + '</option>';
+			});
+			window._spekLoading = true;
+			$s.html(h).val(keep || '').trigger('chosen:updated').trigger('change');
+			window._spekLoading = false;
+		});
+	}
+	$(document).on('change', '#inventory_3', function() {
+		load_spek($(this).val(), '');
+	});
+	$(document).on('change', '#id_spesifikasi', function() {
+		$('#nm_inventory').val($(this).val() ? $.trim($(this).find('option:selected').text()) : '');
+		cariNama();
+	});
 	var base_url = '<?php echo base_url(); ?>';
 	var active_controller = '<?php echo ($this->uri->segment(1)); ?>';
 
@@ -697,7 +727,7 @@
 		function eqData(extra) {
 			return $.extend({
 				self:      '',
-				id_spek:   '',
+id_spek: $('#id_spesifikasi').val() || '',
 				thickness: $('#thickness').val() || '',
 				is_sheet:  '0',
 				manual:    manual,

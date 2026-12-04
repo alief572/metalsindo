@@ -83,6 +83,15 @@ class Inventory_4 extends Admin_Controller
 		$is_roll     = ($row0->id_bentuk === 'B2000001');
 		$eq          = $is_roll ? $this->Inventory_4_model->eq_saved($id) : array('manual' => array(), 'exclude' => array());
 
+
+		$sid_edit = (string) ($row0->id_spesifikasi ?? '');
+		if ($sid_edit === '') { // ROLL lama: cocokkan otomatis lewat nama spesifikasi
+			$m = $this->db->get_where('ms_spesifikasi', array('id_category2' => $row0->id_category2, 'nama' => $row0->spek, 'deleted' => 0))->row();
+			if ($m) {
+				$sid_edit = (string) $m->id_spesifikasi;
+			}
+		}
+
 		$data = [
 			'inventory_1' => $inventory_1,
 			'inventory_2' => $inventory_2,
@@ -98,7 +107,7 @@ class Inventory_4 extends Admin_Controller
 			'id_supplier' => $id_supplier,
 			'dt_suplier' => $dt_suplier,
 			'eq'             => $eq,
-			'id_spesifikasi' => (string)($row0->id_spesifikasi ?? ''),
+			'id_spesifikasi' => $sid_edit,
 			'thickness'      => (string)($row0->thickness ?? ''),
 		];
 		$this->template->set('results', $data);
@@ -342,6 +351,14 @@ class Inventory_4 extends Admin_Controller
 		$post = $this->input->post();
 		$session = $this->session->userdata('app_session');
 		$code = $this->Inventory_4_model->generate_id();
+		$h1v     = isset($_POST['hd1']['1']) ? $_POST['hd1']['1'] : array();
+		$sid     = isset($h1v['id_spesifikasi']) ? trim((string) $h1v['id_spesifikasi']) : '';
+		$spekRow = $this->Inventory_4_model->get_spesifikasi($sid);
+		$errSpek = $sid === '' || !$spekRow ? 'Spesifikasi wajib dipilih.' : $this->Inventory_4_model->validasi_hierarki($h1v['inventory_1'], $h1v['inventory_2'], $h1v['inventory_3'], $sid, null);
+		if ($errSpek) {
+			echo json_encode(array('pesan' => $errSpek, 'code' => $h1v['id_bentuk'], 'status' => 0));
+			return;
+		}
 		$this->db->trans_begin();
 		$id_bentuk = $_POST['hd1']['1']['id_bentuk'];
 		$numb1 = 0;
@@ -378,7 +395,8 @@ class Inventory_4 extends Admin_Controller
 				'id_type'		        => $h1['inventory_1'],
 				'id_category1'		    => $h1['inventory_2'],
 				'id_category2'		    => $h1['inventory_3'],
-				'spek'		        	=> $h1['nm_inventory'],
+				'spek'		        	=> $spekRow->nama,
+				'id_spesifikasi'		=> $h1['id_spesifikasi'],
 				'maker'		        	=> $supplier,
 				'density'		        => $h1['density'],
 				'hardness'		        => $h1['hardness'],
@@ -495,6 +513,15 @@ class Inventory_4 extends Admin_Controller
 		$post = $this->input->post();
 		$session = $this->session->userdata('app_session');
 		$code = $this->Inventory_4_model->generate_id();
+		$h1v     = isset($_POST['hd1']['1']) ? $_POST['hd1']['1'] : array();
+		$sid     = isset($h1v['id_spesifikasi']) ? trim((string) $h1v['id_spesifikasi']) : '';
+		$oldrow  = $this->db->get_where('ms_inventory_category3', array('id_category3' => $h1v['id_category3']))->row();
+		$spekRow = $this->Inventory_4_model->get_spesifikasi($sid);
+		$errSpek = $sid === '' || !$spekRow ? 'Spesifikasi wajib dipilih.' : $this->Inventory_4_model->validasi_hierarki($h1v['inventory_1'], $h1v['inventory_2'], $h1v['inventory_3'], $sid, $oldrow);
+		if ($errSpek) {
+			echo json_encode(array('pesan' => $errSpek, 'code' => $h1v['id_bentuk'], 'status' => 0));
+			return;
+		}
 		$this->db->trans_begin();
 		$id = $_POST['hd1']['1']['id_category3'];
 		$id_bentuk = $_POST['hd1']['1']['id_bentuk'];
@@ -516,7 +543,8 @@ class Inventory_4 extends Admin_Controller
 				'id_type'		        => $h1['inventory_1'],
 				'id_category1'		    => $h1['inventory_2'],
 				'id_category2'		    => $h1['inventory_3'],
-				'spek'		        	=> $h1['nm_inventory'],
+				'spek'		        	=> $spekRow->nama,
+				'id_spesifikasi'		=> $h1['id_spesifikasi'],
 				'maker'		        	=> $h1['maker'],
 				'negara'		        => $h1['maker'],
 				'density'		        => $h1['density'],
@@ -1142,7 +1170,7 @@ class Inventory_4 extends Admin_Controller
 		$manual = $M->filter_ids($this->post_ids('manual'), $self);
 		$excl = $M->filter_ids($this->post_ids('excl'), $self);
 		$res = $M->eq_calc($self, (string) $this->input->post('id_spek'), $thick, $is_sheet, $manual, $excl);
-		$c = $M->eq_cari($self, $res['ids'], (string) $this->input->post('q'));
+		$c = $M->eq_cari($self, $res['ids'], (string) $this->input->post('q'), $thick);
 		if (!$c['list']) {
 			echo '<div class="text-muted">Tidak ada material lain yang cocok.</div>';
 			return;
@@ -1166,8 +1194,8 @@ class Inventory_4 extends Admin_Controller
 			. ($sp ? '<b>' . html_escape($sp->nama) . '</b>' : 'belum dipilih') . '), lalu <b>2) Thickness sama</b>'
 			. ($thickness !== '' && $thickness !== null ? ' (' . html_escape($thickness) . ' mm)' : ' (isi Thickness dulu)') . '. Maker tidak menjadi syarat. '
 			. ($is_sheet ? 'Untuk Sheet, <b>Roll</b> dengan spesifikasi dan thickness yang sama juga ekuivalen karena Roll dapat menjadi Sheet. ' : 'Sheet tidak ekuivalen dengan Roll. ')
-			. 'Ditemukan ' . count($res['list']) . ' material (relasi manual dua arah dan berantai: A=B dan B=C berarti A=C)'
-			. ($editable ? '. Semua material pada daftar ini bisa dihapus, dan material lain bisa ditambahkan.' : '.') . '</p>';
+			. 'Ditemukan ' . count($res['list']) . ' material (relasi manual dua arah dan berantai: A=B dan B=C berarti A=C). Material dengan thickness berbeda tidak ditampilkan'
+			. ($editable ? '. Semua material pada daftar ini bisa dihapus, dan material lain dengan thickness yang sama bisa ditambahkan.' : '.') . '</p>';
 		if (!$res['list']) {
 			return $h . '<div class="well well-sm text-center">Tidak ada material lain dengan spesifikasi sama dan thickness sama</div>';
 		}

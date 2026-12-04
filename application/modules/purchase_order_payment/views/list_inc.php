@@ -94,9 +94,6 @@
             </td>
         </tr>
         <?php endforeach; ?>
-        <?php if (empty($list_inc_mat) && empty($list_inc_nm)): ?>
-        <tr><td colspan="7" class="text-center text-muted">Tidak ada incoming yang belum di-invoice.</td></tr>
-        <?php endif; ?>
         </tbody>
     </table>
 </div>
@@ -126,7 +123,7 @@ $(document).ready(function () {
     if (DataTable.isDataTable('.table_inc')) {
         $('.table_inc').DataTable().destroy();
     }
-    var tblInc = $('.table_inc').DataTable({ order: [[4, 'desc']] });
+    var tblInc = $('.table_inc').DataTable({ order: [[4, 'desc']], language: { emptyTable: 'Tidak ada incoming yang belum di-invoice.' } });
 
     $('.filter_inc_btn').on('click', function () {
         window._incFilterSupp = $('#filter_supp_inc').val() || '';

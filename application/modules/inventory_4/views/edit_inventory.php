@@ -82,7 +82,10 @@ if ($inven->spek != '') {
 								<input type="text" class="form-control" id="hd1[1][id_category3]" required name="hd1[1][id_category3]" value='<?= $inven->id_category3 ?>' placeholder="Nama Bentuk">
 							</div>
 							<div class="col-md-6">
-								<input type="text" class="form-control" id="nm_inventory" required name="hd1[1][nm_inventory]" value='<?= $spesifikasi ?>' placeholder="Spesifikasi">
+								<select id="id_spesifikasi" name="hd1[1][id_spesifikasi]" class="form-control">
+									<option value="">-- Memuat... --</option>
+								</select>
+								<input type="hidden" id="nm_inventory" name="hd1[1][nm_inventory]" value='<?= $spesifikasi ?>'>
 							</div>
 						</div>
 						<div class="form-group row">
@@ -358,6 +361,36 @@ if ($inven->spek != '') {
 		cariAlloy();
 	});
 
+	$(function() {
+		$('#id_spesifikasi').chosen({ width: '100%', search_contains: true, no_results_text: 'Spesifikasi tidak ditemukan' });
+	});
+	function load_spek(c2, keep) {
+		var $s = $('#id_spesifikasi');
+		if (!c2) {
+			$s.html('<option value="">-- Pilih Type Alloy dulu --</option>').trigger('chosen:updated');
+			$('#nm_inventory').val('');
+			return;
+		}
+		$.getJSON(siteurl + 'inventory_4/sheet_opsi', { level: 'spek', parent: c2, keep: keep || '' }, function(list) {
+			var h = '<option value="">-- Pilih Spesifikasi --</option>';
+			$.each(list, function(i, o) {
+				h += '<option value="' + o.id + '">' + $('<div>').text(o.nama).html() + '</option>';
+			});
+			window._spekLoading = true;
+			$s.html(h).val(keep || '').trigger('chosen:updated').trigger('change');
+			window._spekLoading = false;
+		});
+	}
+	$(document).on('change', '#inventory_3', function() {
+		load_spek($(this).val(), '');
+	});
+	$(document).on('change', '#id_spesifikasi', function(e) {
+		$('#nm_inventory').val($(this).val() ? $.trim($(this).find('option:selected').text()) : '');
+		if (!window._spekLoading) { cariNama(); }
+	});
+	$(document).ready(function() {
+		load_spek(<?= json_encode($inven->id_category2) ?>, <?= json_encode($results['id_spesifikasi']) ?>);
+	});
 	var base_url = '<?php echo base_url(); ?>';
 	var active_controller = '<?php echo ($this->uri->segment(1)); ?>';
 
@@ -725,7 +758,7 @@ if ($inven->spek != '') {
 		function eqData(extra) {
 			return $.extend({
 				self:      SELF,
-				id_spek:   <?= json_encode($results['id_spesifikasi']) ?>,
+								id_spek:   $('#id_spesifikasi').val() || <?= json_encode($results['id_spesifikasi']) ?>,
 				thickness: <?= json_encode($results['thickness']) ?>,
 				is_sheet:  '0',
 				manual:    manual,

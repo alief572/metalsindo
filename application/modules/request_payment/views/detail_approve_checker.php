@@ -54,6 +54,15 @@ if ($type == 'expense') {
 	$bank_id = $header->bank;
 	$accnumber = $header->bank_number;
 	$accname = $header->bank_account;
+} elseif ($type == 'po') {
+	// Header = tr_invoice_po; $data_req_payment = baris request_payment
+	$keterangan = $data_req_payment['keperluan'] ?? '';
+	$no_doc = $header->id;
+	$tgl_doc = $header->invoice_date;
+
+	$bank_id = $header->bank;
+	$accnumber = $header->no_bank;
+	$accname = $header->nm_acc_bank;
 }
 
 ?>
@@ -108,10 +117,12 @@ if ($type == 'expense') {
 					<div class="col-md-6" style="margin-bottom: 1rem;">
 						<input type="text" name="date" class="form-control" readonly value="<?= $tgl_doc; ?>">
 					</div>
+<?php if ($type != 'po') : ?>
 					<div class="col-md-4 text-right" style="margin-bottom: 1rem;"><label for="" class="control-label">Reject Reason</label></div>
 					<div class="col-md-6" style="margin-bottom: 1rem;">
 						<input type="text" name="reject_reason" class="form-control reject_reason" value="">
 					</div>
+					<?php endif; ?>
 				</div>
 			</div>
 
@@ -495,6 +506,80 @@ if ($type == 'expense') {
 
 									</td>
 								</tr>
+							<?php elseif ($type == 'po') :
+								// Satu baris = satu invoice dari Receive Invoice (tr_invoice_po)
+								$gTotal += ($data_req_payment['jumlah'] + $data_req_payment['admin_bank']);
+								$kurs_po = (!empty($dtl->kurs) && $dtl->kurs > 0) ? $dtl->kurs : 1; ?>
+								<tr>
+									<td><?= $n; ?></td>
+									<td>-</td>
+									<td>
+										<?= htmlspecialchars('Pembayaran ' . $dtl->tipe . ' PO ' . $dtl->no_po); ?><br>
+										<small class="text-muted">
+											<?= htmlspecialchars($dtl->nm_supplier); ?><br>
+											No. Invoice: <?= htmlspecialchars($dtl->invoice_no); ?>
+										</small>
+									</td>
+									<td><?= $dtl->invoice_date; ?></td>
+									<td class="text-right"><?= number_format($dtl->total_invoice, 2); ?></td>
+									<td><?= $data_req_payment['currency']; ?></td>
+									<td class="text-left">
+										<table class="w-100">
+											<tr>
+												<td>DPP</td>
+												<td class="text-center" style="min-width: 50px;">:</td>
+												<td class="text-right">
+													<input type="text" class="form-control form-control-sm text-right" value="<?= number_format($dtl->dpp, 2) ?>" readonly>
+												</td>
+											</tr>
+											<tr>
+												<td>PPN</td>
+												<td class="text-center" style="min-width: 50px;">:</td>
+												<td class="text-right">
+													<input type="text" class="form-control form-control-sm text-right" value="<?= number_format($dtl->ppn_amount, 2) ?>" readonly>
+												</td>
+											</tr>
+											<tr>
+												<td>Kurs</td>
+												<td class="text-center" style="min-width: 50px;">:</td>
+												<td class="text-right">
+													<input type="text" class="form-control form-control-sm text-right" value="<?= number_format($kurs_po, 2) ?>" readonly>
+												</td>
+											</tr>
+											<tr>
+												<td>Nilai Pengajuan</td>
+												<td class="text-center" style="min-width: 50px;">:</td>
+												<td class="text-right">
+													<input type="text" class="form-control form-control-sm text-right" value="<?= number_format($data_req_payment['jumlah'], 2) ?>" readonly>
+												</td>
+											</tr>
+											<tr>
+												<td>Bank Charge</td>
+												<td class="text-center" style="min-width: 50px;">:</td>
+												<td class="text-right">
+													<input type="text" class="form-control form-control-sm text-right" value="<?= number_format($data_req_payment['admin_bank'], 2) ?>" readonly>
+												</td>
+											</tr>
+											<tr>
+												<td>Net Payment</td>
+												<td class="text-center" style="min-width: 50px;">:</td>
+												<td class="text-right">
+													<input type="text" class="form-control form-control-sm text-right" value="<?= number_format(($data_req_payment['jumlah'] + $data_req_payment['admin_bank']), 2) ?>" readonly>
+												</td>
+											</tr>
+										</table>
+									</td>
+									<td class="text-center">
+										<?php
+										if (!empty($dtl->link_doc) && file_exists('./' . $dtl->link_doc)) {
+											echo '<a href="' . base_url($dtl->link_doc) . '" target="_blank"><i class="fa fa-download"></i></a>';
+										}
+										?>
+									</td>
+									<td>
+										<input type="checkbox" checked value="<?= $dtl->id; ?>" name="item[<?= $n; ?>][id]" class="check_item" id="check_<?= $n; ?>">
+									</td>
+								</tr>
 							<?php endif;
 							if ($type == 'direct_payment') {
 							?>
@@ -564,7 +649,9 @@ if ($type == 'expense') {
 			<div class="col-md-12"></div>
 			<div class="">
 				<button type="button" class="btn btn-success btn-sm text-right pull-right" id="process"><i class="fa fa-save">&nbsp;</i>Process</button>
-				<button type="button" class="btn btn-danger btn-sm text-right pull-right" style="margin-right: 0.5em;" id="reject"><i class="fa fa-close">&nbsp;</i>Reject</button>
+<?php if ($type != 'po') : ?>
+	<button type="button" class="btn btn-danger btn-sm text-right pull-right" style="margin-right: 0.5em;" id="reject"><i class="fa fa-close">&nbsp;</i>Reject</button>
+<?php endif; ?>
 				<a href="<?= base_url($this->uri->segment(1) . '/list_approve_checker'); ?>" class="btn btn-default btn-sm pull-right" style="margin-right: 0.5em;"><i class="fa fa-reply">&nbsp;</i>Back</a>
 			</div>
 		</div>

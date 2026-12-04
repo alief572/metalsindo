@@ -275,6 +275,19 @@ class Request_payment extends Admin_Controller
 			$list_coa[$item_coa->no_perkiraan] = $item_coa->nama;
 		}
 
+				// Pembayaran Invoice PO (dari modul Receive Invoice / purchase_order_payment)
+		// request_payment.no_doc = tr_invoice_po.id
+		if (isset($type) && $type == 'po') {
+			$data = $this->db->get_where('tr_invoice_po', ['id' => $get_req_payment['no_doc']])->row();
+			if (empty($data) && !empty($get_req_payment['ids_inv'])) {
+				$data = $this->db->get_where('tr_invoice_po', ['id' => $get_req_payment['ids_inv']])->row();
+			}
+			if (empty($data)) {
+				show_error('Invoice PO untuk request payment ini tidak ditemukan.', 404);
+			}
+			$data_detail = [$data];
+		}
+
 		$this->template->set([
 			'type'		 => $type,
 			'header'	 => $data,
@@ -364,6 +377,19 @@ class Request_payment extends Admin_Controller
 		$get_coa = $this->db->get(DBACC . '.coa_master')->result();
 		foreach ($get_coa as $item_coa) {
 			$list_coa[$item_coa->no_perkiraan] = $item_coa->nama;
+		}
+
+		// Pembayaran Invoice PO (dari modul Receive Invoice / purchase_order_payment)
+		// request_payment.no_doc = tr_invoice_po.id
+		if (isset($type) && $type == 'po') {
+			$data = $this->db->get_where('tr_invoice_po', ['id' => $get_req_payment['no_doc']])->row();
+			if (empty($data) && !empty($get_req_payment['ids_inv'])) {
+				$data = $this->db->get_where('tr_invoice_po', ['id' => $get_req_payment['ids_inv']])->row();
+			}
+			if (empty($data)) {
+				show_error('Invoice PO untuk request payment ini tidak ditemukan.', 404);
+			}
+			$data_detail = [$data];
 		}
 
 		$this->template->set([
@@ -618,6 +644,10 @@ class Request_payment extends Admin_Controller
 		if ($Data['tipe'] == 'direct_payment') {
 			$header 	= $this->db->get_where('request_payment', ['no_doc' => $Data['no_doc'], 'tipe' => $Data['tipe']])->row_array();
 		}
+				if ($Data['tipe'] == 'po') {
+			// Request payment dari Receive Invoice: kolom ids tidak dipakai, cukup no_doc + tipe
+			$header 	= $this->db->get_where('request_payment', ['no_doc' => $Data['no_doc'], 'tipe' => $Data['tipe']])->row_array();
+		}
 		// $Id 		= $this->_getIdPayment(str_replace('/', '-', $Data['date']));
 
 		$no_coa_bank = explode(' - ', $header['bank_name']);
@@ -843,6 +873,30 @@ class Request_payment extends Admin_Controller
 				];
 				$Harga[] 		= $nilai;
 			}
+			
+			if ($Data['tipe'] == 'po') {
+				// Satu invoice = satu baris rincian. Nilai Rupiah diambil dari request_payment.
+				$dtl = $this->db->get_where('tr_invoice_po', ['id' => $detail['id']])->row();
+
+				$nilai = $header['jumlah'];
+
+				$ArrDetail[] 		= [
+					'id' 			=> $id_detail,
+					'payment_id' 	=> $Id,
+					'no_doc' 		=> $dtl->id,
+					'tgl_doc' 		=> $dtl->invoice_date,
+					'deskripsi' 	=> 'Pembayaran ' . $dtl->tipe . ' PO ' . $dtl->no_po . ' (' . $dtl->nm_supplier . ')',
+					'qty' 			=> '1',
+					'harga' 		=> $nilai,
+					'total' 		=> $nilai,
+					'keterangan' 	=> $dtl->notes,
+					'doc_file' 		=> $dtl->link_doc,
+					'coa' 			=> '',
+					'created_by' 	=> $this->auth->user_name(),
+					'created_on' 	=> date("Y-m-d h:i:s"),
+				];
+				$Harga[] 		= $nilai;
+			}
 
 			$id_detail++;
 		}
@@ -1000,6 +1054,19 @@ class Request_payment extends Admin_Controller
 
 				$this->db->update('request_payment', ['status' => '2'], ['id' => $data_request_payment['id']]);
 			}
+			
+			if ($Data['tipe'] == 'po') {
+				$this->db->insert_batch('payment_approve_details', $ArrDetail);
+
+				// Request payment selesai di Management (hilang dari daftar Management)
+				$this->db->update('request_payment', ['status' => '2'], ['no_doc' => $Data['no_doc'], 'tipe' => 'po']);
+
+				// Invoice: menunggu pembayaran
+				$this->db->update('tr_invoice_po', ['status' => 'waiting_payment'], [
+					'id' => $Data['no_doc'],
+					'status' => 'waiting_management'
+				]);
+			}
 		}
 
 		if ($this->db->trans_status() === FALSE) {
@@ -1055,6 +1122,14 @@ class Request_payment extends Admin_Controller
 					}
 					if ($post['tipe'] == "kasbon") {
 						$this->db->update('tr_kasbon', ['sts_reject' => 0, 'sts_reject_manage' => 0], ['no_doc' => $post['no_doc']]);
+					}
+					if ($post['tipe'] == "po") {
+						// Invoice PO (Receive Invoice): lolos Checker -> menunggu Management.
+						// Hanya invoice yang masih waiting_checker yang diubah.
+						$this->db->update('tr_invoice_po', ['status' => 'waiting_management'], [
+							'id' => $post['no_doc'],
+							'status' => 'waiting_checker'
+						]);
 					}
 				}
 			}
@@ -1553,9 +1628,17 @@ class Request_payment extends Admin_Controller
 		$this->template->render('list_return_approval');
 	}
 
+
+
 	public function reject_approval()
 	{
 		$post = $this->input->post();
+
+		// Receive Invoice (tipe po) tidak boleh di-reject (jurnal otomatis dibuat saat invoice disimpan)
+		if (isset($post['tipe']) && $post['tipe'] == 'po') {
+			echo json_encode(['save' => 0]);
+			return;
+		}
 
 		$this->db->trans_begin();
 
@@ -2538,6 +2621,106 @@ class Request_payment extends Admin_Controller
 		];
 		$result = $this->Request_payment_model->get_summary_cards($filters);
 		echo json_encode($result);
+	}
+
+	// ===== Dashboard Pembayaran (monitoring saja) =====
+	public function dashboard()
+	{
+		$this->auth->restrict($this->viewPermission);
+		$this->template->set('list_kategori', $this->Request_payment_model->dashboard_kategori_list());
+		$this->template->title('Dashboard Pembayaran');
+		$this->template->render('dashboard');
+	}
+
+	public function dashboard_data()
+	{
+		$this->auth->restrict($this->viewPermission);
+		$rows = $this->Request_payment_model->get_dashboard_rows(
+			$this->input->post('date_from'),
+			$this->input->post('date_to'),
+			$this->input->post('kategori')
+		);
+		echo json_encode(['rows' => $rows]);
+	}
+		public function dashboard_export()
+	{
+		$this->auth->restrict($this->viewPermission);
+
+		$date_from = $this->input->get('date_from');
+		$date_to   = $this->input->get('date_to');
+		$kategori  = $this->input->get('kategori');
+		$status    = $this->input->get('status');
+		$due       = $this->input->get('due'); // od = lewat tempo, sn = jatuh tempo <= 7 hari
+
+		$stn = [
+			'wc' => 'Waiting Checker', 'wm' => 'Waiting Management', 'mp' => 'Menunggu Pembayaran',
+			'sd' => 'Sudah Dibayar', 'rj' => 'Ditolak',
+		];
+		$today = strtotime(date('Y-m-d'));
+		$limit = strtotime('+7 days', $today);
+
+		$rows = [];
+		foreach ($this->Request_payment_model->get_dashboard_rows($date_from, $date_to, $kategori) as $r) {
+			if (!empty($status) && $r['st'] !== $status) {
+				continue;
+			}
+			$open = in_array($r['st'], ['wc', 'wm', 'mp'], true);
+			$tb   = !empty($r['tb']) ? strtotime(substr($r['tb'], 0, 10)) : false;
+			if ($due === 'od' && !($open && $tb && $tb < $today)) {
+				continue;
+			}
+			if ($due === 'sn' && !($open && $tb && $tb >= $today && $tb <= $limit)) {
+				continue;
+			}
+			$rows[] = $r;
+		}
+
+		$this->load->library('PHPExcel');
+		$xl = new PHPExcel();
+		$sh = $xl->getActiveSheet();
+		$sh->setTitle('Dashboard Pembayaran');
+
+		$sh->setCellValue('A1', 'Dashboard Pembayaran');
+		$sh->setCellValue('A2', 'Periode ' . date('d-m-Y', strtotime($date_from)) . ' s/d ' . date('d-m-Y', strtotime($date_to))
+			. (!empty($kategori) ? ' | Kategori: ' . $kategori : ''));
+		$sh->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+
+		$head = ['No. Dokumen', 'Kategori', 'Request By', 'Tgl Pengajuan', 'Keperluan', 'Nilai', 'Tgl Pembayaran', 'Status'];
+		$col  = 'A';
+		foreach ($head as $h) {
+			$sh->setCellValue($col . '4', $h);
+			$col++;
+		}
+		$sh->getStyle('A4:H4')->getFont()->setBold(true);
+		$sh->getStyle('A4:H4')->getFill()->setFillType(PHPExcel_Style_Fill::FILL_SOLID)->getStartColor()->setRGB('D9E7F5');
+
+		$n = 5;
+		foreach ($rows as $r) {
+			$sh->setCellValueExplicit('A' . $n, (string) $r['no_doc'], PHPExcel_Cell_DataType::TYPE_STRING);
+			$sh->setCellValue('B' . $n, $r['kategori']);
+			$sh->setCellValue('C' . $n, $r['nama']);
+			$sh->setCellValue('D' . $n, !empty($r['tgl']) ? date('d-m-Y', strtotime($r['tgl'])) : '-');
+			$sh->setCellValue('E' . $n, $r['keperluan']);
+			$sh->setCellValueExplicit('F' . $n, (float) $r['nilai'], PHPExcel_Cell_DataType::TYPE_NUMERIC);
+			$sh->setCellValue('G' . $n, !empty($r['tb']) ? date('d-m-Y', strtotime($r['tb'])) : '-');
+			$sh->setCellValue('H' . $n, isset($stn[$r['st']]) ? $stn[$r['st']] : $r['st']);
+			$n++;
+		}
+		if ($n > 5) {
+			$sh->getStyle('F5:F' . ($n - 1))->getNumberFormat()->setFormatCode('#,##0');
+			$sh->getStyle('A4:H' . ($n - 1))->getBorders()->getAllBorders()->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN);
+		}
+		foreach (range('A', 'H') as $c) {
+			$sh->getColumnDimension($c)->setAutoSize(true);
+		}
+
+		$writer = PHPExcel_IOFactory::createWriter($xl, 'Excel2007');
+		ob_end_clean();
+		header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+		header('Content-Disposition: attachment;filename="Dashboard_Pembayaran_' . date('Ymd_His') . '.xlsx"');
+		header('Cache-Control: max-age=0');
+		$writer->save('php://output');
+		exit;
 	}
 
 	public function added_pilih_data()

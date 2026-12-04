@@ -13,11 +13,11 @@ foreach ($results['result_payment'] as $item) {
 	$get_rec_invoice = $this->db->get_where('tr_invoice_po', ['id' => $item->no_doc])->row();
 
 	if (!empty($get_rec_invoice)) {
-		if (strpos($get_rec_invoice->no_po, 'TRS1') !== false) {
+if (strpos($get_rec_invoice->no_po, 'TRS') === 0) {
 			$arr_no_incoming = str_replace(', ', ',', $get_rec_invoice->no_po);
 			$get_no_po = $this->db
 				->select('a.no_ipp')
-				->from('tr_incoming_check a')
+->from('warehouse_adjustment a')
 				->where_in('a.kode_trans', explode(',', $arr_no_incoming))
 				->get()
 				->result();
@@ -30,7 +30,7 @@ foreach ($results['result_payment'] as $item) {
 			$arr_no_po = implode(',', $arr_no_po);
 			$arr_no_po = str_replace(', ', ',', $arr_no_po);
 
-			$get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_material a WHERE a.no_po IN ('" . str_replace(",", "','", $arr_no_po) . "')")->result();
+$get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_material a WHERE a.no_po IN ('" . str_replace(",", "','", $arr_no_po) . "') OR a.no_surat IN ('" . str_replace(",", "','", $arr_no_po) . "')")->result();
 			foreach ($get_no_surat as $item_no_surat) {
 				$no_po[] = $item_no_surat->no_surat;
 			}
@@ -188,11 +188,11 @@ foreach ($results['result_payment'] as $item) {
 							}
 						}
 						if (!empty($get_rec_invoice)) {
-							if (strpos($get_rec_invoice->no_po, 'TRS1') !== false) {
+if (strpos($get_rec_invoice->no_po, 'TRS') === 0) {
 								$arr_no_incoming = str_replace(', ', ',', $get_rec_invoice->no_po);
 								$get_no_po = $this->db
 									->select('a.no_ipp')
-									->from('tr_incoming_check a')
+->from('warehouse_adjustment a')
 									->where_in('a.kode_trans', explode(',', $arr_no_incoming))
 									->get()
 									->result();
@@ -205,7 +205,7 @@ foreach ($results['result_payment'] as $item) {
 								$arr_no_po = implode(',', $arr_no_po);
 								$arr_no_po = str_replace(', ', ',', $arr_no_po);
 
-								$get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_material a WHERE a.no_po IN ('" . str_replace(",", "','", $arr_no_po) . "')")->result();
+$get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_material a WHERE a.no_po IN ('" . str_replace(",", "','", $arr_no_po) . "') OR a.no_surat IN ('" . str_replace(",", "','", $arr_no_po) . "')")->result();
 								foreach ($get_no_surat as $item_no_surat) {
 									$no_po[] = $item_no_surat->no_surat;
 								}

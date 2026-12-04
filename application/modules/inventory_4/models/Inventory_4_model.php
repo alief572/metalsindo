@@ -511,6 +511,10 @@ class Inventory_4_model extends BF_Model
 			$adj[$p->b][] = $p->a;
 		}
 
+		// Hanya material dengan thickness yang sama yang boleh tampil (otomatis, manual, maupun berantai).
+		// Bila thickness material ini belum diisi, filter belum diberlakukan.
+		$thick_known = ($thickness !== '' && $thickness !== null && is_numeric($thickness));
+
 		$direct = array();
 		$rel = array();
 		foreach ($all as $id => $m) {
@@ -518,6 +522,9 @@ class Inventory_4_model extends BF_Model
 				continue;
 			}
 			if (isset($manual[$id])) {
+				if ($thick_known && !$this->same_thick($m->thickness, $thickness)) {
+					continue;
+				}
 				$direct[] = $id;
 				$rel[$id] = 'manual';
 				continue;
@@ -547,6 +554,9 @@ class Inventory_4_model extends BF_Model
 				if (isset($seen[$x]) || !isset($all[$x])) {
 					continue;
 				}
+				if ($thick_known && !$this->same_thick($all[$x]->thickness, $thickness)) {
+					continue;
+				}
 				$seen[$x] = 1;
 				$rel[$x] = 'berantai';
 				$queue[] = $x;
@@ -563,14 +573,18 @@ class Inventory_4_model extends BF_Model
 	}
 
 	/** Pencarian material untuk ditambah manual (maks 30). */
-	public function eq_cari($self, $shown, $q)
+	public function eq_cari($self, $shown, $q, $thickness = null)
 	{
+		$thick_known = ($thickness !== '' && $thickness !== null && is_numeric($thickness));
 		$q = strtolower(trim($q));
 		$shown = array_flip((array) $shown);
 		$out = array();
 		$total = 0;
 		foreach ($this->all_material() as $id => $m) {
 			if ($id === $self || isset($shown[$id])) {
+				continue;
+			}
+			if ($thick_known && !$this->same_thick($m->thickness, $thickness)) {
 				continue;
 			}
 			if ($q !== '' && strpos(strtolower(implode(' ', array($m->id_category3, $m->nama, $m->spek, $m->maker))), $q) === false) {

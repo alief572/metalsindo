@@ -348,13 +348,13 @@ class Pembayaran_material extends Admin_Controller
 		$this->db->select('a.*');
 		$this->db->from('payment_approve a');
 		$this->db->where('a.status', 2);
-		$this->db->where('a.tipe', 'po_material');
+		$this->db->where_in('a.tipe', ['po_material', 'po']);
 		$this->db->group_by('a.id');
 		$query2 = $this->db->get_compiled_select();
 
 		$results = $this->db->query($query1 . ' UNION ALL ' . $query2)->result();
 
-		$results2 = $this->db->query("SELECT a.* FROM payment_approve a LEFT JOIN tr_expense b ON b.no_doc = a.no_doc WHERE a.status = 2 AND a.no_doc NOT LIKE '%INV-%' AND a.no_doc NOT LIKE '%PI-%' AND (a.id_payment IS NOT NULL AND a.id_payment <> '') GROUP BY a.id_payment ORDER BY a.created_on DESC")->result();
+		$results2 = $this->db->query("SELECT a.* FROM payment_approve a LEFT JOIN tr_expense b ON b.no_doc = a.no_doc WHERE a.status = 2 AND a.no_doc NOT LIKE '%INV-%' AND a.no_doc NOT LIKE '%PI-%' AND (a.tipe IS NULL OR a.tipe <> 'po') AND (a.id_payment IS NOT NULL AND a.id_payment <> '') GROUP BY a.id_payment ORDER BY a.created_on DESC")->result();
 
 		$data = array(
 			'title'			=> 'Payment List',
@@ -2487,7 +2487,7 @@ class Pembayaran_material extends Admin_Controller
 			$this->db->select('a.id, a.tipe, a.created_on, a.no_doc, a.currency, a.jumlah, a.keperluan');
 			$this->db->from('payment_approve a');
 			$this->db->where('a.status <>', 2);
-			$this->db->where('a.tipe', 'po_material');
+			$this->db->where_in('a.tipe', ['po_material', 'po']);
 			$this->db->group_by('a.id');
 			$query2 = $this->db->get_compiled_select();
 
@@ -2498,6 +2498,7 @@ class Pembayaran_material extends Admin_Controller
 				->from('payment_approve a')
 				->join('tr_expense b', 'b.no_doc = a.no_doc', 'left')
 				->where('a.status <>', 2)
+				->where('a.tipe <>', 'po')				
 				->group_start()
 				->where('b.exp_inv_po <>', 1)
 				->or_where('b.exp_inv_po', null)
@@ -2643,6 +2644,18 @@ class Pembayaran_material extends Admin_Controller
 		if (!$update_payment1) {
 			print_r($this->db->error($update_payment1));
 			exit;
+		}
+		
+		// Receive Invoice (tipe po): tandai invoice sudah dibayar
+		$rows_po = $this->db->select('no_doc')
+			->from('payment_approve')
+			->where_in('id', explode(',', $post['id_payment']))
+			->where('tipe', 'po')
+			->get()->result();
+		foreach ($rows_po as $row_po) {
+			$this->db->where('id', $row_po->no_doc);
+			$this->db->where('status', 'waiting_payment');
+			$this->db->update('tr_invoice_po', ['status' => 'paid']);
 		}
 
 		if (!empty($post['dt'])) {

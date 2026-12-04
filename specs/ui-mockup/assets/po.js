@@ -68,7 +68,7 @@
           else if (a === 'apv') M.saveFlow({text:'P.R. Akan Diapprove!', okText:'Ya, Approve!', done:'P.R Approved.', save:function () { r.status = 2; t.refresh(); }});
           else M.saveFlow({text:'PR ini akan disalin menjadi PR baru (status Waiting, tanggal hari ini).', okText:'Ya, Salin!', done:'Berhasil menyalin PR.', save:function () {
             var code = nextCode(), d = today(); P.pr.push({no:code, no_surat:nextSurat(d), tanggal:d, requestor:'admin', status:1, det:r.det.map(function (x, i) { var c = JSON.parse(JSON.stringify(x)); c.id = code + '-' + (i + 1); return c; })}); t.refresh(); }}); }});
-      root.insertAdjacentHTML('beforeend', '<div class="note">Alur: PR dibuat → <b>Waiting</b> (masih bisa diedit) → <b>Approve</b> → <b>Approved</b> (terkunci; menjadi sumber Purchase Order). <b>Copy PR</b> membuat PR baru berstatus Waiting dengan item yang sama. Di aplikasi tombol Approve juga tampil pada PR Approved tanpa efek; di mockup hanya pada PR Waiting.</div>');
+      root.insertAdjacentHTML('beforeend', '<div class="note">Alur: PR dibuat → <b>Waiting</b> (masih bisa diedit) → <b>Approve</b> → <b>Approved</b> (terkunci; muncul di <a href="metode_pembelian_pr.html">Metode Pembelian - PR</a> sebagai sumber Purchase Order). <b>Copy PR</b> membuat PR baru berstatus Waiting dengan item yang sama. Di aplikasi tombol Approve juga tampil pada PR Approved tanpa efek; di mockup hanya pada PR Waiting.</div>');
     }
     function detTable(det, withSheetCols) {
       var cols = [{label:'Material', html:function (d) { return esc(d.nm); }}, {label:'Bentuk', html:function (d) { return esc(d.bentuk); }},
@@ -164,15 +164,23 @@
         {key:'no_surat', label:'No PO'}, {label:'Tanggal PO', html:function (o) { return M.dstr(o.tanggal); }, text:function (o) { return o.tanggal; }},
         {label:'Supplier', html:function (o) { return esc(up(supName(o.id_suplier))); }, text:function (o) { return supName(o.id_suplier); }},
         {label:'Progress PR', html:badge, text:stTxt},
+        {label:'Penerimaan (ROS)', html:function (o) { if (o.status === 1) return '-'; if (o.loi === 'Lokal') return M.pill('Lokal: langsung Gudang', 'gray'); var rs = M.ros ? M.ros.forPo(o.no) : []; return (rs.length ? rs.map(function (r) { return '<a href="new_ros.html">' + M.pill(r.id + ' - ' + r.text, r.color) + '</a>'; }).join(' ') : '') + (o.status === 2 ? ' <a href="new_ros.html" class="btn btn-sm btn-success">＋ ROS</a>' : ''); }, text:function (o) { return o.loi; }},
         {label:'Action', html:function (o) { var x = '';
           if (M.perm.View) x += btn('btn-warning', 'view', o.no, '👁', 'View') + btn('btn-primary', 'print', o.no, '🖶', 'Print');
+          if (o.status === 2 && M.perm.Manage) x += btn('btn-default', 'close', o.no, '🔒 Closed PO', 'Closed PO: PO tidak dapat dipakai lagi di ROS');
           if (o.status === 1) { if (M.perm.Manage) x += btn('btn-info', 'edit', o.no, '✎', 'Edit') + btn('btn-success', 'apv', o.no, '✓', 'Approval PO'); if (M.perm.Delete) x += btn('btn-danger', 'del', o.no, '🗑', 'Delete PO'); }
           return x; }, text:function () { return ''; }}],
         onAction:function (a, id) { var o = P.po.filter(function (x) { return x.no === id; })[0];
           if (a === 'view') view(o); else if (a === 'print') M.toast('Cetak PO ' + o.no_surat + ' (PDF, simulasi)'); else if (a === 'edit') form(o, o.sheet);
           else if (a === 'apv') approval(o, t);
+          else if (a === 'close') closePo(o, t);
           else if (o.det.some(function (d) { return d.inc; })) M.swal({title:'Error', text:'PO tidak dapat dihapus karena sudah memiliki data Incoming (Penerimaan Barang) di gudang!', type:'error'});
           else M.delFlow('Data Purchase Order ini akan dihapus!', 'Purchase Order berhasil dihapus.', function () { P.po.splice(P.po.indexOf(o), 1); t.refresh(); }); }});
+      root.insertAdjacentHTML('beforeend', '<div class="box" style="margin-top:14px"><div class="box-header"><h3 class="box-title">Riwayat Closed PO</h3></div><div class="box-body" id="hist"></div></div>');
+      M.table(M.$('#hist'), {rows:function () { return P.po.filter(function (o) { return o.close; }).sort(function (a, b) { return a.close.date < b.close.date ? 1 : -1; }); }, cols:[
+        {label:'No PO', key:'no_surat'}, {label:'Supplier', html:function (o) { return esc(up(supName(o.id_suplier))); }, text:function (o) { return supName(o.id_suplier); }}, {label:'Local / Import', key:'loi'},
+        {label:'Tanggal Closed', html:function (o) { return esc(o.close.date); }, text:function (o) { return o.close.date; }}, {label:'Closed oleh', html:function (o) { return esc(o.close.by); }, text:function (o) { return o.close.by; }}, {label:'Alasan', html:function (o) { return esc(o.close.reason); }, text:function (o) { return o.close.reason; }}]});
+      root.insertAdjacentHTML('beforeend', '<div class="note"><b>Penerimaan barang:</b> PO Material <b>Import</b> yang Approved diterima lewat <a href="new_ros.html">ROS (Packing List)</a> → <a href="incoming_from_ros.html">Incoming Based on ROS</a> → <a href="finalize_incoming.html">Finalize Incoming</a>. PO <b>Lokal</b> tidak lewat ROS: packing list diterima dari supplier lokal dan langsung ke Warehouse Material.</div>');
       root.insertAdjacentHTML('beforeend', '<div class="note">Alur: PO dibuat dari <b>PR Approved</b> milik satu supplier → <b>Waiting</b> (bisa diedit/dihapus) → <b>Approval PO</b> (menampilkan referensi Last Purchase per item) → <b>Approved</b>. <b>Closed</b> diset oleh proses penerimaan barang (Incoming). PR yang sudah dipakai PO tidak muncul lagi pada pilihan PR. Bentuk <b>Sheet</b> memakai form tanpa kolom Rate LME / Alloy Price / Fab Cost.</div>');
     }
     function pickBentuk() {
@@ -211,11 +219,20 @@
       b.querySelector('#apvcl').onclick = M.close;
       b.querySelector('#apvgo').onclick = function () { M.saveFlow({text:'P.O. Akan Diapprove!', okText:'Ya, Approve!', done:'P.O Approved.', save:function () { o.status = 2; t.refresh(); }}); };
     }
+    function closePo(o, t) { /* Closed PO: PO tidak dapat dipilih lagi di ROS; alasan dan riwayat tersimpan */
+      var rcv = o.det.reduce(function (a, d) { return a + (d.recv || 0); }, 0), tw = o.det.reduce(function (a, d) { return a + d.tw; }, 0), ros = M.ros ? M.ros.forPo(o.no) : [];
+      var b = M.modal('Closed PO - ' + o.no_surat, '<form novalidate><dl class="dl"><dt>PO Number</dt><dd>' + esc(o.no_surat) + '</dd><dt>Supplier</dt><dd>' + esc(supName(o.id_suplier)) + ' (' + esc(o.loi) + ')</dd><dt>Currency</dt><dd>' + esc(up(o.matauang)) + '</dd><dt>Total PO</dt><dd>' + cur(o) + ' ' + num(o.subtotal) + '</dd><dt>Qty diterima</dt><dd>' + num(rcv, 0) + ' / ' + num(tw, 0) + ' Kg (' + (tw ? Math.round(rcv / tw * 100) : 0) + '%)</dd></dl>' +
+        (ros.length ? '<div class="note">PO ini sudah punya ROS: ' + ros.map(function (r) { return esc(r.id) + ' (' + esc(r.text) + ')'; }).join(', ') + '. ROS yang sudah ada tetap berjalan; setelah Closed, <b>ROS baru tidak dapat dibuat</b> dari PO ini.</div>' : '<div class="note">Setelah Closed, PO ini <b>tidak dapat dipakai lagi di ROS</b>. Closed PO tidak dapat dibatalkan.</div>') +
+        M.fg('Alasan Closed PO <span class="text-danger">*</span>', '<textarea name="reason" rows="3" required placeholder="Contoh: sisa qty dibatalkan supplier"></textarea>') + '<div class="form-actions"><button class="btn btn-danger" type="submit">🔒 Closed PO</button> <button type="button" class="btn btn-default x">Batal</button></div></form>', {footer:false});
+      b.querySelector('.x').onclick = M.close;
+      b.querySelector('form').onsubmit = function (e) { e.preventDefault(); if (!M.validate(e.target)) return; var why = e.target.reason.value.trim();
+        M.saveFlow({text:'PO ' + o.no_surat + ' akan di-Closed dan tidak dapat dipakai lagi di ROS.', okText:'Ya, Closed PO!', done:'PO berhasil di-Closed. Riwayat dan alasan tersimpan.', save:function () { o.status = 3; o.close = {by:'Rama', date:new Date().toISOString().slice(0, 16).replace('T', ' '), reason:why}; }, after:function () { list(); }}); };
+    }
     function view(o) {
       var sheet = o.sheet, imp = o.loi === 'Import', c = cur(o);
       M.modal('Purchase Order', '<dl class="dl"><dt>Supplier</dt><dd>' + esc(supName(o.id_suplier)) + '</dd><dt>Local / Import</dt><dd>' + esc(o.loi) + '</dd><dt>NO.PO</dt><dd>' + esc(o.no_surat) + ' <small>(' + esc(o.no) + ')</small></dd><dt>Kurs</dt><dd>' + num(o.nominal_kurs) + '</dd>' +
         '<dt>Tanggal PO</dt><dd>' + M.dstr(o.tanggal) + '</dd><dt>Mata Uang</dt><dd>' + esc(up(o.matauang)) + '</dd><dt>Expect Date</dt><dd>' + M.dstr(o.expect_tanggal) + '</dd><dt>Payment Term</dt><dd>' + esc(o.term) + '</dd>' +
-        '<dt>PR</dt><dd>' + esc((P.pr.filter(function (r) { return r.no === o.no_pr; })[0] || {}).no_surat || o.no_pr) + '</dd><dt>Price Method</dt><dd>' + esc(o.cif) + '</dd><dt>Delivery Date</dt><dd>' + M.dstr(o.delivery_date) + '</dd><dt>PIC</dt><dd>' + esc(o.receiving_person || '-') + '</dd><dt>Status</dt><dd>' + badge(o) + '</dd></dl>' +
+        '<dt>PR</dt><dd>' + esc((P.pr.filter(function (r) { return r.no === o.no_pr; })[0] || {}).no_surat || o.no_pr) + '</dd><dt>Price Method</dt><dd>' + esc(o.cif) + '</dd><dt>Delivery Date</dt><dd>' + M.dstr(o.delivery_date) + '</dd><dt>PIC</dt><dd>' + esc(o.receiving_person || '-') + '</dd><dt>Status</dt><dd>' + badge(o) + '</dd>' + (o.close ? '<dt>Closed oleh</dt><dd>' + esc(o.close.by) + ' - ' + esc(o.close.date) + '</dd><dt>Alasan Closed</dt><dd>' + esc(o.close.reason) + '</dd>' : '') + '</dl>' +
         '<div class="sect">Kurs dan Rate LME</div>' + kursTables() + '<div class="sect">Item</div>' +
         M.stable([{label:'Item', html:function (d) { return esc(d.nm); }}, {label:'Description', html:function (d) { return esc(d.desc || '-'); }}].concat(sheet ? [{label:'Width', cls:'num', html:function (d) { return num(d.w); }}, {label:'Length', cls:'num', html:function (d) { return num(d.l); }}] : [],
           [{label:'Total Weight', cls:'num', html:function (d) { return num(d.tw); }}],
@@ -305,6 +322,10 @@
       };
     }
     list();
+    /* dari Metode Pembelian - PR: ?pr=NO_PR membuka form PO dengan supplier dan PR terpilih */
+    var qp = (location.search.match(/[?&]pr=([^&]+)/) || [])[1];
+    if (qp) { qp = decodeURIComponent(qp); var pr0 = P.pr.filter(function (r) { return r.no_surat === qp || r.no === qp; })[0];
+      if (pr0 && pr0.status === 2) { form(null, pr0.det[0].idb === SHEET); var ff = root.querySelector('form'); ff.sup.value = pr0.det[0].sup; ff.sup.dispatchEvent(new Event('change')); ff.pr.value = pr0.no; ff.pr.dispatchEvent(new Event('change')); } }
   }
   M.po = {buildPR:buildPR, buildPO:buildPO};
 })(Mock);

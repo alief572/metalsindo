@@ -37,7 +37,7 @@
     ['app_pr_stock_approval_head', 'Approval Head', 'app_pr_stock/approval_head', 'PR Stock', 1, 'Approval PR Stock - Head'],
     ['app_pr_stock_approval_cost_control', 'Approval Cost Control', 'app_pr_stock/approval_cost_control', 'PR Stock', 1, 'Approval PR Stock - Cost Control'],
     ['app_pr_stock_approval_management', 'Approval Management', 'app_pr_stock/approval_management', 'PR Stock', 1, 'Approval PR Stock - Management'],
-    ['metode_pembelian_pr', 'Metode Pembelian - PR', 'metode_pembelian/pr', 'Pembelian Non Material', 2, 'PR Approved (Departemen, Asset, Stok) siap dibeli'],
+    ['metode_pembelian_pr', 'Metode Pembelian - PR', 'metode_pembelian/pr', 'Pembelian Non Material', 2, 'PR Approved (Material, Departemen, Asset, Stok) siap dibeli'],
     ['purchase_order_non_material', 'Purchase Order Non Material', 'purchase_order_non_material', 'Pembelian Non Material', 3, 'Daftar PO dan pembuatan PO dari PR Approved'],
     ['approval_po_non_material', 'Approval PO Non Material', 'approval_po_non_material', 'Pembelian Non Material', 4, 'Persetujuan PO Non Material'],
     ['incoming_departemen', 'Incoming Departemen', 'incoming_departemen', 'Penerimaan', 5, 'Penerimaan barang / jasa departemen'],
@@ -53,6 +53,7 @@
   /* halaman mockup lama yang ikut tersambung */
   REG.purchase_order = {key:'purchase_order', label:'Purchase Order (Material)', href:'purchase_order.html', ext:true};
   REG.asset = {key:'asset', label:'Asset (master)', href:'asset.html', ext:true};
+  REG.purchase_request = {key:'purchase_request', label:'Purchase Request (Material)', href:'purchase_request.html', ext:true};
 
   /* ---------- Fungsi hitung bersama ---------- */
   P.LV = {1:'Head', 2:'Cost Control', 3:'Management'};
@@ -86,7 +87,7 @@
   };
 
   /* PR Approved dari tiga sumber (Departemen, Asset, Stok) = sumber PO Non Material dan Metode Pembelian */
-  P.pool = function () {
+  P.pool = function (withMat) {
     var out = [];
     R.prDept.forEach(function (d) { if (d.app[3] && d.app[3].st === 'Y' && !d.closed && !d.rej) out.push({no_pr:d.no_pr, tgl:d.app[3].date.slice(0, 10), cat:'departemen', tipe:'Department', dept:P.dept(d.id_dept), by:d.by, created:d.app[3].date, req:d.tgl_dibutuhkan,
       items:d.items.map(function (i) { return {ref:i, iid:i.iid, nm:i.nm, spec:i.spec, satuan:i.satuan, qty:i.qty, harga:i.harga, ket:i.ket}; }), src:d, kind:'dept'}); });
@@ -94,6 +95,10 @@
       items:d.items.map(function (i) { return {ref:i, iid:i.iid, nm:i.nm, spec:i.spec, satuan:i.satuan, qty:i.qty, harga:i.harga, ket:i.ket}; }), src:d, kind:'asset'}); });
     R.prStock.forEach(function (d) { if (d.app[3] && d.app[3].st === 'Y' && !d.rej) out.push({no_pr:d.no_pr, tgl:d.app[3].date.slice(0, 10), cat:'stok', tipe:'Stok', dept:d.untuk, by:d.by, created:d.app[3].date, req:d.tgl_dibutuhkan,
       items:d.items.filter(function (i) { return i.st !== 'D'; }).map(function (i) { return {ref:i, iid:i.iid, nm:i.nm, spec:'', satuan:i.satuan, qty:i.rev, harga:i.harga, ket:''}; }), src:d, kind:'stock'}); });
+    if (withMat && M.seedP) M.seedP.pr.forEach(function (r) { /* PR Material (purchase_request.html) yang sudah Approved ikut masuk Metode Pembelian */
+      if (r.status !== 2) return;
+      var items = r.det.map(function (d) { var qp = 0; M.seedP.po.forEach(function (o) { o.det.forEach(function (x) { if (x.idpr === d.id) qp += x.tw; }); }); return {ref:{qty_po:qp}, iid:d.id, nm:d.nm, spec:d.w ? 'Width ' + d.w : '', satuan:'Kg', qty:d.tw, harga:0, ket:d.ket}; });
+      out.push({no_pr:r.no_surat, key:r.no, tgl:r.tanggal, cat:'material', tipe:'Material', dept:'Purchasing - Material', by:r.requestor, created:r.tanggal + ' 00:00:00', req:(r.det[0] && r.det[0].tgl) || '', items:items, src:r, kind:'material'}); });
     return out.sort(function (a, b) { return a.created < b.created ? 1 : -1; });
   };
   P.prProgress = function (e) { // Outstanding / Partial / Clear menurut qty yang sudah masuk PO
@@ -136,7 +141,7 @@
     app_pr_stock_approval_head: function () { return cntW(R.prStock, 1); }, app_pr_stock_approval_cost_control: function () { return cntW(R.prStock, 2); }, app_pr_stock_approval_management: function () { return cntW(R.prStock, 3); },
     asset_planning_index_asset_approve: function () { return R.planAsset.filter(function (a) { return a.status === 'N'; }).length; },
     pr_asset_pr: function () { return R.planAsset.filter(function (a) { return a.status === 'Y' && !a.pr; }).length; },
-    metode_pembelian_pr: function () { return P.pool().filter(function (e) { return P.prProgress(e).code !== 'clear'; }).length; },
+    metode_pembelian_pr: function () { return P.pool(true).filter(function (e) { return P.prProgress(e).code !== 'clear'; }).length; },
     purchase_order_non_material: function () { return R.po.filter(function (p) { return !p.close_po && p.status === 1 && p.reject_reason; }).length; },
     approval_po_non_material: function () { return R.po.filter(function (p) { return !p.close_po && p.status === 1 && !p.reject_reason; }).length; },
     incoming_departemen: function () { return R.po.filter(function (p) { return p.status === 2 && !p.close_po && !P.poIsAsset(p) && P.poRecv(p) < 100; }).length; },
@@ -160,7 +165,7 @@
     app_pr_stock_approval_head: {prev:[], next:['app_pr_stock_approval_cost_control']},
     app_pr_stock_approval_cost_control: {prev:['app_pr_stock_approval_head'], next:['app_pr_stock_approval_management']},
     app_pr_stock_approval_management: {prev:['app_pr_stock_approval_cost_control'], next:['metode_pembelian_pr', 'purchase_order_non_material']},
-    metode_pembelian_pr: {prev:['non_rutin_approval_management', 'pr_asset_approval_management', 'app_pr_stock_approval_management'], next:['purchase_order_non_material']},
+    metode_pembelian_pr: {prev:['purchase_request', 'non_rutin_approval_management', 'pr_asset_approval_management', 'app_pr_stock_approval_management'], next:['purchase_order', 'purchase_order_non_material']},
     purchase_order_non_material: {prev:['metode_pembelian_pr'], next:['approval_po_non_material']},
     approval_po_non_material: {prev:['purchase_order_non_material'], next:['incoming_departemen', 'incoming_asset_asset', 'purchase_order_payment']},
     incoming_departemen: {prev:['approval_po_non_material'], next:['purchase_order_payment']},

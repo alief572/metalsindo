@@ -280,7 +280,7 @@ class Incoming_departemen extends Admin_Controller
 			$SumMat = 0;
 			foreach ($addInMat as $val => $valx) {
 				$qtyOrder 	= str_replace(',', '', $valx['qty_rev']);
-				$qtyIN 		= str_replace(',', '', $valx['qty_in']);
+$qtyIN 		= (float) str_replace(',', '', $valx['qty_in']);
 
 				$SumMat 	+= $qtyIN;
 

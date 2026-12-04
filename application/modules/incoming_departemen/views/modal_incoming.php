@@ -55,7 +55,7 @@
                         $this->db->from('warehouse_adjustment_detail a');
                         $this->db->join('warehouse_adjustment b', 'b.kode_trans = a.kode_trans');
                         $this->db->where('a.id_material', $valx['id']);
-                        $this->db->where('b.no_ipp', $valx['no_po']);
+                        $this->db->where_in('b.no_ipp', array_merge([$valx['no_po']], (array) $no_po));
                         $get_incoming_qty = $this->db->get()->row_array();
                         if (!empty($get_incoming_qty)) {
                             $incoming_qty = $get_incoming_qty['qty_incoming'];

@@ -81,6 +81,7 @@
      dikurangi potongan DP proporsional (nilai incoming x persen DP). Tidak ada tipe Progress.
      Total invoice per PO tidak boleh melebihi total PO. Retensi tidak ada di TOP. */
   var MAT_TOP = { /* TOP PO Material (belum ada tabel TOP pada data PO Material); selain ini dianggap Incoming 100% */
+    P2601062:[{group:'DP', persen:30, ket:'Uang muka'}, {group:'Incoming', persen:70, ket:'Pelunasan setelah barang diterima'}],
     P2600997:[{group:'DP', persen:30, ket:'Uang muka'}, {group:'Incoming', persen:70, ket:'Pelunasan setelah barang diterima'}],
     P2601004:[{group:'DP', persen:20, ket:'Uang muka'}, {group:'Incoming', persen:80, ket:'Pelunasan setelah barang diterima'}]
   };
@@ -121,6 +122,7 @@
       var netSub = po.raw.items.reduce(function (a, i) { return a + i.qty * i.harga * (1 - (i.disc || 0) / 100); }, 0), kirim = +po.raw.kirim || 0;
       return R.incoming.filter(function (i) { return i.no_po === po.id; }).map(function (i) { var v = P.incValue(i), k = netSub ? kirim * v.sub / netSub : 0; return {kode:i.kode_trans, tgl:i.tanggal, sj:i.sj, sub:v.sub, ppn:v.ppn, kirim:k, gross:round(v.sub + k, 'IDR'), po:po}; });
     }
+    if (po.raw.rcv && po.raw.rcv.length) return po.raw.rcv.map(function (x) { var s2 = 0, p2 = 0; po.raw.det.forEach(function (d) { var a = (x.items[d.id] || 0) * d.hs * (1 - (d.disc || 0) / 100); s2 += a; p2 += a * (d.tax || 0) / 100; }); return {kode:x.kode, tgl:x.tgl, sj:x.sj || 'Finalize Incoming', sub:s2, ppn:p2, kirim:0, gross:round(s2, po.cur), po:po}; }); /* dari Finalize Incoming (ROS) */
     var sub = 0, ppn = 0; po.raw.det.forEach(function (d) { var a = Math.min(d.recv || 0, d.tw) * d.hs * (1 - (d.disc || 0) / 100); sub += a; ppn += a * (d.tax || 0) / 100; });
     return sub > 0 ? [{kode:'RCV-' + po.no, tgl:po.raw.tanggal, sj:'Penerimaan material', sub:sub, ppn:ppn, kirim:0, gross:round(sub, po.cur), po:po}] : [];
   }
@@ -506,6 +508,7 @@
       h += '<div class="box"><div class="box-header"><h3>' + (i + 1) + '. ' + esc(s) + '</h3></div><div class="box-body"><div class="cards">' + pg.map(function (g) {
         var k = g[0], n = P.cnt[k] ? P.cnt[k]() : 0; return '<a class="card" href="' + k + '.html"><h3>' + esc(g[1]) + (n ? ' <span class="lbl warn">' + n + '</span>' : '') + '</h3><small>modul <code>' + esc(g[2]) + '</code></small><p>' + esc(g[5]) + '</p></a>'; }).join('') + '</div></div></div>';
     });
-    st.innerHTML = h;
+    st.innerHTML = h + '<div class="box" style="margin-top:14px"><div class="box-header"><h3>Jalur PO Material (Import dan Lokal)</h3></div><div class="box-body"><div class="note">Sesuai diagram D001-PCH dan D001-ROS: setelah <b>Approval PO</b> dan <b>Control PO</b> (barang datang, material diidentifikasi), jalur bercabang. <b>Import</b>: ROS (dokumen PIB, nilai, packing list per coil) → Close ROS → paralel: <i>packing list otomatis ke Incoming</i>, <i>jurnal ROS (Db Gd In Transit)</i>, <i>Ajukan Pembayaran PIB</i>. <b>Lokal</b>: packing list diterima dari supplier lokal dan langsung ke Warehouse Material (tanpa ROS). Dari Warehouse, <b>Data Incoming</b> mengalir ke Pembayaran.</div><div class="cards">' +
+      [['purchase_order.html', 'Purchase Order (Material)', 'purchase_order', 'Approval PO; kolom Penerimaan (ROS) menunjukkan jalur Import atau Lokal tiap PO.'], ['new_ros.html', 'ROS (Packing List) - Import', 'new_ros', 'Purchasing input PIB, LS, Insurance, biaya lain, upload packing list, Close ROS, Ajukan Pembayaran PIB.'], ['incoming_from_ros.html', 'Incoming Based on ROS - Import', 'incoming_from_ros', 'Gudang menerima packing list otomatis dari ROS: gudang tujuan dan QC per coil.'], ['finalize_incoming.html', 'Finalize Incoming - Import', 'finalize_incoming', 'Stok, jurnal, kode incoming; Revisi mengembalikan ke Incoming.'], ['purchase_order_payment.html', 'Receive Invoice (Incoming)', 'purchase_order_payment', 'Data Incoming menjadi dasar invoice tipe Incoming.']].map(function (c) { return '<a class="card" href="' + c[0] + '"><h3>' + c[1] + '</h3><small>modul <code>' + c[2] + '</code></small><p>' + c[3] + '</p></a>'; }).join('') + '</div></div></div>';
   };
 })(window.Mock);

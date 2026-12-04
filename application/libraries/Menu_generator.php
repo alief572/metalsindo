@@ -42,17 +42,35 @@ class Menu_generator
 				->get()
 				->result();
 
-			$html = "<ul class='sidebar-menu'>
+			// Submenu Dashboard (ditulis di kode karena menu Dashboard bukan baris di tabel menus)
+			$dash_sub_rp  = $this->ci->auth->has_permission('Request_Payment.View');
+			$dash_rp_act  = (strpos($this->uri, '/request_payment/dashboard/') !== FALSE) ? 'active' : '';
+			$dash_home_act = check_class('dashboard', TRUE);
+			if ($dash_sub_rp) {
+				$html = "<ul class='sidebar-menu'>
+							<li class='header'></li>
+							<li class='treeview " . ($dash_home_act ?: $dash_rp_act) . "'>
+								<a href='#'>
+									<i class='fa fa-dashboard'></i>
+									<span>Dashboard</span>
+									<span class='pull-right-container'><i class='fa fa-angle-left pull-right'></i></span>
+								</a>
+								<ul class='treeview-menu'>
+									<li class='" . $dash_home_act . "'><a href='" . site_url() . "'><i class='fa fa-home'></i> Beranda</a></li>
+									<li class='" . $dash_rp_act . "'><a href='" . site_url('request_payment/dashboard') . "'><i class='fa fa-table'></i> Dashboard Request Payment</a></li>
+								</ul>
+							</li>";
+			} else {
+				$html = "<ul class='sidebar-menu'>
 							<li class='header'></li>
 	                        <li class='" . check_class('dashboard', TRUE) . "'>
 								<i class='fa fa-dashboard'></i>
 	                            <a href='" . site_url() . "'>
 	                                <i class='fa fa-dashboard'></i> 
 									<span>Dashboard</span>
-									
 	                            </a>
-								
 	                        </li>";
+			}
 
 			if (is_array($menu) && count($menu)) {
 				foreach ($menu as $rw) {

@@ -159,8 +159,76 @@
 
       <!-- sidebar: style can be found in sidebar.less -->
       <section class="sidebar">
+        <!-- Cari menu -->
+        <style>
+          .menu-search{position:sticky;top:0;z-index:2;padding:10px;background:#222d32}
+          .menu-search input{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #374850;border-radius:3px;background:#1a2226;color:#fff;font-size:13px;outline:none}
+          .menu-search input:focus{border-color:#3c8dbc}
+          .menu-search input::placeholder{color:#7b909a}
+          .menu-search-empty{display:none;padding:10px 15px;color:#b8c7ce;font-size:13px}
+          .sidebar-collapse .menu-search,.sidebar-collapse .menu-search-empty{display:none!important}
+        </style>
+        <div class="menu-search"><input type="search" id="menu-search-q" placeholder="Cari menu..." autocomplete="off" aria-label="Cari menu"></div>
         <!-- Sidebar Menu -->
         <?= $this->menu_generator->build_menus(); ?>
+        <div class="menu-search-empty" id="menu-search-empty">Menu tidak ditemukan</div>
+        <script>
+        (function () {
+          var inp = document.getElementById('menu-search-q');
+          var root = document.querySelector('.sidebar-menu');
+          var empty = document.getElementById('menu-search-empty');
+          if (!inp || !root) return;
+          function own(li) {
+            var a = li.querySelector(':scope > a');
+            return a ? a.textContent.toLowerCase().replace(/[ \t\r\n]+/g, ' ').trim() : '';
+          }
+          function reset() {
+            root.querySelectorAll('li').forEach(function (li) {
+              li.style.display = '';
+              if (li.getAttribute('data-ms-open') === '1') {
+                li.classList.remove('menu-open');
+                var u = li.querySelector(':scope > ul.treeview-menu');
+                if (u) u.style.display = '';
+                li.removeAttribute('data-ms-open');
+              }
+            });
+            empty.style.display = 'none';
+          }
+          // true bila li (atau turunannya) cocok; force = induk cocok sehingga semua turunan tampil
+          function walk(li, q, force) {
+            var u = li.querySelector(':scope > ul.treeview-menu');
+            var self = own(li).indexOf(q) > -1;
+            if (!u) {
+              var ok = force || self;
+              li.style.display = ok ? '' : 'none';
+              return ok;
+            }
+            var any = false;
+            u.querySelectorAll(':scope > li').forEach(function (c) {
+              if (walk(c, q, force || self)) any = true;
+            });
+            var show = any || self;
+            li.style.display = show ? '' : 'none';
+            if (show) {
+              if (!li.classList.contains('menu-open')) li.setAttribute('data-ms-open', '1');
+              li.classList.add('menu-open');
+              u.style.display = 'block';
+            }
+            return show;
+          }
+          inp.addEventListener('input', function () {
+            var q = inp.value.trim().toLowerCase();
+            reset();
+            if (!q) return;
+            var shown = 0;
+            root.querySelectorAll(':scope > li').forEach(function (li) {
+              if (li.classList.contains('header')) { li.style.display = 'none'; return; }
+              if (walk(li, q, false)) shown++;
+            });
+            empty.style.display = shown ? 'none' : 'block';
+          });
+        })();
+        </script>
         <!-- /.sidebar-menu -->
       </section>
       <!-- /.sidebar -->

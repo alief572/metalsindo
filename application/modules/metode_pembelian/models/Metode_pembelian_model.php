@@ -465,7 +465,7 @@ class Metode_pembelian_model extends BF_Model
 				WHERE
 					a.metode_pembelian IS NULL AND
 					a.close_pr IS NULL AND
-					a.app_3_by IS NOT NULL AND
+					a.app_by_3 IS NOT NULL AND
 					(
 						a.no_pr LIKE '%" . $this->db->escape_like_str($like_value) . "%' OR
 						a.created_date LIKE '%" . $this->db->escape_like_str($like_value) . "%' OR

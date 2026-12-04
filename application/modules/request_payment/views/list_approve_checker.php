@@ -616,8 +616,8 @@ endforeach;
                             : (isset($list_no_invoice[$item_inv_po->no_doc]) ? $list_no_invoice[$item_inv_po->no_doc] : '-');
 
                         // Status: cek app_checker dan sts_reject
-                        $is_waiting = ($item_inv_po->app_checker === null && $item_inv_po->status == 0);
-                        $is_rejected = ($item_inv_po->sts_reject == '1');
+$is_waiting = ($item_inv_po->app_checker === null && $item_inv_po->status == 0);
+$is_rejected = ($item_inv_po->sts_reject == '1');
 
                         echo '<tr>';
                         echo '<td>' . htmlspecialchars($item_inv_po->no_doc) . '</td>';

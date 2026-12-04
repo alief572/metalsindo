@@ -1279,4 +1279,223 @@ class Request_payment_model extends BF_Model
     //     }
     //     return $query->result();
     // }
+
+    // ─────────────────────────────────────────────────────────────
+    // DASHBOARD PEMBAYARAN (baca-saja) - lihat specs/ui-mockup/request_payment_index.html
+    // ─────────────────────────────────────────────────────────────
+
+    /**
+     * Daftar kategori dashboard. Urutan sama dengan mockup; 'Biaya ROS' tambahan untuk tipe ros_*.
+     */
+    public function dashboard_kategori_list()
+    {
+        return ['Purchase Invoice', 'Kasbon', 'Expense', 'Transport', 'Periodik', 'Cash', 'Direct Payment', 'Biaya ROS'];
+    }
+
+    /**
+     * Petakan request_payment.tipe ke kategori dashboard.
+     */
+    public function dashboard_kategori($tipe)
+    {
+        $t = strtolower(trim((string) $tipe));
+        $map = [
+            'po'             => 'Purchase Invoice',
+            'po_material'    => 'Purchase Invoice',
+            'kasbon'         => 'Kasbon',
+            'expense'        => 'Expense',
+            'transport'      => 'Transport',
+            'transportasi'   => 'Transport',
+            'periodik'       => 'Periodik',
+            'cash'           => 'Cash',
+            'direct_payment' => 'Direct Payment',
+        ];
+        if (isset($map[$t])) {
+            return $map[$t];
+        }
+        if (strpos($t, 'ros_') === 0) {
+            return 'Biaya ROS';
+        }
+        return ucwords(str_replace('_', ' ', $t));
+    }
+
+    /**
+     * Data untuk Dashboard Pembayaran.
+     * Status: wc = Waiting Checker, wm = Waiting Management, mp = Menunggu Pembayaran,
+     *         sd = Sudah Dibayar (payment_approve.status = 2), rj = Ditolak (dokumen asal ditandai reject;
+     *         baris request_payment dihapus saat reject sehingga dibaca dari dokumen asal).
+     * Penggabungan dengan payment_approve dan users dilakukan di PHP (bukan JOIN) agar tidak kena masalah collation.
+     *
+     * @return array daftar baris: id, no_doc, nama, kategori, tipe, keperluan, nilai, tgl, tb, st
+     */
+    public function get_dashboard_rows($date_from = null, $date_to = null, $kategori = null)
+    {
+        $date_from = !empty($date_from) ? $date_from : date('Y') . '-01-01';
+        $date_to   = !empty($date_to) ? $date_to : date('Y-m-d');
+
+        // Lookup user (id_user => nm_lengkap)
+        $users = [];
+        $q_users = $this->db->select('id_user, nm_lengkap')->get('users');
+        if ($q_users) {
+            foreach ($q_users->result() as $u) {
+                $users[$u->id_user] = $u->nm_lengkap;
+            }
+        }
+        $nama_of = function ($v) use ($users) {
+            return isset($users[$v]) ? $users[$v] : (string) $v;
+        };
+
+        // Lookup payment_approve yang sudah dibayar (status 2)
+        $paid = [];
+        $q_paid = $this->db->select('no_doc, MAX(tgl_bayar) AS tgl_bayar', false)
+            ->from('payment_approve')
+            ->where('status', 2)
+            ->group_by('no_doc')
+            ->get();
+        if ($q_paid) {
+            foreach ($q_paid->result() as $p) {
+                $paid[$p->no_doc] = $p->tgl_bayar;
+            }
+        }
+
+        $rows = [];
+
+        // 1) Request payment yang sedang berjalan atau selesai
+        $q = $this->db->query(
+            "SELECT id, no_doc, nama, tipe, keperluan, jumlah, status, app_checker,
+                    DATE(COALESCE(created_on, tgl_doc)) AS tgl_pengajuan, tanggal AS tgl_rencana
+             FROM request_payment
+             WHERE DATE(COALESCE(created_on, tgl_doc)) BETWEEN ? AND ?",
+            [$date_from, $date_to]
+        );
+        if ($q) {
+            foreach ($q->result() as $r) {
+                $kat = $this->dashboard_kategori($r->tipe);
+                if (!empty($kategori) && $kat !== $kategori) {
+                    continue;
+                }
+                $sudah = isset($paid[$r->no_doc]);
+                if ($sudah) {
+                    $st = 'sd';
+                } elseif ((int) $r->status === 2) {
+                    $st = 'mp';
+                } elseif ((int) $r->app_checker === 1) {
+                    $st = 'wm';
+                } else {
+                    $st = 'wc';
+                }
+                $rows[] = [
+                    'id'        => $r->id,
+                    'no_doc'    => $r->no_doc,
+                    'nama'      => $nama_of($r->nama),
+                    'kategori'  => $kat,
+                    'tipe'      => $r->tipe,
+                    'keperluan' => (string) $r->keperluan,
+                    'nilai'     => (float) $r->jumlah,
+                    'tgl'       => $r->tgl_pengajuan,
+                    'tb'        => $sudah ? $paid[$r->no_doc] : ($r->tgl_rencana ?: null),
+                    'st'        => $st,
+                ];
+            }
+        }
+
+        // 2) Ditolak: dokumen asal yang ditandai reject (Kasbon, Expense, Transport, Periodik)
+        foreach ($this->get_dashboard_rejected($date_from, $date_to, $kategori, $nama_of) as $rj) {
+            $rows[] = $rj;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Dokumen non-PO yang sedang berstatus ditolak (reject Checker/Management).
+     * Hanya dibaca bila kolom sts_reject ada di tabelnya.
+     */
+    private function get_dashboard_rejected($date_from, $date_to, $kategori, $nama_of)
+    {
+        $out = [];
+        $flag = function ($tbl) {
+            if (!$this->db->field_exists('sts_reject', $tbl)) {
+                return null;
+            }
+            $w = 'sts_reject = 1';
+            if ($this->db->field_exists('sts_reject_manage', $tbl)) {
+                $w = '(sts_reject = 1 OR sts_reject_manage = 1)';
+            }
+            return $w;
+        };
+        $add = function ($r, $kat, $no_doc, $nama, $keperluan, $nilai, $tgl, $id) use (&$out, $kategori, $nama_of) {
+            if (!empty($kategori) && $kat !== $kategori) {
+                return;
+            }
+            $out[] = [
+                'id'        => $id,
+                'no_doc'    => $no_doc,
+                'nama'      => $nama_of($nama),
+                'kategori'  => $kat,
+                'tipe'      => strtolower($kat),
+                'keperluan' => (string) $keperluan,
+                'nilai'     => (float) $nilai,
+                'tgl'       => $tgl,
+                'tb'        => null,
+                'st'        => 'rj',
+            ];
+        };
+
+        // Kasbon
+        if (($w = $flag('tr_kasbon')) !== null) {
+            $q = $this->db->query("SELECT id, no_doc, created_by, keperluan, jumlah_kasbon, tgl_doc FROM tr_kasbon WHERE $w AND tgl_doc BETWEEN ? AND ?", [$date_from, $date_to]);
+            if ($q) {
+                foreach ($q->result() as $r) {
+                    $add($r, 'Kasbon', $r->no_doc, $r->created_by, $r->keperluan, $r->jumlah_kasbon, $r->tgl_doc, $r->id);
+                }
+            }
+        }
+
+        // Expense
+        if (($w = $flag('tr_expense')) !== null) {
+            $q = $this->db->query("SELECT id, no_doc, nama, informasi, jumlah, tgl_doc FROM tr_expense WHERE $w AND tgl_doc BETWEEN ? AND ?", [$date_from, $date_to]);
+            if ($q) {
+                foreach ($q->result() as $r) {
+                    $add($r, 'Expense', $r->no_doc, $r->nama, $r->informasi, $r->jumlah, $r->tgl_doc, $r->id);
+                }
+            }
+        }
+
+        // Transport (keperluan dari tr_transport, digabung di PHP)
+        if (($w = $flag('tr_transport_req')) !== null) {
+            $q = $this->db->query("SELECT id, no_doc, created_by, jumlah_expense, tgl_doc FROM tr_transport_req WHERE $w AND tgl_doc BETWEEN ? AND ?", [$date_from, $date_to]);
+            if ($q && $q->num_rows() > 0) {
+                $kep = [];
+                $q_kep = $this->db->select('no_req, keperluan')->get('tr_transport');
+                if ($q_kep) {
+                    foreach ($q_kep->result() as $k) {
+                        $kep[$k->no_req] = $k->keperluan;
+                    }
+                }
+                foreach ($q->result() as $r) {
+                    $add($r, 'Transport', $r->no_doc, $r->created_by, isset($kep[$r->no_doc]) ? $kep[$r->no_doc] : '', $r->jumlah_expense, $r->tgl_doc, $r->id);
+                }
+            }
+        }
+
+        // Periodik (per dokumen, dijumlahkan dari detail yang ditolak)
+        if (($w = $flag('tr_pengajuan_rutin_detail')) !== null) {
+            $q = $this->db->query(
+                "SELECT d.no_doc, SUM(d.nilai) AS nilai, MIN(d.keterangan) AS keterangan, MIN(h.tanggal_doc) AS tgl_doc, MIN(h.created_by) AS created_by, MIN(h.id) AS id
+                 FROM tr_pengajuan_rutin_detail d
+                 JOIN tr_pengajuan_rutin h ON h.no_doc = d.no_doc
+                 WHERE " . preg_replace('/\b(sts_reject(?:_manage)?)\b/', 'd.$1', $w) . "
+                   AND h.tanggal_doc BETWEEN ? AND ?
+                 GROUP BY d.no_doc",
+                [$date_from, $date_to]
+            );
+            if ($q) {
+                foreach ($q->result() as $r) {
+                    $add($r, 'Periodik', $r->no_doc, $r->created_by, $r->keterangan, $r->nilai, $r->tgl_doc, $r->id);
+                }
+            }
+        }
+
+        return $out;
+    }
 }

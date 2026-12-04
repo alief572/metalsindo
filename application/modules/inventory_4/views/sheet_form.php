@@ -136,6 +136,8 @@ $opt = function ($list, $sel, $idk = 'id', $placeholder = '-- Pilih --') {
 	</div>
 </div>
 
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chosen/1.8.7/chosen.min.css" integrity="sha512-yVvxUQV0QESBt1SyZbNJMAwyKvFTLMyXSyBHDO4BG5t7k/Lw34tyqlSDlKIrIENIzCl+RVUNjmCPG+V/GMesRw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chosen/1.8.7/chosen.jquery.min.js" integrity="sha512-rMGGF4wg1R73ehtnxXBt5mbUfN9JUJwbk21KMlnLZDJh7BkPmeovBuddZCENJddHYYMkCh9hPFnPmS9sspki8g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script type="text/javascript">
 	(function() {
 		var $f = $('#sheet-form');
@@ -166,7 +168,7 @@ $opt = function ($list, $sel, $idk = 'id', $placeholder = '-- Pilih --') {
 
 		function load(level, parent, $sel, ph, cb) {
 			if (!parent) {
-				$sel.html(opts([], ph));
+				$sel.html(opts([], ph)).trigger('chosen:updated');
 				if (cb) cb();
 				return;
 			}
@@ -174,7 +176,7 @@ $opt = function ($list, $sel, $idk = 'id', $placeholder = '-- Pilih --') {
 				level: level,
 				parent: parent
 			}, function(list) {
-				$sel.html(opts(list, ph));
+				$sel.html(opts(list, ph)).trigger('chosen:updated');
 				if (cb) cb();
 			});
 		}
@@ -289,6 +291,9 @@ $opt = function ($list, $sel, $idk = 'id', $placeholder = '-- Pilih --') {
 			if ($.inArray(id, excl) < 0) excl.push(id);
 			showEq();
 		});
+
+		// ---- Kotak pencarian Spesifikasi ----
+		$('#f_spek').chosen({ width: '100%', search_contains: true, no_results_text: 'Spesifikasi tidak ditemukan' });
 
 		// ---- Cascade klasifikasi ----
 		$('#f_t').on('change', function() {
