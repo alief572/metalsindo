@@ -42,7 +42,8 @@ $posted        = $periode_row && $periode_row->stspost === '1';
 					<tr><th>Status</th><td>
 						<?php if ($posted) : ?><span class="label label-success">Sudah diposting</span>
 						<?php else : ?><span class="label label-default">Belum diposting</span><?php endif; ?>
-						<?php if ($periode_row && $periode_row->stslock === '1') : ?> <span class="label label-danger">Dikunci</span><?php endif; ?>
+						<?php if ($periode_row && $periode_row->stslock === '1') : ?> <span class="label label-danger">Dikunci</span>
+							<a href="<?= site_url('accounting/buka_periode') ?>" class="small" style="margin-left:6px"><i class="fa fa-unlock"></i> Buka periode</a><?php endif; ?>
 					</td></tr>
 				</table>
 			</div>

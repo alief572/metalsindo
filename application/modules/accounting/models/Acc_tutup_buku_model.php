@@ -85,6 +85,120 @@ class Acc_tutup_buku_model extends CI_Model
 	}
 
 	// ------------------------------------------------------------------
+	// Buka Periode (unlock) untuk transaksi backdate
+	// ------------------------------------------------------------------
+
+	/* Kunci urut periode 'MM-YYYY' -> 'YYYYMM'. */
+	public static function ym($label)
+	{
+		return substr((string) $label, 3, 4) . substr((string) $label, 0, 2);
+	}
+
+	/*
+	 * Info halaman Buka Periode.
+	 *   bisa_dibuka : periode terkunci atau sudah diposting yang <= periode terakhir (pilihan buka)
+	 *   terakhir    : periode terbaru cabang (tujuan tutup berurutan)
+	 *   berurutan   : array(dari, sampai, jumlah) bila periode aktif lebih lama dari periode terakhir
+	 */
+	public function buka_status($kdcab, $active)
+	{
+		$out = array('riwayat' => array(), 'bisa_dibuka' => array(), 'terakhir' => null, 'berurutan' => null, 'block' => null);
+		if ($kdcab === null) {
+			$out['block'] = 'Data cabang kosong.';
+			return $out;
+		}
+		$out['riwayat'] = $this->acc_periode_model->get_list($kdcab);
+		foreach ($out['riwayat'] as $r) {
+			if (!Acc_periode_model::parse($r->periode)) {
+				continue;
+			}
+			if ($out['terakhir'] === null) {
+				$out['terakhir'] = $r->periode;
+			}
+			if ($r->stslock === '1' || $r->stspost === '1') {
+				$out['bisa_dibuka'][] = $r->periode;
+			}
+		}
+		if ($active && $out['terakhir'] !== null && self::ym($active['label']) < self::ym($out['terakhir'])) {
+			$n = 0;
+			foreach ($out['riwayat'] as $r) {
+				$ym = self::ym($r->periode);
+				if ($ym >= self::ym($active['label']) && $ym < self::ym($out['terakhir'])) {
+					$n++;
+				}
+			}
+			$out['berurutan'] = array('dari' => $active['label'], 'sampai' => $out['terakhir'], 'jumlah' => $n);
+		}
+		return $out;
+	}
+
+	/*
+	 * Buka periode P: P dan semua periode sesudahnya di cabang ini stslock = 0 dan stspost = 0
+	 * (saldo awalnya akan berubah setelah P diposting ulang), lalu P menjadi periode aktif.
+	 * Data acc_coa dan jurnal tidak diubah.
+	 */
+	public function buka_periode($kdcab, $label, $user)
+	{
+		$p = Acc_periode_model::parse($label);
+		if ($kdcab === null || !$p) {
+			return array('ok' => false, 'message' => 'Periode tidak valid.');
+		}
+		$row = $this->acc_posting_model->get_periode_row($kdcab, $p['label']);
+		if (!$row) {
+			return array('ok' => false, 'message' => 'Periode ' . $p['label'] . ' tidak ada di acc_periode.');
+		}
+		if ($row->stslock !== '1' && $row->stspost !== '1') {
+			return array('ok' => false, 'message' => 'Periode ' . $p['label'] . ' tidak terkunci dan belum diposting, tidak perlu dibuka.');
+		}
+		$ym       = self::ym($p['label']);
+		$affected = array();
+		foreach ($this->acc_periode_model->get_list($kdcab) as $r) {
+			if (Acc_periode_model::parse($r->periode) && self::ym($r->periode) >= $ym && ($r->stslock === '1' || $r->stspost === '1')) {
+				$affected[] = $r->periode;
+			}
+		}
+		$this->db->query(
+			"UPDATE acc_periode SET stslock = '0', stspost = '0', closing_date = NULL, `user` = ?
+			WHERE kdcab = ? AND CONCAT(SUBSTRING(periode, 4, 4), SUBSTRING(periode, 1, 2)) >= ?",
+			array(substr((string) $user, 0, 20), (string) $kdcab, $ym)
+		);
+		$ref = $this->acc_periode_model->refresh($kdcab, $p['bln'], $p['thn'], $user);
+		if (!$ref['ok']) {
+			return array('ok' => false, 'message' => 'Kunci sudah dibuka, tapi gagal mengaktifkan ' . $p['label'] . ': ' . $ref['message']);
+		}
+		return array('ok' => true, 'periode' => $p['label'], 'dibuka' => array_reverse($affected), 'sebelum' => $ref['sebelum']);
+	}
+
+	/*
+	 * Tutup bulan berurutan dari periode aktif sampai sebelum periode terakhir, sehingga transaksi backdate
+	 * ikut terbawa ke saldo awal semua periode sesudahnya. Berhenti di periode pertama yang gagal.
+	 */
+	public function tutup_berurutan($kdcab, $user, $max = 36)
+	{
+		$st   = $this->buka_status($kdcab, $this->acc_periode_model->get_active($kdcab));
+		$done = array();
+		if (!$st['berurutan']) {
+			return array('ok' => false, 'message' => 'Periode aktif sudah periode terakhir, tidak ada yang perlu ditutup berurutan.', 'selesai' => $done);
+		}
+		$target = self::ym($st['berurutan']['sampai']);
+		@set_time_limit(600);
+		for ($i = 0; $i < $max; $i++) {
+			$active = $this->acc_periode_model->get_active($kdcab);
+			if (!$active || self::ym($active['label']) >= $target) {
+				break;
+			}
+			$res = $this->tutup_bulan($kdcab, $active, $user);
+			if (!$res['ok']) {
+				return array('ok' => false, 'message' => 'Berhenti di ' . $active['label'] . ': ' . $res['message'],
+					'selesai' => $done, 'check' => isset($res['check']) ? $res['check'] : null);
+			}
+			$done[] = array('periode' => $res['periode'], 'transaksi' => $res['summary']['transaksi']);
+		}
+		$active = $this->acc_periode_model->get_active($kdcab);
+		return array('ok' => true, 'selesai' => $done, 'aktif' => $active ? $active['label'] : null);
+	}
+
+	// ------------------------------------------------------------------
 	// Tutup Tahun
 	// ------------------------------------------------------------------
 
