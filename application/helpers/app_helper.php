@@ -1833,7 +1833,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //             $Bln    = substr($tgl_voucher, 5, 2);
 //             $Thn    = substr($tgl_voucher, 0, 4);
 //             $dataJVhead = array('nomor' => $Nomor_JV, 'tgl' => $tgl_voucher, 'jml' => $totalkredit, 'koreksi_no' => '-', 'kdcab' => '101', 'jenis' => 'JV', 'keterangan' => $Keterangan_INV . '-' . $id, 'bulan' => $Bln, 'tahun' => $Thn, 'user_id' => $UserName, 'memo' => $id, 'tgl_jvkoreksi' => $tgl_voucher, 'ho_valid' => '');
-//             $CI->db->insert(DBACC . '.javh', $dataJVhead);
+//             $CI->db->insert('acc_javh', $dataJVhead);
 //             $datadetail = array();
 //             foreach ($det_Jurnaltes as $vals) {
 //                 $datadetail = array(
@@ -1846,7 +1846,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //                     'debet'            => $vals['debet'],
 //                     'kredit'        => $vals['kredit'],
 //                 );
-//                 $CI->db->insert(DBACC . '.jurnal', $datadetail);
+//                 $CI->db->insert('acc_jurnal', $datadetail);
 //             }
 //             $CI->db->query("UPDATE jurnal_product SET status_jurnal='1',approval_by='" . $UserName . "',approval_date='" . $DateTime . "' WHERE id ='$id'");
 //             unset($det_Jurnaltes);
@@ -1938,7 +1938,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //             $Bln    = substr($tgl_voucher, 5, 2);
 //             $Thn    = substr($tgl_voucher, 0, 4);
 //             $dataJVhead = array('nomor' => $Nomor_JV, 'tgl' => $tgl_voucher, 'jml' => $totalall2, 'koreksi_no' => '-', 'kdcab' => '101', 'jenis' => 'JV', 'keterangan' => $Keterangan_INV . '-' . $id, 'bulan' => $Bln, 'tahun' => $Thn, 'user_id' => $UserName, 'memo' => $id, 'tgl_jvkoreksi' => $tgl_voucher, 'ho_valid' => '');
-//             $CI->db->insert(DBACC . '.javh', $dataJVhead);
+//             $CI->db->insert('acc_javh', $dataJVhead);
 //             $datadetail = array();
 //             foreach ($det_Jurnaltes as $vals) {
 //                 $datadetail = array(
@@ -1951,7 +1951,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //                     'debet'            => $vals['debet'],
 //                     'kredit'        => $vals['kredit'],
 //                 );
-//                 $CI->db->insert(DBACC . '.jurnal', $datadetail);
+//                 $CI->db->insert('acc_jurnal', $datadetail);
 //             }
 //             $CI->db->query("UPDATE jurnal_product SET status_jurnal='1',approval_by='" . $UserName . "',approval_date='" . $DateTime . "' WHERE id ='$id'");
 //             unset($det_Jurnaltes);
@@ -2058,7 +2058,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //             $Bln    = substr($tgl_voucher, 5, 2);
 //             $Thn    = substr($tgl_voucher, 0, 4);
 //             $dataJVhead = array('nomor' => $Nomor_JV, 'tgl' => $tgl_voucher, 'jml' => $totalall2, 'koreksi_no' => '-', 'kdcab' => '101', 'jenis' => 'JV', 'keterangan' => $Keterangan_INV . '-' . $id, 'bulan' => $Bln, 'tahun' => $Thn, 'user_id' => $UserName, 'memo' => $id, 'tgl_jvkoreksi' => $tgl_voucher, 'ho_valid' => '');
-//             $CI->db->insert(DBACC . '.javh', $dataJVhead);
+//             $CI->db->insert('acc_javh', $dataJVhead);
 //             $datadetail = array();
 //             foreach ($det_Jurnaltes as $vals) {
 //                 $datadetail = array(
@@ -2071,7 +2071,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //                     'debet'            => $vals['debet'],
 //                     'kredit'        => $vals['kredit'],
 //                 );
-//                 $CI->db->insert(DBACC . '.jurnal', $datadetail);
+//                 $CI->db->insert('acc_jurnal', $datadetail);
 //             }
 //             $CI->db->query("UPDATE jurnal_product SET status_jurnal='1',approval_by='" . $UserName . "',approval_date='" . $DateTime . "' WHERE id ='$id'");
 //             unset($det_Jurnaltes);
@@ -2139,7 +2139,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //         $Bln    = substr($tgl_voucher, 5, 2);
 //         $Thn    = substr($tgl_voucher, 0, 4);
 //         $dataJVhead = array('nomor' => $Nomor_JV, 'tgl' => $tgl_voucher, 'jml' => $totalall, 'koreksi_no' => '-', 'kdcab' => '101', 'jenis' => 'JV', 'keterangan' => $Keterangan_INV, 'bulan' => $Bln, 'tahun' => $Thn, 'user_id' => $UserName, 'memo' => $id, 'tgl_jvkoreksi' => $tgl_voucher, 'ho_valid' => '');
-//         $CI->db->insert(DBACC . '.javh', $dataJVhead);
+//         $CI->db->insert('acc_javh', $dataJVhead);
 //         $datadetail = array();
 //         foreach ($det_Jurnaltes as $vals) {
 //             $datadetail = array(
@@ -2152,7 +2152,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //                 'debet'            => $vals['debet'],
 //                 'kredit'        => $vals['kredit'],
 //             );
-//             $CI->db->insert(DBACC . '.jurnal', $datadetail);
+//             $CI->db->insert('acc_jurnal', $datadetail);
 //         }
 //         $data_po = $CI->db->query("select * from tran_po_header where no_po in (select no_ipp from warehouse_adjustment where kode_trans='" . $id . "') limit 1")->row();
 //         if ($data_po->mata_uang != 'IDR') $unbill_coa = '2101-01-04';
@@ -2261,7 +2261,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //         $Bln    = substr($tgl_voucher, 5, 2);
 //         $Thn    = substr($tgl_voucher, 0, 4);
 //         $dataJVhead = array('nomor' => $Nomor_JV, 'tgl' => $tgl_voucher, 'jml' => $totalall, 'koreksi_no' => '-', 'kdcab' => '101', 'jenis' => 'JV', 'keterangan' => $Keterangan_INV, 'bulan' => $Bln, 'tahun' => $Thn, 'user_id' => $UserName, 'memo' => $id, 'tgl_jvkoreksi' => $tgl_voucher, 'ho_valid' => '');
-//         $CI->db->insert(DBACC . '.javh', $dataJVhead);
+//         $CI->db->insert('acc_javh', $dataJVhead);
 //         $datadetail = array();
 //         foreach ($det_Jurnaltes as $vals) {
 //             $datadetail = array(
@@ -2274,7 +2274,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //                 'debet'            => $vals['debet'],
 //                 'kredit'        => $vals['kredit'],
 //             );
-//             $CI->db->insert(DBACC . '.jurnal', $datadetail);
+//             $CI->db->insert('acc_jurnal', $datadetail);
 //         }
 //         unset($det_Jurnaltes);
 //         unset($datadetail);
@@ -2341,7 +2341,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //         $Bln    = substr($tgl_voucher, 5, 2);
 //         $Thn    = substr($tgl_voucher, 0, 4);
 //         $dataJVhead = array('nomor' => $Nomor_JV, 'tgl' => $tgl_voucher, 'jml' => $totalbayar, 'koreksi_no' => '-', 'kdcab' => '101', 'jenis' => 'JV', 'keterangan' => $Keterangan_INV, 'bulan' => $Bln, 'tahun' => $Thn, 'user_id' => $UserName, 'memo' => $id, 'tgl_jvkoreksi' => $tgl_voucher, 'ho_valid' => '');
-//         $CI->db->insert(DBACC . '.javh', $dataJVhead);
+//         $CI->db->insert('acc_javh', $dataJVhead);
 //         $datadetail = array();
 //         foreach ($det_Jurnaltes as $vals) {
 //             $datadetail = array(
@@ -2354,7 +2354,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //                 'debet'            => $vals['debet'],
 //                 'kredit'        => $vals['kredit'],
 //             );
-//             $CI->db->insert(DBACC . '.jurnal', $datadetail);
+//             $CI->db->insert('acc_jurnal', $datadetail);
 //         }
 //         $data_po = $CI->db->query("select * from tran_po_header where no_po='" . $no_po . "' limit 1")->row();
 //         if ($data_po->mata_uang != 'IDR') $unbill_coa = '2101-01-04';
@@ -2438,7 +2438,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //         $Bln    = substr($tgl_voucher, 5, 2);
 //         $Thn    = substr($tgl_voucher, 0, 4);
 //         $dataJVhead = array('nomor' => $Nomor_JV, 'tgl' => $tgl_voucher, 'jml' => $totalbayar, 'koreksi_no' => '-', 'kdcab' => '101', 'jenis' => 'JV', 'keterangan' => $Keterangan_INV, 'bulan' => $Bln, 'tahun' => $Thn, 'user_id' => $UserName, 'memo' => $id, 'tgl_jvkoreksi' => $tgl_voucher, 'ho_valid' => '');
-//         $CI->db->insert(DBACC . '.javh', $dataJVhead);
+//         $CI->db->insert('acc_javh', $dataJVhead);
 //         $datadetail = array();
 //         foreach ($det_Jurnaltes as $vals) {
 //             $datadetail = array(
@@ -2451,7 +2451,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //                 'debet'            => $vals['debet'],
 //                 'kredit'        => $vals['kredit'],
 //             );
-//             $CI->db->insert(DBACC . '.jurnal', $datadetail);
+//             $CI->db->insert('acc_jurnal', $datadetail);
 //         }
 //         $data_po = $CI->db->query("select * from tran_po_header where no_po='" . $no_po . "' limit 1")->row();
 //         if ($data_po->mata_uang != 'IDR') $unbill_coa = '2101-01-05';
@@ -2533,7 +2533,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //         $Bln    = substr($tgl_voucher, 5, 2);
 //         $Thn    = substr($tgl_voucher, 0, 4);
 //         $dataJVhead = array('nomor' => $Nomor_JV, 'tgl' => $tgl_voucher, 'jml' => $totalall, 'koreksi_no' => '-', 'kdcab' => '101', 'jenis' => 'JV', 'keterangan' => $Keterangan_INV, 'bulan' => $Bln, 'tahun' => $Thn, 'user_id' => $UserName, 'memo' => $id, 'tgl_jvkoreksi' => $tgl_voucher, 'ho_valid' => '');
-//         $CI->db->insert(DBACC . '.javh', $dataJVhead);
+//         $CI->db->insert('acc_javh', $dataJVhead);
 //         $datadetail = array();
 //         foreach ($det_Jurnaltes as $vals) {
 //             $datadetail = array(
@@ -2546,7 +2546,7 @@ function insert_jurnal_department($ArrData, $GudangFrom, $GudangTo, $kode_trans,
 //                 'debet'            => $vals['debet'],
 //                 'kredit'        => $vals['kredit'],
 //             );
-//             $CI->db->insert(DBACC . '.jurnal', $datadetail);
+//             $CI->db->insert('acc_jurnal', $datadetail);
 //         }
 //         $data_po = $CI->db->query("select * from tran_po_header where no_po in (select no_ipp from warehouse_adjustment where kode_trans='" . $id . "') limit 1")->row();
 //         if ($data_po->mata_uang != 'IDR') $unbill_coa = '2101-01-04';

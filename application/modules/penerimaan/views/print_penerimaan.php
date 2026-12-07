@@ -167,7 +167,7 @@ date_default_timezone_set("Asia/Bangkok");
 				
 				$data_header    = $this->db->query("SELECT * FROM tr_invoice_payment WHERE kd_pembayaran ='$kodebayar'")->row();
 				$coapph         = $data_header->jenis_pph;
-				$coa            =  $this->db->query("SELECT * FROM ".DBACC.".coa_master WHERE no_perkiraan = '$coapph' ")->row();
+				$coa            =  $this->db->query("SELECT * FROM "."acc_master_coa WHERE no_perkiraan = '$coapph' ")->row();
                 $data_detail    = $this->db->query("SELECT sum(total_bayar_idr) as total_bayar FROM tr_invoice_payment_detail WHERE kd_pembayaran ='$kodebayar'")->row();
 		
 		?>

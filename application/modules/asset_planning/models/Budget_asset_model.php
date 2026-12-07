@@ -339,7 +339,7 @@ class Budget_asset_model extends BF_Model
 			FROM
 				asset_planning a
 				LEFT JOIN ms_department b ON a.id_dept = b.id
-				LEFT JOIN " . DBACC . ".coa_master d ON a.coa = d.no_perkiraan
+				LEFT JOIN " . "acc_master_coa d ON a.coa = d.no_perkiraan
 				LEFT JOIN users e ON e.id_user = a.created_by,
 				(SELECT @row:=0) r
 		    WHERE  a.deleted='N' " . $where_approval_finance . " " . $where . " AND(
@@ -396,7 +396,7 @@ class Budget_asset_model extends BF_Model
 			FROM
 				asset_planning a
 				LEFT JOIN ms_department b ON a.id_dept = b.id
-				LEFT JOIN " . DBACC . ".coa_master d ON a.coa = d.no_perkiraan
+				LEFT JOIN " . "acc_master_coa d ON a.coa = d.no_perkiraan
 				LEFT JOIN users e ON e.id_user = a.created_by,
 				(SELECT @row:=0) r
 		    WHERE  a.deleted='N' " . $where_approval_finance . " " . $where . " AND(

@@ -172,7 +172,7 @@ class Jurnal_nomor extends CI_Controller {
 		
 		$this->db->trans_begin();
 		
-		$Nomor_JV				= $this->Jurnal_model->get_no_buk('101');
+		$Nomor_JV				= $this->Jurnal_model->get_no_buk('101', $tgl_po);
        
        
 				$Bln 			= substr($tgl_po,5,2);
@@ -198,7 +198,7 @@ class Jurnal_nomor extends CI_Controller {
           					'ho_valid'			=> '',
 							'batal'			    => '0'
           				);
-				$this->db->insert(DBACC.'.japh',$dataJVhead);
+				$this->db->insert('acc_japh',$dataJVhead);
 				
 				
 		
@@ -218,7 +218,7 @@ class Jurnal_nomor extends CI_Controller {
 				'debet'      	  => $this->input->post('debet')[$i],
 				'kredit'          => $this->input->post('kredit')[$i]
                 );
-            $this->db->insert(DBACC.'.jurnal',$datadetail);
+            $this->db->insert('acc_jurnal',$datadetail);
 			 
 			$jurnal_posting	 = "UPDATE jurnal SET stspos=1 WHERE tipe = '$tipe'
 			AND  jenis_jurnal = '$jenisjurnal' AND no_reff  = '$noreff' ";
@@ -227,7 +227,7 @@ class Jurnal_nomor extends CI_Controller {
         }
 		
 		
-		$Qry_Update_Cabang_acc	 = "UPDATE ".DBACC.".pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
+		$Qry_Update_Cabang_acc	 = "UPDATE "."acc_pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
         $this->db->query($Qry_Update_Cabang_acc);
 		
 		$jurnal_po	 = "UPDATE purchase_order_payment SET status_jurnal='1' WHERE kd_pembayaran = '$reff' ";

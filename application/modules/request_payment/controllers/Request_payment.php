@@ -270,7 +270,7 @@ class Request_payment extends Admin_Controller
 		$get_req_payment = $this->db->get_where('request_payment', ['id' => $id_exp])->row_array();
 
 		$list_coa = [];
-		$get_coa = $this->db->get(DBACC . '.coa_master')->result();
+		$get_coa = $this->db->get('acc_master_coa')->result();
 		foreach ($get_coa as $item_coa) {
 			$list_coa[$item_coa->no_perkiraan] = $item_coa->nama;
 		}
@@ -374,7 +374,7 @@ class Request_payment extends Admin_Controller
 		$get_req_payment = $this->db->get_where('request_payment', ['id' => $id_exp])->row_array();
 
 		$list_coa = [];
-		$get_coa = $this->db->get(DBACC . '.coa_master')->result();
+		$get_coa = $this->db->get('acc_master_coa')->result();
 		foreach ($get_coa as $item_coa) {
 			$list_coa[$item_coa->no_perkiraan] = $item_coa->nama;
 		}
@@ -485,7 +485,7 @@ class Request_payment extends Admin_Controller
 			$no_coa_bank = $no_coa_bank[0];
 
 			$kode_bank = '';
-			$get_kode_bank = $this->db->get_where(DBACC . '.coa_master', ['no_perkiraan' => $no_coa_bank])->row();
+			$get_kode_bank = $this->db->get_where('acc_master_coa', ['no_perkiraan' => $no_coa_bank])->row();
 			if (!empty($get_kode_bank)) {
 				$kode_bank = $get_kode_bank->kode_bank;
 			}
@@ -537,7 +537,7 @@ class Request_payment extends Admin_Controller
 			$no_coa_bank = $no_coa_bank[0];
 
 			$kode_bank = '';
-			$get_kode_bank = $this->db->get_where(DBACC . '.coa_master', ['no_perkiraan' => $no_coa_bank])->row();
+			$get_kode_bank = $this->db->get_where('acc_master_coa', ['no_perkiraan' => $no_coa_bank])->row();
 			if (!empty($get_kode_bank)) {
 				$kode_bank = $get_kode_bank->kode_bank;
 			}
@@ -654,7 +654,7 @@ class Request_payment extends Admin_Controller
 		$no_coa_bank = $no_coa_bank[0];
 
 		$kode_bank = '';
-		$get_kode_bank = $this->db->get_where(DBACC . '.coa_master', ['no_perkiraan' => $no_coa_bank])->row();
+		$get_kode_bank = $this->db->get_where('acc_master_coa', ['no_perkiraan' => $no_coa_bank])->row();
 		if (!empty($get_kode_bank)) {
 			$kode_bank = $get_kode_bank->kode_bank;
 		}
@@ -1218,7 +1218,7 @@ class Request_payment extends Admin_Controller
 
 					if ($tipe[$keys] == 'transportasi') {
 						$coa = '';
-						$rec = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='" . $tipe[$keys] . "'")->row();
+						$rec = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='" . $tipe[$keys] . "'")->row();
 						if (!empty($rec)) {
 							$coa = $rec->no_perkiraan;
 						}
@@ -1237,7 +1237,7 @@ class Request_payment extends Admin_Controller
 						);
 						if ($bank_admin[$keys] > 0) {
 							$coa = '';
-							$rec = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='admin'")->row();
+							$rec = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='admin'")->row();
 							if (!empty($rec)) {
 								$coa = $rec->no_perkiraan;
 							}
@@ -1258,7 +1258,7 @@ class Request_payment extends Admin_Controller
 					}
 					if ($tipe[$keys] == 'kasbon') {
 						$coa = '';
-						$rec = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='" . $tipe[$keys] . "'")->row();
+						$rec = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='" . $tipe[$keys] . "'")->row();
 						if (!empty($rec)) {
 							$coa = $rec->no_perkiraan;
 						}
@@ -1276,7 +1276,7 @@ class Request_payment extends Admin_Controller
 							'nocust' => $nama[$keys]
 						);
 						if ($bank_admin[$keys] > 0) {
-							$rec = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='admin'")->row();
+							$rec = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='admin'")->row();
 							$det_Jurnaltes1[] = array(
 								'nomor' => $nomor_jurnal,
 								'tanggal' => $payment_date,
@@ -1331,7 +1331,7 @@ class Request_payment extends Admin_Controller
 						}
 						if ($bank_admin[$keys] > 0) {
 							$coa = '';
-							$rec = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='admin'")->row();
+							$rec = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='admin'")->row();
 							if (!empty($rec)) {
 								$coa = $rec->no_perkiraan;
 							}
@@ -1353,7 +1353,7 @@ class Request_payment extends Admin_Controller
 
 					if ($tipe[$keys] == 'nonpo') {
 						$coa = '';
-						$rec = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='" . $tipe[$keys] . "'")->row();
+						$rec = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='" . $tipe[$keys] . "'")->row();
 						if (!empty($rec)) {
 							$coa = $rec->no_perkiraan;
 						}
@@ -1372,7 +1372,7 @@ class Request_payment extends Admin_Controller
 						);
 						if ($bank_admin[$keys] > 0) {
 							$coa = '';
-							$rec = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='admin'")->row();
+							$rec = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='admin'")->row();
 							if (!empty($rec)) {
 								$coa = $rec->no_perkiraan;
 							}
@@ -1413,7 +1413,7 @@ class Request_payment extends Admin_Controller
 						);
 						if ($bank_admin[$keys] > 0) {
 							$coa = '';
-							$rec = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='admin'")->row();
+							$rec = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='admin'")->row();
 							if (!empty($rec)) {
 								$coa = $rec->no_perkiraan;
 							}
@@ -1449,7 +1449,7 @@ class Request_payment extends Admin_Controller
 						'nocust' => $nama[$keys]
 					);
 					if ($bank_admin[$keys] > 0) {
-						$rec = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='admin'")->row();
+						$rec = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and menu='admin'")->row();
 						$det_Jurnaltes1[] = array(
 							'nomor' => $nomor_jurnal,
 							'tanggal' => $payment_date,
@@ -1532,7 +1532,7 @@ class Request_payment extends Admin_Controller
 		$total_po		= $this->input->post('total_po');
 		$Bln 			= substr($tanggal, 5, 2);
 		$Thn 			= substr($tanggal, 0, 4);
-		$Nomor_JV = $this->Jurnal_model->get_no_buk('101');
+		$Nomor_JV = $this->Jurnal_model->get_no_buk('101', $tanggal);
 		$session = $this->session->userdata('app_session');
 		$data_session	= $this->session->userdata;
 
@@ -1558,7 +1558,7 @@ class Request_payment extends Admin_Controller
 				'debet' 		=> $debet[$i],
 				'kredit' 		=> $kredit[$i]
 			);
-			$this->db->insert(DBACC . '.jurnal', $datadetail);
+			$this->db->insert('acc_jurnal', $datadetail);
 		}
 
 		$keterangan	= 'Payment';
@@ -1575,8 +1575,8 @@ class Request_payment extends Admin_Controller
 			'ho_valid'			=> '',
 			'batal'			    => '0'
 		);
-		$this->db->insert(DBACC . '.japh', $dataJVhead);
-		$Qry_Update_Cabang_acc	 = "UPDATE " . DBACC . ".pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
+		$this->db->insert('acc_japh', $dataJVhead);
+		$Qry_Update_Cabang_acc	 = "UPDATE " . "acc_pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
 		$this->db->query($Qry_Update_Cabang_acc);
 
 		$this->db->trans_complete();
@@ -1601,7 +1601,7 @@ class Request_payment extends Admin_Controller
 		// 	$this->session->set_flashdata("alert_data", "<div class=\"alert alert-warning\" id=\"flash-message\">You Don't Have Right To Access This Page, Please Contact Your Administrator....</div>");
 		// 	redirect(site_url('dashboard'));
 		// }
-		$get_Data			= $this->db->query("SELECT a.id as ids,a.no_doc,a.created_by,c.nm_lengkap as nama,a.tgl_doc,a.informasi as keperluan, 'expense' as tipe,a.jumlah,null as tanggal,a.no_doc as id, bank_id, accnumber, accname FROM tr_expense a left join " . DBACC . ".coa_master as b on a.coa=b.no_perkiraan
+		$get_Data			= $this->db->query("SELECT a.id as ids,a.no_doc,a.created_by,c.nm_lengkap as nama,a.tgl_doc,a.informasi as keperluan, 'expense' as tipe,a.jumlah,null as tanggal,a.no_doc as id, bank_id, accnumber, accname FROM tr_expense a left join " . "acc_master_coa as b on a.coa=b.no_perkiraan
 		left join users c on a.nama=c.nm_lengkap WHERE a.status=1 and a.jumlah <> 0 AND a.exp_pib IS NULL AND a.exp_inv_po IS NULL AND (a.tipe_penggantian = '2' OR a.tipe_penggantian IS NULL) AND (a.tipe_pengembalian = '2' OR a.tipe_pengembalian IS NULL)")->result();
 		// $menu_akses			= $this->master_model->getMenu();
 		$data = array(
@@ -1779,7 +1779,7 @@ class Request_payment extends Admin_Controller
 		$list_curr = $this->db->get('mata_uang')->result();
 
 		$this->db->select('a.*');
-		$this->db->from(DBACC . '.coa_master a');
+		$this->db->from('acc_master_coa a');
 		$this->db->where('a.no_perkiraan LIKE', '%1101%');
 		$list_coa = $this->db->get()->result();
 
@@ -2059,7 +2059,7 @@ class Request_payment extends Admin_Controller
 		$data = $this->Request_payment_model->GetListDataRequest($tab);
 
 		$list_curr = $this->db->get_where('mata_uang', ['deleted' => null])->result();
-		$list_coa = $this->db->get_where(DBACC . '.coa_master', ['kode_bank <>' => null])->result();
+		$list_coa = $this->db->get_where('acc_master_coa', ['kode_bank <>' => null])->result();
 
 		$list_no_invoice = [];
 		$this->db->select('id, invoice_no');
@@ -2446,7 +2446,7 @@ class Request_payment extends Admin_Controller
 		$no_coa_bank = $no_coa_bank[0];
 
 		$kode_bank = '';
-		$get_kode_bank = $this->db->get_where(DBACC . '.coa_master', ['no_perkiraan' => $no_coa_bank])->row();
+		$get_kode_bank = $this->db->get_where('acc_master_coa', ['no_perkiraan' => $no_coa_bank])->row();
 		if (count($get_kode_bank) > 0) {
 			$kode_bank = $get_kode_bank->kode_bank;
 		}

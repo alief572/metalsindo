@@ -445,7 +445,7 @@ class Pembayaran_material extends Admin_Controller
 			->get()
 			->result();
 		$get_supplier = $this->db->get('master_supplier')->result();
-		$get_bank = $this->db->select('*')->from(DBACC . '.coa_master')->get()->result();
+		$get_bank = $this->db->select('*')->from('acc_master_coa')->get()->result();
 		$get_mata_uang = $this->db->get_where('mata_uang', ['deleted_by' => 0, 'activation' => 'active'])->result();
 
 		$data = [
@@ -632,7 +632,7 @@ class Pembayaran_material extends Admin_Controller
 			);
 
 			$this->All_model->dataSave('purchase_order_request_payment_header', $dataheader);
-			$datajurnal1 = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no in ('1','4','8') order by parameter_no")->result();
+			$datajurnal1 = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no in ('1','4','8') order by parameter_no")->result();
 			$det_Jurnaltes1 = array();
 			$total = 0;
 			foreach ($datajurnal1 as $rec) {
@@ -796,9 +796,9 @@ class Pembayaran_material extends Admin_Controller
 				}
 
 				$keterangan		= 'Pembayaran ' . $no_payment;
-				$data_coa 	= $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no='3'")->row();
+				$data_coa 	= $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no='3'")->row();
 				$data_supplier 	= $this->db->query("select * from supplier where id_supplier='" . $data->id_supplier . "'")->row();
-				$data_coa2 	= $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no='2'")->row();
+				$data_coa2 	= $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no='2'")->row();
 
 				if ($data->curs_header == 'IDR') {
 					$coahutang = '2101-01-01';
@@ -847,7 +847,7 @@ class Pembayaran_material extends Admin_Controller
 					$this->db->insert('tr_kartu_hutang', $datahutang);
 				}
 
-				$datajurnal1 = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no in ('2','3','5','6','7','9') order by parameter_no")->result();
+				$datajurnal1 = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no in ('2','3','5','6','7','9') order by parameter_no")->result();
 				foreach ($datajurnal1 as $rec) {
 					if ($data->modul == 'PO') {
 						// UANG MUKA
@@ -1019,7 +1019,7 @@ class Pembayaran_material extends Admin_Controller
 					'nilai_valas_kredit'		=> $vals['nilai_valas_kredit'],
 				);
 				$total = ($total + $vals['debet']);
-				$this->db->insert(DBACC . '.jurnal', $datadetail);
+				$this->db->insert('acc_jurnal', $datadetail);
 			}
 
 			$keterangan		= 'Pembayaran ' . $no_payment;
@@ -1037,8 +1037,8 @@ class Pembayaran_material extends Admin_Controller
 				'ho_valid'			=> '',
 			);
 
-			$this->db->insert(DBACC . '.japh', $dataJVhead);
-			$Qry_Update_Cabang_acc	 = "UPDATE " . DBACC . ".pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
+			$this->db->insert('acc_japh', $dataJVhead);
+			$Qry_Update_Cabang_acc	 = "UPDATE " . "acc_pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
 			$this->db->query($Qry_Update_Cabang_acc);
 
 
@@ -1081,10 +1081,10 @@ class Pembayaran_material extends Admin_Controller
 			->get()
 			->result();
 		$get_supplier = $this->db->get('master_supplier')->result();
-		// $get_bank = $this->db->get_where(DBACC . '.coa_master', ['kode_bank <>' => '', 'kode_bank <>' => null])->result();
+		// $get_bank = $this->db->get_where('acc_master_coa', ['kode_bank <>' => '', 'kode_bank <>' => null])->result();
 		
 		$this->db->select('a.*');
-		$this->db->from(DBACC.'.coa_master a');
+		$this->db->from('acc_master_coa a');
 		$get_bank = $this->db->get()->result();
 
 		$get_mata_uang = $this->db->get_where('mata_uang', ['deleted_by' => 0, 'activation' => 'active'])->result();
@@ -1260,7 +1260,7 @@ class Pembayaran_material extends Admin_Controller
 				total_bayar_rupiah=(total_bayar_rupiah+" . ($data->nilai_po_invoice * $data->curs) . ")
 				" . ($data->tipe == 'TR-01' ? ",nilai_dp=(nilai_dp+" . $data->nilai_po_invoice . "), sisa_dp=(sisa_dp+" . $data->nilai_po_invoice . ")" : ", nilai_dp=(nilai_dp-" . $data->potongan_dp . "), sisa_dp=(sisa_dp-" . $data->potongan_dp . ")") . " where no_po='" . $data->no_po . "'");
 			}
-			$datajurnal1 = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' order by parameter_no")->result();
+			$datajurnal1 = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' order by parameter_no")->result();
 			$det_Jurnaltes1 = array();
 			foreach ($datajurnal1 as $rec) {
 				if ($rec->parameter_no == "1") {
@@ -1516,7 +1516,7 @@ class Pembayaran_material extends Admin_Controller
 				total_bayar_rupiah=(total_bayar_rupiah+" . ($data->nilai_po_invoice * $data->curs) . ")
 				" . ($data->tipe == 'TR-01' ? ",nilai_dp=(nilai_dp+" . $data->nilai_po_invoice . "), sisa_dp=(sisa_dp+" . $data->nilai_po_invoice . ")" : ", nilai_dp=(nilai_dp-" . $data->potongan_dp . "), sisa_dp=(sisa_dp-" . $data->potongan_dp . ")") . " where no_po='" . $data->no_po . "'");
 			}
-			$datajurnal1 = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' order by parameter_no")->result();
+			$datajurnal1 = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' order by parameter_no")->result();
 			$det_Jurnaltes1 = array();
 			foreach ($datajurnal1 as $rec) {
 				if ($rec->parameter_no == "1") {
@@ -1761,7 +1761,7 @@ class Pembayaran_material extends Admin_Controller
 					'kredit'		=> $vals['kredit'],
 				);
 				$total = ($total + $vals['debet']);
-				$this->db->insert(DBACC . '.jurnal', $datadetail);
+				$this->db->insert('acc_jurnal', $datadetail);
 			}
 
 			$keterangan		= 'Pembayaran ' . $no_reff;
@@ -1780,11 +1780,11 @@ class Pembayaran_material extends Admin_Controller
 				'ho_valid'			=> '',
 			);
 
-			$this->db->insert(DBACC . '.japh', $dataJVhead);
-			$Qry_Update_Cabang_acc	 = "UPDATE " . DBACC . ".pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
+			$this->db->insert('acc_japh', $dataJVhead);
+			$Qry_Update_Cabang_acc	 = "UPDATE " . "acc_pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
 			$this->db->query($Qry_Update_Cabang_acc);
 
-			$data_coa 	= $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no='3'")->row();
+			$data_coa 	= $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no='3'")->row();
 			$datahutang = array(
 				'tipe'       	 => 'BUK',
 				'nomor'       	 => $Nomor_JV,
@@ -1961,8 +1961,8 @@ class Pembayaran_material extends Admin_Controller
 		$nama_vendor = $data_vendor->nm_supplier;
 		$Bln 			= substr($tanggal, 5, 2);
 		$Thn 			= substr($tanggal, 0, 4);
-		if ($tipe == 'BUK') $Nomor_JV = $this->Jurnal_model->get_no_buk('101');
-		if ($tipe == 'JV') $Nomor_JV = $this->jurnal_model->get_Nomor_Jurnal_Sales('101', $tgl);
+		if ($tipe == 'BUK') $Nomor_JV = $this->Jurnal_model->get_no_buk('101', $tanggal);
+		if ($tipe == 'JV') $Nomor_JV = $this->Jurnal_model->get_Nomor_Jurnal_Sales('101', $tanggal);
 
 		$session = $this->session->userdata('app_session');
 		$data_session	= $this->session->userdata;
@@ -1991,7 +1991,7 @@ class Pembayaran_material extends Admin_Controller
 					'debet' 		=> $debet[$i],
 					'kredit' 		=> $kredit[$i]
 				);
-				$this->db->insert(DBACC . '.jurnal', $datadetail);
+				$this->db->insert('acc_jurnal', $datadetail);
 			}
 		}
 		$keterangan		= 'Pembayaran';
@@ -2011,11 +2011,11 @@ class Pembayaran_material extends Admin_Controller
 				'ho_valid'			=> '',
 				'batal'			    => '0'
 			);
-			$this->db->insert(DBACC . '.japh', $dataJVhead);
-			$Qry_Update_Cabang_acc	 = "UPDATE " . DBACC . ".pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
+			$this->db->insert('acc_japh', $dataJVhead);
+			$Qry_Update_Cabang_acc	 = "UPDATE " . "acc_pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
 			$this->db->query($Qry_Update_Cabang_acc);
 
-			$data_coa 	= $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no='3'")->row();
+			$data_coa 	= $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no='3'")->row();
 			$datahutang = array(
 				'tipe'       	 => $tipe,
 				'nomor'       	 => $Nomor_JV,
@@ -2048,8 +2048,8 @@ class Pembayaran_material extends Admin_Controller
 				'ho_valid'			=> ''
 			);
 
-			$this->db->insert(DBACC . '.javh', $dataJVhead);
-			$Qry_Update_Cabang_acc = "UPDATE " . DBACC . ".pastibisa_tb_cabang SET nomorJC=nomorJC + 1 WHERE nocab='101'";
+			$this->db->insert('acc_javh', $dataJVhead);
+			$Qry_Update_Cabang_acc = "UPDATE " . "acc_pastibisa_tb_cabang SET nomorJC=nomorJC + 1 WHERE nocab='101'";
 			$this->db->query($Qry_Update_Cabang_acc);
 		}
 
@@ -2133,7 +2133,7 @@ class Pembayaran_material extends Admin_Controller
 			);
 
 			$this->All_model->dataSave('purchase_order_request_payment_header', $dataheader);
-			$datajurnal1 = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no in ('1','4','8') order by parameter_no")->result();
+			$datajurnal1 = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no in ('1','4','8') order by parameter_no")->result();
 			$det_Jurnaltes1 = array();
 			foreach ($datajurnal1 as $rec) {
 				// CASH BANK
@@ -2242,7 +2242,7 @@ class Pembayaran_material extends Admin_Controller
 					" where no_po='" . $data->no_po . "'");
 
 				$keterangan		= 'Pembayaran ' . $no_payment;
-				$data_coa 	= $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no='3'")->row();
+				$data_coa 	= $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no='3'")->row();
 				$data_supplier 	= $this->db->query("select * from supplier where id_supplier='" . $data->id_supplier . "'")->row();
 				$datahutang = array(
 					'tipe'       	 => 'BUK',
@@ -2269,7 +2269,7 @@ class Pembayaran_material extends Admin_Controller
 				}
 
 
-				$datajurnal1 = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no in ('2','3','5','6','7','9') order by parameter_no")->result();
+				$datajurnal1 = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no in ('2','3','5','6','7','9') order by parameter_no")->result();
 				foreach ($datajurnal1 as $rec) {
 					if ($data->modul == 'PO') {
 						// UANG MUKA
@@ -2430,7 +2430,7 @@ class Pembayaran_material extends Admin_Controller
 					'kredit'		=> $vals['kredit'],
 				);
 				$total = ($total + $vals['debet']);
-				$this->db->insert(DBACC . '.jurnal', $datadetail);
+				$this->db->insert('acc_jurnal', $datadetail);
 			}
 
 			$dataJVhead = array(
@@ -2447,8 +2447,8 @@ class Pembayaran_material extends Admin_Controller
 				'ho_valid'			=> '',
 			);
 
-			$this->db->insert(DBACC . '.japh', $dataJVhead);
-			$Qry_Update_Cabang_acc	 = "UPDATE " . DBACC . ".pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
+			$this->db->insert('acc_japh', $dataJVhead);
+			$Qry_Update_Cabang_acc	 = "UPDATE " . "acc_pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
 			$this->db->query($Qry_Update_Cabang_acc);
 
 			//end auto jurnal
@@ -2582,7 +2582,7 @@ class Pembayaran_material extends Admin_Controller
 
 		$this->db->trans_start();
 
-		$get_coa_bank = $this->db->get_where(DBACC . '.coa_master', ['no_perkiraan' => $post['bank']])->row();
+		$get_coa_bank = $this->db->get_where('acc_master_coa', ['no_perkiraan' => $post['bank']])->row();
 		$nm_coa_bank = '';
 		$kode_bank = '';
 		if (!empty($get_coa_bank)) {
@@ -2720,7 +2720,7 @@ class Pembayaran_material extends Admin_Controller
 			$no_reff     = $post['id_payment'];
 			$Username    = $this->auth->user_id();
 
-			$datajurnal1 = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' order by parameter_no")->result();
+			$datajurnal1 = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' order by parameter_no")->result();
 			$det_Jurnaltes1 = array();
 			foreach ($datajurnal1 as $rec) {
 				if ($rec->parameter_no == "1") {
@@ -2812,7 +2812,7 @@ class Pembayaran_material extends Admin_Controller
 					'kredit'		=> $vals['kredit'],
 				);
 				$total = ($total + $vals['debet']);
-				$this->db->insert(DBACC . '.jurnal', $datadetail);
+				$this->db->insert('acc_jurnal', $datadetail);
 			}
 
 			$keterangan		= 'Pembayaran ' . $no_reff;
@@ -2830,11 +2830,11 @@ class Pembayaran_material extends Admin_Controller
 				'ho_valid'			=> '',
 			);
 
-			$this->db->insert(DBACC . '.japh', $dataJVhead);
-			$Qry_Update_Cabang_acc	 = "UPDATE " . DBACC . ".pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
+			$this->db->insert('acc_japh', $dataJVhead);
+			$Qry_Update_Cabang_acc	 = "UPDATE " . "acc_pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
 			$this->db->query($Qry_Update_Cabang_acc);
 
-			$data_coa 	= $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no='3'")->row();
+			$data_coa 	= $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no='3'")->row();
 			$datahutang = array(
 				'tipe'       	 => 'BUK',
 				'nomor'       	 => $Nomor_JV,

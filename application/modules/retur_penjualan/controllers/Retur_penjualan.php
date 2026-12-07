@@ -1115,7 +1115,7 @@ class Retur_penjualan extends Admin_Controller
 		);
 
 
-		$this->db->insert(DBACC . '.javh', $dataJVhead);
+		$this->db->insert('acc_javh', $dataJVhead);
 
 
 
@@ -1135,14 +1135,14 @@ class Retur_penjualan extends Admin_Controller
 				'debet'      	  => $this->input->post('debet')[$i],
 				'kredit'          => $this->input->post('kredit')[$i]
 			);
-			$this->db->insert(DBACC . '.jurnal', $datadetail);
+			$this->db->insert('acc_jurnal', $datadetail);
 
 			$jurnal_posting	 = "UPDATE jurnal SET stspos=1 WHERE tipe = '$tipe'
 			AND  jenis_jurnal = '$jenisjurnal' AND no_reff  = '$noreff' ";
 			$this->db->query($jurnal_posting);
 		}
 
-		$Qry_Update_Cabang_acc	 = "UPDATE " . DBACC . ".pastibisa_tb_cabang SET nomorJC=nomorJC + 1 WHERE nocab='101'";
+		$Qry_Update_Cabang_acc	 = "UPDATE " . "acc_pastibisa_tb_cabang SET nomorJC=nomorJC + 1 WHERE nocab='101'";
 		$this->db->query($Qry_Update_Cabang_acc);
 
 		$jurnal_inv	 = "UPDATE tr_delivery_order SET status_jurnal='CLS' WHERE no_invoice = '$reff' ";

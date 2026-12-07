@@ -1045,7 +1045,7 @@ class Metode_pembelian extends Admin_Controller
 			} else {
 				$jenis_jurnal = 'JV041';
 			}
-			$datajurnal1 = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' order by parameter_no")->result();
+			$datajurnal1 = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' order by parameter_no")->result();
 			$nomor_jurnal = $jenis_jurnal . $no_po . rand(100, 999);
 			$payment_date = $data['tgl_terima']; //date("Y-m-d");
 			$det_Jurnaltes1 = array();
@@ -1097,7 +1097,7 @@ class Metode_pembelian extends Admin_Controller
 					'kredit'		=> $vals['kredit'],
 				);
 				$total = ($total + $vals['debet']);
-				$this->db->insert(DBACC . '.jurnal', $datadetail);
+				$this->db->insert('acc_jurnal', $datadetail);
 			}
 			$keterangan		= 'Receive Invoice ' . $data['invoice_no'];
 			$dataJVhead = array(
@@ -1112,7 +1112,7 @@ class Metode_pembelian extends Admin_Controller
 				'user_id'			=> $Username,
 				'ho_valid'			=> '',
 			);
-			$this->db->insert(DBACC . '.javh', $dataJVhead);
+			$this->db->insert('acc_javh', $dataJVhead);
 
 			//end auto jurnal
 
@@ -1202,7 +1202,7 @@ class Metode_pembelian extends Admin_Controller
 		//		if($data->nilai_terima_barang_kurs>0){
 		if ($total > 0) {
 			$jenis_jurnal = 'JV041';
-			$datajurnal1 = $this->db->query("select * from " . DBACC . ".master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' order by parameter_no")->result();
+			$datajurnal1 = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' order by parameter_no")->result();
 			$nomor_jurnal = $jenis_jurnal . $no_po . rand(100, 999);
 			$payment_date = $data['tgl_terima']; //date("Y-m-d");
 			$det_Jurnaltes1 = array();
@@ -1253,7 +1253,7 @@ class Metode_pembelian extends Admin_Controller
 					'kredit'		=> $vals['kredit'],
 				);
 				$total = ($total + $vals['debet']);
-				$this->db->insert(DBACC . '.jurnal', $datadetail);
+				$this->db->insert('acc_jurnal', $datadetail);
 			}
 			$keterangan		= 'Receive Invoice ' . $data['invoice_no'];
 			$dataJVhead = array(
@@ -1268,7 +1268,7 @@ class Metode_pembelian extends Admin_Controller
 				'user_id'			=> $Username,
 				'ho_valid'			=> '',
 			);
-			$this->db->insert(DBACC . '.javh', $dataJVhead);
+			$this->db->insert('acc_javh', $dataJVhead);
 
 			//end auto jurnal
 
@@ -1496,7 +1496,7 @@ class Metode_pembelian extends Admin_Controller
 		$data = $this->db->query("select * from tran_po_header where no_po='".$no_po."'")->row();
 		if($data->total_terima_barang_idr!=$data->total_bayar_rupiah){
 			$jenis_jurnal='JV034';
-			$datajurnal1 = $this->db->query("select * from ".DBACC.".master_oto_jurnal_detail where kode_master_jurnal='".$jenis_jurnal."' order by parameter_no")->result();
+			$datajurnal1 = $this->db->query("select * from "."acc_master_oto_jurnal_detail where kode_master_jurnal='".$jenis_jurnal."' order by parameter_no")->result();
 			$nomor_jurnal=$jenis_jurnal.$no_po.rand(100,999);
 			$payment_date=date("Y-m-d");
 			$det_Jurnaltes1=array();

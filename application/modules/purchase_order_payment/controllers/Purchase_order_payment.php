@@ -33,7 +33,7 @@ class Purchase_order_payment extends Admin_Controller
         $this->template->title('Receive Invoice');
         $this->template->page_icon('fa fa-file-text-o');
         date_default_timezone_set('Asia/Bangkok');
-        $this->gl = $this->load->database('accounting', true);
+        $this->gl = $this->db; // tabel accounting sekarang acc_* di database default
     }
 
     // ─────────────────────────────────────────────────────────

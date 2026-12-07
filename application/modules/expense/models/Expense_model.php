@@ -696,7 +696,7 @@ class Expense_model extends BF_Model
 
 		if (!empty($query->coa)) {
 			$this->db->select('a.no_perkiraan, a.nama');
-			$this->db->from(DBACC . '.coa_master a');
+			$this->db->from('acc_master_coa a');
 			$this->db->where_in('a.no_perkiraan', explode(';', $query->coa));
 			$result = $this->db->get()->result_array();
 			return $result;
@@ -708,7 +708,7 @@ class Expense_model extends BF_Model
 	public function getCoaDetail($no_coa)
 	{
 		$this->db->select('a.nama');
-		$this->db->from(DBACC . '.coa_master a');
+		$this->db->from('acc_master_coa a');
 		$this->db->where('a.no_perkiraan', $no_coa);
 		$query = $this->db->get()->row();
 		return $query;
@@ -725,7 +725,7 @@ class Expense_model extends BF_Model
 
 		if (!empty($get_kelompok_coa->coa)) {
 			$this->db->select('a.no_perkiraan as no_coa, a.nama as nm_coa');
-			$this->db->from(DBACC . '.coa_master a');
+			$this->db->from('acc_master_coa a');
 			$this->db->where_in('a.no_perkiraan', explode(';', $get_kelompok_coa->coa));
 			// if ($this->auth->user_id() !== '7') {
 

@@ -5,7 +5,7 @@ $dataD	= $this->db->query($qData)->result_array();
 $list_dept = $this->Asset_model->getList('department');
 $list_catg = $this->Asset_model->getList('asset_category');
 $list_pajak = $this->Asset_model->getList('asset_category_pajak');
-$list_coa = $this->Asset_model->getList(DBACC . '.coa_master');
+$list_coa = $this->Asset_model->getList('acc_master_coa');
 $paths 	= base_url() . '/assets/foto/' . $dataD[0]['foto'];
 ?>
 

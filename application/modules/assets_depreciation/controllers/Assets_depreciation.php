@@ -63,7 +63,7 @@ class Assets_depreciation extends Admin_Controller
 
 		$this->db->select('a.*, b.nama as nm_coa');
 		$this->db->from('asset a');
-		$this->db->join(DBACC . '.coa_master b', 'b.no_perkiraan = a.id_coa');
+		$this->db->join('acc_master_coa b', 'b.no_perkiraan = a.id_coa');
 		$this->db->where('a.deleted', 'N');
 		if (!empty($category_sp)) {
 			$this->db->where('a.nm_category', $category_sp);
@@ -90,7 +90,7 @@ class Assets_depreciation extends Admin_Controller
 
 		$this->db->select('a.*, b.nama as nm_coa');
 		$this->db->from('asset a');
-		$this->db->join(DBACC . '.coa_master b', 'b.no_perkiraan = a.id_coa');
+		$this->db->join('acc_master_coa b', 'b.no_perkiraan = a.id_coa');
 		$this->db->where('a.deleted', 'N');
 		if (!empty($category_sp)) {
 			$this->db->where('a.nm_category', $category_sp);
@@ -197,7 +197,7 @@ class Assets_depreciation extends Admin_Controller
 			'list_catg' => $this->Assets_depreciation_model->getList('asset_category'),
 			'list_cab' 	=> $this->Assets_depreciation_model->getList('asset_branch'),
 			'list_pajak' => $this->Assets_depreciation_model->getList('asset_category_pajak'),
-			'list_coa_asset' => $this->Assets_depreciation_model->getList(DBACC . '.coa_master'),
+			'list_coa_asset' => $this->Assets_depreciation_model->getList('acc_master_coa'),
 			'data' 		=> $result
 		);
 
@@ -1004,7 +1004,7 @@ class Assets_depreciation extends Admin_Controller
 			c.cost_center
 		FROM
 			asset a
-			LEFT JOIN " . DBACC . ".coa_master d ON a.id_coa = d.no_perkiraan
+			LEFT JOIN " . "acc_master_coa d ON a.id_coa = d.no_perkiraan
 			LEFT JOIN department_center c ON c.id = a.cost_center
 		WHERE 1=1
 			AND a.deleted = 'N'

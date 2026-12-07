@@ -392,16 +392,16 @@ class Pembayaran extends Admin_Controller
 
 
 
-			// $this->db->insert(DBACC.'.JARH',$dataJARH2);
-			// $this->db->insert_batch(DBACC.'.jurnal',$det_Jurnal_lebih);
+			// $this->db->insert('acc_jarh',$dataJARH2);
+			// $this->db->insert_batch('acc_jurnal',$det_Jurnal_lebih);
 
-			//$this->db->insert(DBACC.'.JARH',$dataJARH2);
-			//$this->db->insert_batch(DBACC.'.jurnal',$det_Jurnal_lebih);
+			//$this->db->insert('acc_jarh',$dataJARH2);
+			//$this->db->insert_batch('acc_jurnal',$det_Jurnal_lebih);
 
-			//$Qry_Update_Cabang_acc	 = "UPDATE ".DBACC.".pastibisa_tb_cabang SET nobum=nobum + 1 WHERE nocab='101'";
+			//$Qry_Update_Cabang_acc	 = "UPDATE "."acc_pastibisa_tb_cabang SET nobum=nobum + 1 WHERE nocab='101'";
 			//$this->db->query($Qry_Update_Cabang_acc); 
 
-			// $Qry_Update_Cabang_acc = "UPDATE ".DBACC.".pastibisa_tb_cabang SET nomorJC=nomorJC + 1 WHERE nocab='101'";
+			// $Qry_Update_Cabang_acc = "UPDATE "."acc_pastibisa_tb_cabang SET nomorJC=nomorJC + 1 WHERE nocab='101'";
 			// $this->db->query($Qry_Update_Cabang_acc);
 
 		}
@@ -610,14 +610,14 @@ class Pembayaran extends Admin_Controller
 
 
 		## INSERT JURNAL ##
-		$this->db->insert(DBACC . '.JARH', $dataJARH);
-		$this->db->insert_batch(DBACC . '.jurnal', $det_Jurnal);
+		$this->db->insert('acc_jarh', $dataJARH);
+		$this->db->insert_batch('acc_jurnal', $det_Jurnal);
 
 		## UPDATE AR ##
-		$Query_AR	= "UPDATE " . DBACC . ".ar SET kredit=kredit + " . $jumlah_total . ", saldo_akhir=saldo_akhir - " . $jumlah_total . " WHERE  no_invoice='" . $No_Inv . "' AND thn='$tahun_bayar' AND bln='$bulan_bayar'";
+		$Query_AR	= "UPDATE " . "acc_ar SET kredit=kredit + " . $jumlah_total . ", saldo_akhir=saldo_akhir - " . $jumlah_total . " WHERE  no_invoice='" . $No_Inv . "' AND thn='$tahun_bayar' AND bln='$bulan_bayar'";
 		$this->db->query($Query_AR);
 
-		$Qry_Update_Cabang_acc	 = "UPDATE " . DBACC . ".pastibisa_tb_cabang SET nobum=nobum + 1 WHERE nocab='101'";
+		$Qry_Update_Cabang_acc	 = "UPDATE " . "acc_pastibisa_tb_cabang SET nobum=nobum + 1 WHERE nocab='101'";
 		$this->db->query($Qry_Update_Cabang_acc);
 
 		//PROSES JURNAL
@@ -674,7 +674,7 @@ class Pembayaran extends Admin_Controller
 		$kd_bayar   = $this->uri->segment(3);
 		$data_bayar =  $this->db->query("SELECT * FROM tr_invoice_payment WHERE kd_pembayaran = '$kd_bayar' ")->row();
 		$coabank    =  $data_bayar->kd_bank;
-		$coa        =  $this->db->query("SELECT * FROM " . DBACC . ".coa_master WHERE no_perkiraan = '$coabank' ")->row();
+		$coa        =  $this->db->query("SELECT * FROM " . "acc_master_coa WHERE no_perkiraan = '$coabank' ")->row();
 
 		$nomordoc   = $data_bayar->nm_customer;
 		$gethd = $this->db->query("SELECT * FROM master_customer WHERE name_customer='$nomordoc'")->row();
@@ -978,10 +978,10 @@ class Pembayaran extends Admin_Controller
 
 
 			## INSERT JURNAL ##
-			$this->db->insert(DBACC . '.jarh', $dataJARH);
-			$this->db->insert_batch(DBACC . '.jurnal', $det_Jurnal);
+			$this->db->insert('acc_jarh', $dataJARH);
+			$this->db->insert_batch('acc_jurnal', $det_Jurnal);
 
-			$Qry_Update_Cabang_acc	 = "UPDATE " . DBACC . ".pastibisa_tb_cabang SET nobum=nobum + 1 WHERE nocab='101'";
+			$Qry_Update_Cabang_acc	 = "UPDATE " . "acc_pastibisa_tb_cabang SET nobum=nobum + 1 WHERE nocab='101'";
 			$this->db->query($Qry_Update_Cabang_acc);
 		}
 

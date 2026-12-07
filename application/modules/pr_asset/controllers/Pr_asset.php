@@ -322,8 +322,8 @@ class Pr_asset extends Admin_Controller
 
 		$list_department = $this->db->get_where('ms_department', ['deleted_by' => null])->result_array();
 		$list_costcenter = $this->db->get_where('ms_costcenter', ['deleted_by' => null])->result_array();
-		$datacoa = $this->db->like('no_perkiraan', '13', 'after')->get_where(DBACC . '.coa_master', array('level' => '5', 'no_perkiraan not like ' => '1309%'))->result_array();
-		$penyusutan = $this->db->query("SELECT * FROM " . DBACC . ".coa_master WHERE `level`='5' AND (nama LIKE 'DEPRECIATION%') ORDER BY no_perkiraan ASC")->result_array();
+		$datacoa = $this->db->like('no_perkiraan', '13', 'after')->get_where('acc_master_coa', array('level' => '5', 'no_perkiraan not like ' => '1309%'))->result_array();
+		$penyusutan = $this->db->query("SELECT * FROM " . "acc_master_coa WHERE `level`='5' AND (nama LIKE 'DEPRECIATION%') ORDER BY no_perkiraan ASC")->result_array();
 
 		$data = [
 			'title' => 'Edit Asset Planning',
