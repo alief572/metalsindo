@@ -384,17 +384,34 @@ class Purchase_order_payment_model extends CI_Model
             ], ['id_incoming' => $invoice['no_po']]);
         }
 
+        // 5. Receive Invoice DP: jurnal otomatis JV009 (acc_javh/acc_jurnal MyISAM, ditulis terakhir)
+        $nomor_jv = null;
+        if (isset($invoice['tipe']) && $invoice['tipe'] === 'DP') {
+            $this->load->model('Purchase_order_payment/Jurnal_model');
+            $jv = $this->Jurnal_model->proses_jv_receive_dp($invoice, $this->auth->user_name());
+            if (!$jv['ok']) {
+                $this->db->trans_rollback();
+                return ['status' => false, 'pesan' => $jv['message']];
+            }
+            $nomor_jv = $jv['nomor'];
+        }
+
         if ($this->db->trans_status() === false) {
             $this->db->trans_rollback();
+            if ($nomor_jv) {
+                $this->Jurnal_model->hapus_jv_receive($invoice['id']);
+            }
             return ['status' => false, 'pesan' => 'Transaksi gagal, silakan coba lagi.'];
         }
 
         $this->db->trans_commit();
         return [
             'status'     => true,
+            'nomor_jurnal' => $nomor_jv,
             'id_invoice' => $invoice['id'],
             'id_rp'      => $id_rp,
-            'pesan'      => 'Invoice berhasil disimpan dan Request Payment otomatis dibuat.',
+            'pesan'      => 'Invoice berhasil disimpan dan Request Payment otomatis dibuat.'
+                . ($nomor_jv ? ' Jurnal ' . $nomor_jv . ' tercatat.' : ''),
         ];
     }
 
@@ -436,6 +453,11 @@ class Purchase_order_payment_model extends CI_Model
             return ['status' => false, 'pesan' => 'Invoice hanya bisa dihapus saat status Draft atau Waiting Checker.'];
         }
 
+        $this->load->model('Purchase_order_payment/Jurnal_model');
+        if ($inv['tipe'] === 'DP' && ($block = $this->Jurnal_model->hapus_jv_receive($id, true)) !== null) {
+            return ['status' => false, 'pesan' => $block];
+        }
+
         $this->db->trans_begin();
 
         // Hapus request payment
@@ -455,6 +477,11 @@ class Purchase_order_payment_model extends CI_Model
             return ['status' => false, 'pesan' => 'Gagal menghapus invoice.'];
         }
         $this->db->trans_commit();
+
+        // Jurnal MyISAM tidak ikut transaksi: dihapus setelah commit
+        if ($inv['tipe'] === 'DP') {
+            $this->Jurnal_model->hapus_jv_receive($id);
+        }
         return ['status' => true, 'pesan' => 'Invoice berhasil dihapus.'];
     }
 

@@ -23,6 +23,146 @@ class Jurnal_model extends CI_Model
         parent::__construct();
     }
 
+    const JV_RECEIVE_DP = 'JV009'; // template acc_master_oto_jurnal_detail: Penerimaan Invoice DP Non Material
+    const JV_JENIS      = 'RECEIVE';
+
+    /**
+     * Jurnal otomatis Receive Invoice DP (template JV009), dipanggil saat Save.
+     * Parameter template: 1 = DPP, 2 = PPN, 3 = total invoice (DPP + PPN). Nilai dalam rupiah (x kurs).
+     * Tabel acc_javh/acc_jurnal MyISAM (tanpa transaksi): bila gagal, baris yang sudah masuk dihapus lagi.
+     *
+     * @return array ['ok'=>bool, 'nomor'=>string, 'message'=>string]
+     */
+    public function proses_jv_receive_dp($invoice, $user)
+    {
+        if (empty($invoice['invoice_date']) || strtotime($invoice['invoice_date']) === false) {
+            return ['ok' => false, 'message' => 'Receive Invoice Date wajib diisi untuk membuat jurnal.'];
+        }
+        $kdcab = acc_kdcab('101');
+        $tgl   = date('Y-m-d', strtotime($invoice['invoice_date']));
+        $bln   = (int) date('n', strtotime($tgl));
+        $thn   = (int) date('Y', strtotime($tgl));
+
+        $this->load->model('accounting/acc_jurnal_umum_model');
+        $block = $this->acc_jurnal_umum_model->write_block_reason($kdcab, $bln, $thn);
+        if ($block !== null) {
+            return ['ok' => false, 'message' => 'Jurnal tidak bisa dibuat untuk tanggal invoice ' . date('d-m-Y', strtotime($tgl)) . '. ' . $block];
+        }
+
+        $tpl = $this->db->query(
+            "SELECT no_perkiraan, keterangan, parameter_no, posisi FROM acc_master_oto_jurnal_detail
+             WHERE kode_master_jurnal = ? ORDER BY CAST(parameter_no AS UNSIGNED)",
+            [self::JV_RECEIVE_DP]
+        )->result_array();
+        if (count($tpl) < 3) {
+            return ['ok' => false, 'message' => 'Template jurnal ' . self::JV_RECEIVE_DP . ' belum lengkap di Master Jurnal.'];
+        }
+
+        $kurs = (float) ($invoice['kurs'] ?: 1);
+        $dpp  = (int) round($invoice['dpp'] * $kurs);
+        $ppn  = (int) round($invoice['ppn_amount'] * $kurs);
+        $nilai = [1 => $dpp, 2 => $ppn, 3 => $dpp + $ppn];
+        // Nilai mata uang asli (hanya untuk invoice non IDR, kolom nilai_valas_* dan kurs_transaksi)
+        $valas = strtoupper((string) $invoice['curr']) !== 'IDR';
+        $nilai_valas = [
+            1 => round($invoice['dpp'], 2),
+            2 => round($invoice['ppn_amount'], 2),
+            3 => round($invoice['dpp'] + $invoice['ppn_amount'], 2),
+        ];
+
+        $ket  = 'Receive Invoice DP ' . $invoice['invoice_no'] . ' PO ' . $invoice['no_po'] . ' - ' . $invoice['nm_supplier'];
+        $ket  = mb_substr($ket, 0, 350);
+        $now  = date('Y-m-d H:i:s');
+        $rows = [];
+        $tot_d = 0;
+        $tot_k = 0;
+        foreach ($tpl as $t) {
+            $p = (int) $t['parameter_no'];
+            if (!isset($nilai[$p])) {
+                return ['ok' => false, 'message' => 'Parameter template ' . self::JV_RECEIVE_DP . ' tidak dikenal: ' . $t['parameter_no']];
+            }
+            $d = $t['posisi'] === 'D' ? $nilai[$p] : 0;
+            $k = $t['posisi'] === 'K' ? $nilai[$p] : 0;
+            $tot_d += $d;
+            $tot_k += $k;
+            $rows[] = [
+                'tipe'         => 'JV',
+                'tanggal'      => $tgl,
+                'no_perkiraan' => $t['no_perkiraan'],
+                'keterangan'   => $ket,
+                'jenis_trans'  => self::JV_JENIS,
+                'no_reff'      => substr($invoice['id'], 0, 25),
+                'debet'        => $d,
+                'kredit'       => $k,
+                'stspos'       => '0',
+                'created_on'   => $now,
+                'created_by'   => substr((string) $user, 0, 255),
+                'nilai_valas_debet'  => ($valas && $d > 0) ? $nilai_valas[$p] : 0,
+                'nilai_valas_kredit' => ($valas && $k > 0) ? $nilai_valas[$p] : 0,
+                'kurs_transaksi'     => $valas ? $kurs : 0,
+            ];
+        }
+        if ($tot_d !== $tot_k || $tot_d <= 0) {
+            return ['ok' => false, 'message' => 'Jurnal tidak balance (debet ' . $tot_d . ', kredit ' . $tot_k . ').'];
+        }
+
+        // nomor mengambil kunci acc_jurnal_umum sampai request selesai (lihat acc_nomor_helper)
+        $nomor = $this->get_Nomor_Jurnal_Sales('101', $tgl);
+        if (empty($nomor)) {
+            return ['ok' => false, 'message' => 'Gagal membuat nomor jurnal.'];
+        }
+        $header = [
+            'nomor'      => $nomor,
+            'tgl'        => $tgl,
+            'jml'        => $tot_d,
+            'koreksi_no' => '-',
+            'kdcab'      => '101',
+            'jenis'      => 'V',
+            'keterangan' => $ket,
+            'bulan'      => $bln,
+            'tahun'      => $thn,
+            'user_id'    => substr((string) $user, 0, 20),
+            'memo'       => '',
+        ];
+        if (!$this->db->insert('acc_javh', $header)) {
+            return ['ok' => false, 'message' => 'Gagal menyimpan header jurnal.'];
+        }
+        foreach ($rows as &$r) {
+            $r['nomor'] = $nomor;
+        }
+        unset($r);
+        if (!$this->db->insert_batch('acc_jurnal', $rows)) {
+            $this->db->where('nomor', $nomor)->delete('acc_javh');
+            $this->db->where(['nomor' => $nomor, 'tipe' => 'JV'])->delete('acc_jurnal');
+            return ['ok' => false, 'message' => 'Gagal menyimpan detail jurnal.'];
+        }
+        return ['ok' => true, 'nomor' => $nomor, 'message' => ''];
+    }
+
+    /** Hapus jurnal Receive Invoice (JV) milik satu invoice. Tabel MyISAM, jadi dipanggil setelah semua langkah lain berhasil. */
+    public function hapus_jv_receive($id_invoice, $cek_saja = false)
+    {
+        $rows = $this->db->select('nomor, tanggal')->where([
+            'tipe' => 'JV', 'jenis_trans' => self::JV_JENIS, 'no_reff' => substr($id_invoice, 0, 25),
+        ])->group_by('nomor, tanggal')->get('acc_jurnal')->result();
+        if ($cek_saja) {
+            // NULL bila boleh dihapus, selain itu pesan alasan (periode tidak aktif / dikunci / diposting)
+            $this->load->model('accounting/acc_jurnal_umum_model');
+            foreach ($rows as $r) {
+                $block = $this->acc_jurnal_umum_model->write_block_reason(acc_kdcab('101'), (int) date('n', strtotime($r->tanggal)), (int) date('Y', strtotime($r->tanggal)));
+                if ($block !== null) {
+                    return 'Jurnal ' . $r->nomor . ' tidak bisa dihapus. ' . $block;
+                }
+            }
+            return null;
+        }
+        foreach ($rows as $r) {
+            $this->db->where(['nomor' => $r->nomor, 'tipe' => 'JV'])->delete('acc_jurnal');
+            $this->db->where('nomor', $r->nomor)->delete('acc_javh');
+        }
+        return count($rows);
+    }
+
     public function get_Coa_Bank_Cabang($Cabang)
     {
         //$db2=$this->load->database('accounting', TRUE);
