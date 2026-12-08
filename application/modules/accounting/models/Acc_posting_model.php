@@ -105,7 +105,8 @@ class Acc_posting_model extends CI_Model
 		$np   = self::next_period($bln, $thn);
 		$to   = sprintf('%04d-%02d-01', $np['thn'], $np['bln']);
 		$rows = $this->db->query(
-			'SELECT tipe, nomor, no_reff, tanggal, no_perkiraan, IFNULL(debet, 0) debet, IFNULL(kredit, 0) kredit
+			'SELECT tipe, nomor, no_reff, tanggal, no_perkiraan, IFNULL(debet, 0) debet, IFNULL(kredit, 0) kredit,
+				IFNULL(nilai_valas_debet, 0) vd, IFNULL(nilai_valas_kredit, 0) vk
 			FROM `' . self::SRC_TABLE . '` WHERE tanggal >= ? AND tanggal < ?',
 			array($from, $to)
 		)->result();
@@ -114,9 +115,11 @@ class Acc_posting_model extends CI_Model
 		$acc    = array();
 		$miss   = array();
 		foreach ($rows as $j) {
-			$d = max(0, (float) $j->debet);
-			$k = max(0, (float) $j->kredit);
-			if ($d == 0 && $k == 0) {
+			$d  = max(0, (float) $j->debet);
+			$k  = max(0, (float) $j->kredit);
+			$vd = (float) $j->vd;
+			$vk = (float) $j->vk;
+			if ($d == 0 && $k == 0 && $vd == 0 && $vk == 0) {
 				continue;
 			}
 			$out['summary']['baris']++;
@@ -133,10 +136,12 @@ class Acc_posting_model extends CI_Model
 
 			$no = trim((string) $j->no_perkiraan);
 			if (!isset($acc[$no])) {
-				$acc[$no] = array('debet' => 0, 'kredit' => 0);
+				$acc[$no] = array('debet' => 0, 'kredit' => 0, 'valas_debet' => 0, 'valas_kredit' => 0);
 			}
-			$acc[$no]['debet']  += $d;
-			$acc[$no]['kredit'] += $k;
+			$acc[$no]['debet']        += $d;
+			$acc[$no]['kredit']       += $k;
+			$acc[$no]['valas_debet']  += $vd;
+			$acc[$no]['valas_kredit'] += $vk;
 			// Akun tidak dikenal: simpan maksimal 5 transaksi sebagai contoh.
 			if (!isset($by_no[$no])) {
 				if (!isset($miss[$no])) {
@@ -182,6 +187,8 @@ class Acc_posting_model extends CI_Model
 				'nama'         => $r ? $r->nama : null,
 				'debet'        => round($m['debet'], 2),
 				'kredit'       => round($m['kredit'], 2),
+				'valas_debet'  => round($m['valas_debet'], 2),
+				'valas_kredit' => round($m['valas_kredit'], 2),
 			);
 		}
 		usort($out['accounts'], function ($a, $b) {
@@ -247,37 +254,49 @@ class Acc_posting_model extends CI_Model
 
 			$this->db->trans_start();
 
-			// 1. Mutasi periode.
+			// 1. Mutasi periode (rupiah semua level, valas hanya akun daun).
 			$this->db->query(
-				'UPDATE acc_coa SET debet = 0, kredit = 0 WHERE kdcab = ? AND bln = ? AND thn = ?',
+				'UPDATE acc_coa SET debet = 0, kredit = 0, nilai_valas_debet = 0, nilai_valas_kredit = 0
+				WHERE kdcab = ? AND bln = ? AND thn = ?',
 				array((string) $kdcab, (int) $bln, (int) $thn)
 			);
-			$coa = $this->acc_saldo_awal_model->get_list($kdcab, $bln, $thn);
-			$sum = $this->rollup($coa, $mut);
-			$end = array(); // saldo akhir akun daun
+			$coa       = $this->acc_saldo_awal_model->get_list($kdcab, $bln, $thn);
+			$sum       = $this->rollup($coa, $mut);
+			$end       = array(); // saldo akhir akun daun
+			$end_valas = array(); // saldo akhir valas akun daun
 			foreach ($coa as $r) {
 				if ($r->pattern_level === null) {
 					continue;
 				}
+				$vd = $vk = 0;
 				if ($r->is_leaf) {
-					$d = $r->is_dup ? 0 : (isset($mut[$r->no_perkiraan]) ? $mut[$r->no_perkiraan]['debet'] : 0);
-					$k = $r->is_dup ? 0 : (isset($mut[$r->no_perkiraan]) ? $mut[$r->no_perkiraan]['kredit'] : 0);
+					$m  = (!$r->is_dup && isset($mut[$r->no_perkiraan])) ? $mut[$r->no_perkiraan] : null;
+					$d  = $m ? $m['debet'] : 0;
+					$k  = $m ? $m['kredit'] : 0;
+					$vd = $m ? $m['valas_debet'] : 0;
+					$vk = $m ? $m['valas_kredit'] : 0;
 					if (!$r->is_dup) {
-						$end[$r->no_perkiraan] = (float) $r->saldoawal + $d - $k;
+						$end[$r->no_perkiraan]       = (float) $r->saldoawal + $d - $k;
+						$end_valas[$r->no_perkiraan] = (float) $r->saldo_valas + $vd - $vk;
 					}
 				} else {
 					$p = substr($r->no_perkiraan, 0, self::$prefix_len[$r->pattern_level]);
 					$d = isset($sum[$r->pattern_level][$p]) ? $sum[$r->pattern_level][$p]['debet'] : 0;
 					$k = isset($sum[$r->pattern_level][$p]) ? $sum[$r->pattern_level][$p]['kredit'] : 0;
 				}
-				if ($d != 0 || $k != 0) {
-					$this->db->where('id', (int) $r->id)->update('acc_coa', array('debet' => round($d, 2), 'kredit' => round($k, 2)));
+				if ($d != 0 || $k != 0 || $vd != 0 || $vk != 0) {
+					$this->db->where('id', (int) $r->id)->update('acc_coa', array(
+						'debet'              => round($d, 2),
+						'kredit'             => round($k, 2),
+						'nilai_valas_debet'  => round($vd, 2),
+						'nilai_valas_kredit' => round($vk, 2),
+					));
 				}
 			}
 
 			// 2. Saldo awal periode berikutnya.
 			$tutup = ((int) $bln === 12);
-			list($created, $ditahan, $roll) = $this->carry($kdcab, $bln, $thn, $end);
+			list($created, $ditahan, $roll) = $this->carry($kdcab, $bln, $thn, $end, $end_valas);
 
 			$this->db->trans_complete();
 			if (!$this->db->trans_status() || !$roll['ok']) {
@@ -309,9 +328,11 @@ class Acc_posting_model extends CI_Model
 	 * Bawa saldo akhir akun daun periode P ke saldo awal P+1 (baris P+1 dibuat bila belum ada).
 	 * P = Desember: akun laba rugi P+1 = 0, jumlahnya masuk ke LABA_DITAHAN.
 	 * $end = array(no_perkiraan => saldo akhir) akun daun. Dipanggil di dalam transaksi.
+	 * $end_valas = array(no_perkiraan => saldo akhir valas) akun daun, dibawa ke saldo_valas P+1
+	 * (akun laba rugi saat Desember = 0).
 	 * Hasil: array(jumlah baris baru, total saldo akhir laba rugi yang ditutup, hasil posting saldo awal induk).
 	 */
-	protected function carry($kdcab, $bln, $thn, $end)
+	protected function carry($kdcab, $bln, $thn, $end, $end_valas = array())
 	{
 		$np      = self::next_period($bln, $thn);
 		$created = $this->ensure_period_rows($kdcab, $bln, $thn, $np);
@@ -330,8 +351,12 @@ class Acc_posting_model extends CI_Model
 			$next[self::LABA_DITAHAN] = (isset($next[self::LABA_DITAHAN]) ? $next[self::LABA_DITAHAN] : 0) + $ditahan;
 		}
 		foreach ($next as $no => $v) {
+			$set = array('saldoawal' => round($v, 2));
+			if (isset($end_valas[$no])) {
+				$set['saldo_valas'] = ($tutup && $this->is_pl($no)) ? 0 : round($end_valas[$no], 2);
+			}
 			$this->db->where(array('kdcab' => (string) $kdcab, 'bln' => $np['bln'], 'thn' => $np['thn'], 'no_perkiraan' => $no))
-				->update('acc_coa', array('saldoawal' => round($v, 2)));
+				->update('acc_coa', $set);
 		}
 		$roll = $this->acc_saldo_awal_model->posting($kdcab, $np['bln'], $np['thn']);
 		return array($created, $ditahan, $roll);
@@ -349,6 +374,18 @@ class Acc_posting_model extends CI_Model
 		return $end;
 	}
 
+	/* Saldo akhir valas akun daun (bukan ganda): array(no => saldo_valas + nilai_valas_debet - nilai_valas_kredit). */
+	public function leaf_end_valas($kdcab, $bln, $thn)
+	{
+		$end = array();
+		foreach ($this->acc_saldo_awal_model->get_list($kdcab, $bln, $thn) as $r) {
+			if ($r->pattern_level !== null && $r->is_leaf && !$r->is_dup) {
+				$end[$r->no_perkiraan] = (float) $r->saldo_valas + (float) $r->nilai_valas_debet - (float) $r->nilai_valas_kredit;
+			}
+		}
+		return $end;
+	}
+
 	/*
 	 * Hitung ulang saldo awal periode berikutnya dari saldo akhir P yang tersimpan (tanpa membaca jurnal).
 	 * Dipakai Tutup Tahun (P = Desember).
@@ -360,7 +397,7 @@ class Acc_posting_model extends CI_Model
 			return array('ok' => false, 'message' => 'acc_coa periode ' . sprintf('%02d-%04d', $bln, $thn) . ' kosong.');
 		}
 		$this->db->trans_start();
-		list($created, $ditahan, $roll) = $this->carry($kdcab, $bln, $thn, $end);
+		list($created, $ditahan, $roll) = $this->carry($kdcab, $bln, $thn, $end, $this->leaf_end_valas($kdcab, $bln, $thn));
 		$this->db->trans_complete();
 		if (!$this->db->trans_status() || !$roll['ok']) {
 			return array('ok' => false, 'message' => 'Gagal menghitung saldo awal periode berikutnya, data dikembalikan.');
@@ -381,7 +418,7 @@ class Acc_posting_model extends CI_Model
 		}
 		$this->db->trans_start();
 		$this->db->query(
-			'UPDATE acc_coa SET debet = 0, kredit = 0 WHERE kdcab = ? AND bln = ? AND thn = ?',
+			'UPDATE acc_coa SET debet = 0, kredit = 0, nilai_valas_debet = 0, nilai_valas_kredit = 0 WHERE kdcab = ? AND bln = ? AND thn = ?',
 			array((string) $kdcab, (int) $bln, (int) $thn)
 		);
 		$this->db->trans_complete();

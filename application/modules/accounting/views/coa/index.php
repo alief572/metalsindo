@@ -123,6 +123,9 @@ foreach ($results as $r) {
 							<td class="coa-nama">
 								<span class="coa-indent" style="width:<?= ($lv - 1) * 18 ?>px"></span>
 								<?= html_escape($r->nama) ?>
+								<?php if (!empty($r->mata_uang)) : ?>
+									<span class="label label-info" title="Akun valas, dipakai Periode End"><?= html_escape($r->mata_uang) ?></span>
+								<?php endif; ?>
 								<?php if ($mismatch) : ?>
 									<span class="label label-warning" title="Level tersimpan <?= $lv ?>, pola nomor menunjukkan level <?= $pattern_lv ?>">cek level</span>
 								<?php endif; ?>
@@ -142,6 +145,8 @@ foreach ($results as $r) {
 										data-no="<?= html_escape($r->no_perkiraan) ?>"
 										data-nama="<?= html_escape($r->nama) ?>"
 										data-level="<?= $lv ?>"
+										data-pattern="<?= (int) $pattern_lv ?>"
+										data-mu="<?= html_escape(isset($r->mata_uang) ? (string) $r->mata_uang : '') ?>"
 										data-tipe="<?= html_escape($r->tipe) ?>"><i class="fa fa-edit"></i></button>
 								<?php endif; ?>
 								<?php if ($ENABLE_DELETE && (int) $r->child_count === 0) : ?>
@@ -202,6 +207,17 @@ foreach ($results as $r) {
 				<div class="form-group">
 					<label for="f-nama">Nama Perkiraan <span class="text-red">*</span></label>
 					<input type="text" name="nama" id="f-nama" class="form-control" maxlength="100" required>
+				</div>
+
+				<div class="form-group" id="grp-mu" style="display:none">
+					<label for="f-mu">Mata Uang Valas</label>
+					<input type="text" name="mata_uang" id="f-mu" class="form-control" maxlength="3" list="mu-list" style="text-transform:uppercase; width:120px" disabled>
+					<datalist id="mu-list">
+						<?php foreach (array('USD', 'SGD', 'AUD', 'TWD', 'KRW', 'THB', 'MYR', 'JPY', 'PHP', 'EUR', 'CNY') as $mu) : ?>
+							<option value="<?= $mu ?>">
+						<?php endforeach; ?>
+					</datalist>
+					<p class="help-block">Kosongkan bila akun rupiah. Akun valas dinilai ulang dengan kurs di menu Periode End.</p>
 				</div>
 			</div>
 			<div class="modal-footer">
@@ -284,6 +300,8 @@ $(function () {
 	function openAdd(parentNo) {
 		$('#form-coa')[0].reset();
 		$('#f-id').val('');
+		$('#grp-mu').hide();
+		$('#f-mu').prop('disabled', true);
 		$('#modal-coa-title').text('Tambah Akun');
 		$('#grp-parent').show();
 		$('#f-parent').val(parentNo || '').trigger('change.select2');
@@ -304,6 +322,9 @@ $(function () {
 		$('#f-no-preview').text(b.data('no'));
 		$('#f-no-info').text('Level ' + b.data('level') + ', tipe ' + b.data('tipe') + '. Nomor tidak bisa diubah.');
 		$('#f-nama').val(b.data('nama'));
+		var leaf5 = String(b.data('pattern')) === '5';
+		$('#grp-mu').toggle(leaf5);
+		$('#f-mu').prop('disabled', !leaf5).val(leaf5 ? (b.data('mu') || '') : '');
 		canSave = true;
 		$('#modal-coa').modal('show');
 	});

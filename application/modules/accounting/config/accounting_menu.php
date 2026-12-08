@@ -36,6 +36,7 @@ $config['acc_navbar'] = array(
 			array('title' => 'Uang Masuk', 'link' => 'accounting/kas_masuk', 'icon' => 'fa fa-arrow-down'),
 			array('title' => 'Uang Keluar', 'link' => 'accounting/kas_keluar', 'icon' => 'fa fa-arrow-up'),
 			array('header' => 'Tutup Buku'),
+			array('title' => 'Periode End', 'link' => 'accounting/periode_end', 'icon' => 'fa fa-money'),
 			array('title' => 'Tutup Bulan', 'link' => 'accounting/tutup_bulan', 'icon' => 'fa fa-lock'),
 			array('title' => 'Tutup Tahun', 'link' => 'accounting/tutup_tahun', 'icon' => 'fa fa-calendar-check-o'),
 			array('title' => 'Buka Periode', 'link' => 'accounting/buka_periode', 'icon' => 'fa fa-unlock'),

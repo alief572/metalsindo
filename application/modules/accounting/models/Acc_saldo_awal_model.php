@@ -35,7 +35,9 @@ class Acc_saldo_awal_model extends CI_Model
 	public function get_list($kdcab, $bln, $thn)
 	{
 		$rows = $this->db->query(
-			'SELECT id, no_perkiraan, nama, `level`, tipe, faktor, saldoawal, debet, kredit
+			'SELECT id, no_perkiraan, nama, `level`, tipe, faktor, saldoawal, debet, kredit,
+				IFNULL(saldo_valas, 0) saldo_valas, IFNULL(nilai_valas_debet, 0) nilai_valas_debet,
+				IFNULL(nilai_valas_kredit, 0) nilai_valas_kredit, IFNULL(kurs_akhir_bulan, 0) kurs_akhir_bulan
 			FROM acc_coa WHERE kdcab = ? AND bln = ? AND thn = ? ORDER BY no_perkiraan, `level`, id',
 			array((string) $kdcab, (int) $bln, (int) $thn)
 		)->result();

@@ -60,7 +60,8 @@ class Coa extends Accounting_Controller
 			if (!$this->_can($this->managePermission)) {
 				return;
 			}
-			$res = $this->acc_coa_model->update($id, $this->input->post('nama'));
+			$mu  = $this->input->post('mata_uang');
+			$res = $this->acc_coa_model->update($id, $this->input->post('nama'), is_string($mu) ? $mu : null);
 			$this->_log($this->managePermission, $res, 'Edit COA', $id);
 		} else {
 			if (!$this->_can($this->addPermission)) {

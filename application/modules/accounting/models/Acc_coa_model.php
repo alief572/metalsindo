@@ -451,8 +451,11 @@ class Acc_coa_model extends CI_Model
 		}
 	}
 
-	/* Ubah nama (master dan semua periode di acc_coa). Nomor, level, dan tipe tidak bisa diubah. */
-	public function update($id, $nama)
+	/*
+	 * Ubah nama (master dan semua periode di acc_coa) dan mata uang valas (master saja, dipakai Periode End).
+	 * Nomor, level, dan tipe tidak bisa diubah. $mata_uang NULL = tidak diubah, '' = bukan akun valas.
+	 */
+	public function update($id, $nama, $mata_uang = null)
 	{
 		$row = $this->get_by_id($id);
 		if (!$row) {
@@ -465,9 +468,23 @@ class Acc_coa_model extends CI_Model
 		if (mb_strlen($nama) > self::MAX_NAME) {
 			return $this->fail('Nama maksimal ' . self::MAX_NAME . ' karakter.');
 		}
+		$set = array('nama' => $nama);
+		if ($mata_uang !== null) {
+			$mu = strtoupper(trim((string) $mata_uang));
+			if ($mu !== '' && !preg_match('/^[A-Z]{3}$/', $mu)) {
+				return $this->fail('Mata uang harus 3 huruf kode ISO, mis. USD.');
+			}
+			if ($mu === 'IDR') {
+				$mu = '';
+			}
+			if ($mu !== '' && self::level_of($row->no_perkiraan) !== self::MAX_LEVEL) {
+				return $this->fail('Mata uang valas hanya untuk akun level ' . self::MAX_LEVEL . '.');
+			}
+			$set['mata_uang'] = $mu !== '' ? $mu : null;
+		}
 
 		$this->db->trans_start();
-		$this->db->where('id', (int) $id)->update('acc_master_coa', array('nama' => $nama));
+		$this->db->where('id', (int) $id)->update('acc_master_coa', $set);
 		$this->db->where(array('no_perkiraan' => $row->no_perkiraan, 'kdcab' => $row->kdcab))
 			->update('acc_coa', array('nama' => $nama));
 		$this->db->trans_complete();
