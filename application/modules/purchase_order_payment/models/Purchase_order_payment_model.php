@@ -454,9 +454,6 @@ class Purchase_order_payment_model extends CI_Model
         }
 
         $this->load->model('Purchase_order_payment/Jurnal_model');
-        if ($inv['tipe'] === 'DP' && ($block = $this->Jurnal_model->hapus_jv_receive($id, true)) !== null) {
-            return ['status' => false, 'pesan' => $block];
-        }
 
         $this->db->trans_begin();
 

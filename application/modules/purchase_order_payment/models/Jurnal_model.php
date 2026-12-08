@@ -38,16 +38,10 @@ class Jurnal_model extends CI_Model
         if (empty($invoice['invoice_date']) || strtotime($invoice['invoice_date']) === false) {
             return ['ok' => false, 'message' => 'Receive Invoice Date wajib diisi untuk membuat jurnal.'];
         }
-        $kdcab = acc_kdcab('101');
+        // Tanpa cek periode akuntansi: banyak transaksi backdate, jurnal ikut tanggal invoice apa adanya.
         $tgl   = date('Y-m-d', strtotime($invoice['invoice_date']));
         $bln   = (int) date('n', strtotime($tgl));
         $thn   = (int) date('Y', strtotime($tgl));
-
-        $this->load->model('accounting/acc_jurnal_umum_model');
-        $block = $this->acc_jurnal_umum_model->write_block_reason($kdcab, $bln, $thn);
-        if ($block !== null) {
-            return ['ok' => false, 'message' => 'Jurnal tidak bisa dibuat untuk tanggal invoice ' . date('d-m-Y', strtotime($tgl)) . '. ' . $block];
-        }
 
         $tpl = $this->db->query(
             "SELECT no_perkiraan, keterangan, parameter_no, posisi FROM acc_master_oto_jurnal_detail
@@ -140,22 +134,11 @@ class Jurnal_model extends CI_Model
     }
 
     /** Hapus jurnal Receive Invoice (JV) milik satu invoice. Tabel MyISAM, jadi dipanggil setelah semua langkah lain berhasil. */
-    public function hapus_jv_receive($id_invoice, $cek_saja = false)
+    public function hapus_jv_receive($id_invoice)
     {
         $rows = $this->db->select('nomor, tanggal')->where([
             'tipe' => 'JV', 'jenis_trans' => self::JV_JENIS, 'no_reff' => substr($id_invoice, 0, 25),
         ])->group_by('nomor, tanggal')->get('acc_jurnal')->result();
-        if ($cek_saja) {
-            // NULL bila boleh dihapus, selain itu pesan alasan (periode tidak aktif / dikunci / diposting)
-            $this->load->model('accounting/acc_jurnal_umum_model');
-            foreach ($rows as $r) {
-                $block = $this->acc_jurnal_umum_model->write_block_reason(acc_kdcab('101'), (int) date('n', strtotime($r->tanggal)), (int) date('Y', strtotime($r->tanggal)));
-                if ($block !== null) {
-                    return 'Jurnal ' . $r->nomor . ' tidak bisa dihapus. ' . $block;
-                }
-            }
-            return null;
-        }
         foreach ($rows as $r) {
             $this->db->where(['nomor' => $r->nomor, 'tipe' => 'JV'])->delete('acc_jurnal');
             $this->db->where('nomor', $r->nomor)->delete('acc_javh');
