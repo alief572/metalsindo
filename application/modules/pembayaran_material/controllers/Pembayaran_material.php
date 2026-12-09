@@ -2677,188 +2677,206 @@ class Pembayaran_material extends Admin_Controller
 			}
 		}
 
-		if ($this->db->trans_status() === false) {
+		// Jurnal pembayaran (BUK007 IDR / BUK003 USD), satu transaksi dengan data payment
+		if (!$this->_insert_jurnal_payment($post, $id_payment_paid)) {
 			$this->db->trans_rollback();
-			$valid = 0;
-			$pesan = 'Maaf, data gagal dibayar !';
-		} else {
-			$this->db->trans_commit();
-			$no_payment = $post['id_payment'];
-
-			if ($post['mata_uang'] == 'IDR') {
-				$jenis_jurnal = 'BUK001';
-				$kurs         = 1;
-				$selisih      = 0;
-				$hutang       = (str_replace(',', '', $post['total_payment']) * $kurs) + (str_replace(',', '', $detail['nilai_ppn']) * $kurs);
-			} else {
-				$jenis_jurnal = 'BUK004';
-				$kurs         = str_replace(',', '', $post['kurs_payment']);
-				$selisih      = $kurs - $kurs_invoice;
-				$hutang       = (str_replace(',', '', $post['total_payment']) * $kurs_invoice) + (str_replace(',', '', $detail['nilai_ppn']) * $kurs_invoice);
-			}
-
-			$bank_coa     = $post['bank'];
-			$no_request   = $post['id_payment'];
-			$keterangan   = $post['keterangan_pembayaran'];
-			$bankcharge   = (str_replace(',', '', $post['bank_charge'])) * $kurs;
-			$bank_nilai   = (str_replace(',', '', $post['payment_bank'])) * $kurs;
-			$ap           = str_replace(',', '', $post['total_payment']);
-			$selisihkurs  = $selisih * $ap;
-
-			if ($selisihkurs < 0) {
-				$selisihdebet  = 0;
-				$selisihkredit = $selisihkurs * (-1);
-			} elseif ($selisihkurs > 0) {
-				$selisihdebet  = $selisihkurs;
-				$selisihkredit = 0;
-			}
-
-			$nomor_jurnal = $nomor_jurnal = $jenis_jurnal . $no_payment . rand(100, 999);
-			$payment_date = $post['tgl_bayar'];
-			$id_supplier = $post['supplier_input'];
-			$nm_supplier = $post['nm_supplier_input'];
-			$no_reff     = $post['id_payment'];
-			$Username    = $this->auth->user_id();
-
-			$datajurnal1 = $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' order by parameter_no")->result();
-			$det_Jurnaltes1 = array();
-			foreach ($datajurnal1 as $rec) {
-				if ($rec->parameter_no == "1") {
-					$det_Jurnaltes1[] = array(
-						'nomor' => $nomor_jurnal,
-						'tanggal' => $payment_date,
-						'tipe' => 'BUK',
-						'no_perkiraan' => $bank_coa,
-						'keterangan' => $no_request . '. ' . $keterangan,
-						'no_request' => $id_payment_paid,
-						'kredit' => ($bank_nilai),
-						'debet' => 0,
-						'no_reff' => $no_request,
-						'jenis_jurnal' => $jenis_jurnal,
-						'nocust' => $id_supplier,
-						'stspos' => '1'
-					);
-				}
-				if ($rec->parameter_no == "2") {
-					$det_Jurnaltes1[] = array(
-						'nomor' => $nomor_jurnal,
-						'tanggal' => $payment_date,
-						'tipe' => 'BUK',
-						'no_perkiraan' => $rec->no_perkiraan,
-						'keterangan' => $no_request . '. ' . $keterangan,
-						'no_request' => $id_payment_paid,
-						'kredit' => 0,
-						'debet' => $hutang,
-						'no_reff' => $no_request,
-						'jenis_jurnal' => $jenis_jurnal,
-						'nocust' => $id_supplier,
-						'stspos' => '1'
-					);
-				}
-
-				if ($rec->parameter_no == "4") {
-					$det_Jurnaltes1[] = array(
-						'nomor' => $nomor_jurnal,
-						'tanggal' => $payment_date,
-						'tipe' => 'BUK',
-						'no_perkiraan' => $rec->no_perkiraan,
-						'keterangan' => $no_request . '. ' . $keterangan,
-						'no_request' => $id_payment_paid,
-						'kredit' => 0,
-						'debet' => $bankcharge,
-						'no_reff' => $no_request,
-						'jenis_jurnal' => $jenis_jurnal,
-						'nocust' => $id_supplier,
-						'stspos' => '1'
-					);
-				}
-
-				if ($jenis_jurnal = 'BUK004') {
-					if ($rec->parameter_no == "5") {
-						$det_Jurnaltes1[] = array(
-							'nomor' => $nomor_jurnal,
-							'tanggal' => $payment_date,
-							'tipe' => 'BUK',
-							'no_perkiraan' => $rec->no_perkiraan,
-							'keterangan' => $no_request . '. ' . $keterangan,
-							'no_request' => $id_payment_paid,
-							'kredit' => $selisihkredit,
-							'debet' => $selisihdebet,
-							'no_reff' => $no_request,
-							'jenis_jurnal' => $jenis_jurnal,
-							'nocust' => $id_supplier,
-							'stspos' => '1'
-						);
-					}
-				}
-			}
-			$this->db->insert_batch('jurnaltras', $det_Jurnaltes1);
-
-			//auto jurnal
-			$tanggal = $payment_date;
-			$Bln	= substr($tanggal, 5, 2);
-			$Thn	= substr($tanggal, 0, 4);
-			$Nomor_JV = $this->Jurnal_model->get_no_buk('101', $tanggal);
-			$total = 0;
-			foreach ($det_Jurnaltes1 as $vals) {
-				$datadetail = array(
-					'tipe'			=> 'BUK',
-					'nomor'			=> $Nomor_JV,
-					'tanggal'		=> $tanggal,
-					'no_perkiraan'	=> $vals['no_perkiraan'],
-					'keterangan'	=> $vals['keterangan'],
-					'no_reff'		=> $vals['no_reff'],
-					'debet'			=> $vals['debet'],
-					'kredit'		=> $vals['kredit'],
-				);
-				$total = ($total + $vals['debet']);
-				$this->db->insert('acc_jurnal', $datadetail);
-			}
-
-			$keterangan		= 'Pembayaran ' . $no_reff;
-			$dataJVhead = array(
-				'nomor' 	    	=> $Nomor_JV,
-				'tgl'	         	=> $tanggal,
-				'jml'	            => $total,
-				'jenis_ap'	        => 'V',
-				'bayar_kepada'		=> $nm_supplier,
-				'kdcab'				=> '101',
-				'jenis_reff' 		=> 'BUK',
-				'no_reff' 			=> $no_reff,
-				'note'				=> $keterangan,
-				'user_id'			=> $Username,
-				'ho_valid'			=> '',
-			);
-
-			$this->db->insert('acc_japh', $dataJVhead);
-			$Qry_Update_Cabang_acc	 = "UPDATE " . "acc_pastibisa_tb_cabang SET nobuk=nobuk + 1 WHERE nocab='101'";
-			$this->db->query($Qry_Update_Cabang_acc);
-
-			$data_coa 	= $this->db->query("select * from " . "acc_master_oto_jurnal_detail where kode_master_jurnal='" . $jenis_jurnal . "' and parameter_no='3'")->row();
-			$datahutang = array(
-				'tipe'       	 => 'BUK',
-				'nomor'       	 => $Nomor_JV,
-				'tanggal'        => $tanggal,
-				'no_perkiraan'   => $data_coa->no_perkiraan,
-				'keterangan'     => $keterangan,
-				'no_reff'     	 => $no_reff,
-				'debet'      	 => $hutang,
-				'kredit'         => 0,
-				'id_supplier'    => $id_supplier,
-				'nama_supplier'  => $nm_supplier,
-				'no_request'     => $no_request,
-			);
-			$this->db->insert('tr_kartu_hutang', $datahutang);
-
-			//end auto jurnal
-
-			// }
-
-			$valid = 1;
-			$pesan = 'Selamat, data telah berhasil dibayar !';
+			echo 0;
+			return;
 		}
 
-		echo $valid;
+		$this->db->trans_complete();
+		echo ($this->db->trans_status() === false) ? 0 : 1;
+	}
+
+	/**
+	 * Insert jurnal pembayaran dari form_payment_new.
+	 * Template: BUK007 (IDR) / BUK003 (selain IDR, mis. USD) di acc_master_oto_jurnal_detail.
+	 *   1 = Hutang (D, COA template)          2 = Biaya admin bank (D, COA template)
+	 *   3 = Bank pembayaran (K, COA bank form) 4 = Bank biaya admin (K, COA bank form)
+	 *   5 = Selisih kurs (BUK003 saja, D bila rugi / K bila laba, COA template)
+	 * Ditulis ke jurnaltras, acc_jurnal, acc_japh dan tr_kartu_hutang.
+	 */
+	/**
+	 * Bank valas bila acc_master_coa.mata_uang terisi selain IDR.
+	 * Bila kolom mata_uang kosong, dibaca dari nama akun (mis. "OCBC NISP - USD", "BANK ... US DOLLAR").
+	 */
+	private function _is_bank_valas($no_perkiraan)
+	{
+		$coa = $this->db->select('nama, mata_uang')->get_where('acc_master_coa', ['no_perkiraan' => $no_perkiraan])->row();
+		if (empty($coa)) {
+			return false;
+		}
+		$mata_uang = strtoupper(trim((string) $coa->mata_uang));
+		if ($mata_uang !== '') {
+			return $mata_uang !== 'IDR';
+		}
+		return (bool) preg_match('/\b(USD|JPY|EUR|SGD|CNY|RMB|DOLLAR|YEN)\b/i', (string) $coa->nama);
+	}
+
+	private function _insert_jurnal_payment($post, $id_payment_paid)
+	{
+		$num = function ($v) {
+			return (float) str_replace(',', '', (string) $v);
+		};
+
+		$mata_uang    = strtoupper(trim((string) $post['mata_uang']));
+		$is_idr       = ($mata_uang == 'IDR');
+		$jenis_jurnal = $is_idr ? 'BUK007' : 'BUK003';
+
+		$template = [];
+		$get_template = $this->db
+			->order_by('parameter_no')
+			->get_where('acc_master_oto_jurnal_detail', ['kode_master_jurnal' => $jenis_jurnal])
+			->result();
+		foreach ($get_template as $rec) {
+			$template[$rec->parameter_no] = $rec;
+		}
+		if (empty($template[1]) || empty($template[2]) || (!$is_idr && empty($template[5]))) {
+			log_message('error', 'save_payment: template jurnal ' . $jenis_jurnal . ' tidak lengkap');
+			return false;
+		}
+
+		$kurs_payment = $is_idr ? 1 : $num($post['kurs_payment']);
+		if ($kurs_payment <= 0) {
+			log_message('error', 'save_payment: kurs payment kosong untuk ' . $mata_uang);
+			return false;
+		}
+
+		$bank_coa     = $post['bank'];
+		$payment_bank = $num($post['payment_bank']);   // valas, sudah termasuk bank charge
+		$bank_charge  = $num($post['bank_charge']);
+		$bank_bayar   = $payment_bank - $bank_charge;  // valas, nilai yang dibayar ke supplier
+
+		// Hutang per dokumen: jumlah (DPP + PPN) x kurs invoice
+		$hutang_valas = 0;
+		$hutang_idr   = 0;
+		$rows = $this->db
+			->select('id, no_doc, jumlah')
+			->where_in('id', explode(',', $post['id_payment']))
+			->get('payment_approve')
+			->result();
+		foreach ($rows as $row) {
+			$kurs_invoice = 1;
+			if (!$is_idr) {
+				// Kurs invoice dari Receive Invoice; bila tidak tercatat, pakai kurs payment (selisih 0)
+				$kurs_invoice = $kurs_payment;
+				$get_inv = $this->db->select('kurs')->get_where('tr_invoice_po', ['id' => $row->no_doc])->row();
+				if (!empty($get_inv) && $get_inv->kurs > 1) {
+					$kurs_invoice = $get_inv->kurs;
+				}
+			}
+			$hutang_valas += $row->jumlah;
+			$hutang_idr   += $row->jumlah * $kurs_invoice;
+		}
+
+		// Nilai rupiah dibulatkan ke rupiah penuh (acc_jurnal.debet/kredit bertipe bigint)
+		$hutang_idr   = round($hutang_idr);
+		$bank_idr     = round($bank_bayar * $kurs_payment);
+		$charge_idr   = round($bank_charge * $kurs_payment);
+		$selisih_kurs = $is_idr ? 0 : round($hutang_valas * $kurs_payment) - $hutang_idr; // > 0 rugi, < 0 laba
+
+		$tanggal      = $post['tgl_bayar'];
+		$arr_supplier = explode(',', (string) $post['supplier_input']);
+		$id_supplier  = $arr_supplier[0];
+		$nm_supplier  = $post['nm_supplier_input'];
+		$ket_bayar    = trim((string) $post['keterangan_pembayaran']);
+		$keterangan   = substr('Pembayaran ' . $id_payment_paid . ($ket_bayar !== '' ? ' - ' . $ket_bayar : ''), 0, 150);
+		$nomor_jurnal = $jenis_jurnal . $id_payment_paid . rand(100, 999);
+		// Nilai valas baris bank & biaya admin hanya diisi bila bank valas; bank IDR -> valas 0
+		$valas        = !$is_idr && $this->_is_bank_valas($bank_coa);
+
+		// [parameter_no, coa, debet, kredit, valas_debet, valas_kredit]
+		$lines = [
+			// Account payable: valas selalu diisi bila mata uang bukan IDR (tidak tergantung bank)
+			[1, $template[1]->no_perkiraan, $hutang_idr, 0, !$is_idr ? $hutang_valas : 0, 0],
+			[2, $template[2]->no_perkiraan, $charge_idr, 0, $valas ? $bank_charge : 0, 0],
+			[3, $bank_coa, 0, $bank_idr, 0, $valas ? $bank_bayar : 0],
+			[4, $bank_coa, 0, $charge_idr, 0, $valas ? $bank_charge : 0],
+		];
+		if (!$is_idr) {
+			$lines[] = [5, $template[5]->no_perkiraan, max($selisih_kurs, 0), max(-$selisih_kurs, 0), 0, 0];
+		}
+
+		$det_jurnal = [];
+		foreach ($lines as $line) {
+			list($param, $coa, $debet, $kredit, $valas_debet, $valas_kredit) = $line;
+			if ($debet == 0 && $kredit == 0) {
+				continue;
+			}
+			$det_jurnal[] = [
+				'nomor'              => $nomor_jurnal,
+				'tanggal'            => $tanggal,
+				'tipe'               => 'BUK',
+				'no_perkiraan'       => $coa,
+				'keterangan'         => $keterangan,
+				'no_request'         => $id_payment_paid,
+				'debet'              => $debet,
+				'kredit'             => $kredit,
+				'nilai_valas_debet'  => $valas_debet,
+				'nilai_valas_kredit' => $valas_kredit,
+				'kurs_transaksi'     => $kurs_payment,
+				'no_reff'            => $id_payment_paid,
+				'jenis_jurnal'       => $jenis_jurnal,
+				'nocust'             => $id_supplier,
+				'stspos'             => '1'
+			];
+		}
+		if (empty($det_jurnal)) {
+			return false;
+		}
+		$this->db->insert_batch('jurnaltras', $det_jurnal);
+
+		$Nomor_JV = $this->Jurnal_model->get_no_buk('101', $tanggal);
+		$total    = 0;
+		foreach ($det_jurnal as $vals) {
+			$this->db->insert('acc_jurnal', [
+				'tipe'               => 'BUK',
+				'nomor'              => $Nomor_JV,
+				'tanggal'            => $tanggal,
+				'no_perkiraan'       => $vals['no_perkiraan'],
+				'keterangan'         => $vals['keterangan'],
+				'no_reff'            => $vals['no_reff'],
+				'debet'              => $vals['debet'],
+				'kredit'             => $vals['kredit'],
+				'nilai_valas_debet'  => $vals['nilai_valas_debet'],
+				'nilai_valas_kredit' => $vals['nilai_valas_kredit'],
+				'kurs_transaksi'     => $vals['kurs_transaksi'],
+			]);
+			$total += $vals['debet'];
+		}
+
+		$this->db->insert('acc_japh', [
+			'nomor'        => $Nomor_JV,
+			'tgl'          => $tanggal,
+			'jml'          => $total,
+			'jenis_ap'     => 'V',
+			'bayar_kepada' => $nm_supplier,
+			'kdcab'        => '101',
+			'jenis_reff'   => 'BUK',
+			'no_reff'      => $id_payment_paid,
+			'note'         => $keterangan,
+			'user_id'      => $this->auth->user_id(),
+			'ho_valid'     => '',
+			'coa'          => $bank_coa,
+		]);
+		$this->db->query("UPDATE acc_pastibisa_tb_cabang SET nobuk = nobuk + 1 WHERE nocab = '101'");
+
+		$this->db->insert('tr_kartu_hutang', [
+			'tipe'          => 'BUK',
+			'nomor'         => $Nomor_JV,
+			'tanggal'       => $tanggal,
+			'no_perkiraan'  => $template[1]->no_perkiraan,
+			'keterangan'    => $keterangan,
+			'no_reff'       => $id_payment_paid,
+			'debet'         => $hutang_idr,
+			'kredit'        => 0,
+			'jenis_jurnal'  => $jenis_jurnal,
+			'id_supplier'   => $post['supplier_input'],
+			'nama_supplier' => $nm_supplier,
+			'no_request'    => $id_payment_paid,
+		]);
+
+		return true;
 	}
 
 	public function used_choosed_payment()

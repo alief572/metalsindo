@@ -325,6 +325,7 @@ class Purchase_order_payment_model extends CI_Model
     {
         $sql = "
             SELECT j.nomor, j.tanggal, j.no_perkiraan, j.keterangan, j.debet, j.kredit, j.stspos,
+                   j.nilai_valas_debet, j.nilai_valas_kredit, j.kurs_transaksi,
                    (SELECT c.nama FROM acc_master_coa c WHERE c.no_perkiraan = j.no_perkiraan LIMIT 1) AS nama_akun
             FROM acc_jurnal j
             WHERE j.tipe = 'JV' AND j.jenis_trans = 'RECEIVE' AND %s

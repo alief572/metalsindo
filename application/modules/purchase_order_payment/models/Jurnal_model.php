@@ -23,12 +23,15 @@ class Jurnal_model extends CI_Model
         parent::__construct();
     }
 
-    const JV_RECEIVE_DP = 'JV009'; // template acc_master_oto_jurnal_detail: Penerimaan Invoice DP Non Material
-    const JV_JENIS      = 'RECEIVE';
+    const JV_RECEIVE_DP     = 'JV009'; // template acc_master_oto_jurnal_detail: Penerimaan Invoice DP Non Material
+    const JV_RECEIVE_DP_USD = 'JV005'; // template: Receiving Invoice DP Pembelian Import (invoice USD)
+    const JV_JENIS          = 'RECEIVE';
 
     /**
-     * Jurnal otomatis Receive Invoice DP (template JV009), dipanggil saat Save.
-     * Parameter template: 1 = DPP, 2 = PPN, 3 = total invoice (DPP + PPN). Nilai dalam rupiah (x kurs).
+     * Jurnal otomatis Receive Invoice DP, dipanggil saat Save.
+     * - Mata uang USD: template JV005. Parameter: 1 = total invoice (D Advance Purchase USD), 2 = total invoice (K AP USD).
+     * - Mata uang lain: template JV009. Parameter: 1 = DPP, 2 = PPN, 3 = total invoice (DPP + PPN).
+     * Nilai dalam rupiah (x kurs). Invoice non IDR juga mengisi nilai_valas_debet/kredit (nilai mata uang asli) dan kurs_transaksi.
      * Tabel acc_javh/acc_jurnal MyISAM (tanpa transaksi): bila gagal, baris yang sudah masuk dihapus lagi.
      *
      * @return array ['ok'=>bool, 'nomor'=>string, 'message'=>string]
@@ -43,26 +46,35 @@ class Jurnal_model extends CI_Model
         $bln   = (int) date('n', strtotime($tgl));
         $thn   = (int) date('Y', strtotime($tgl));
 
+        $curr     = strtoupper((string) $invoice['curr']);
+        $kode_tpl = $curr === 'USD' ? self::JV_RECEIVE_DP_USD : self::JV_RECEIVE_DP;
+        $min_tpl  = $curr === 'USD' ? 2 : 3;
+
         $tpl = $this->db->query(
             "SELECT no_perkiraan, keterangan, parameter_no, posisi FROM acc_master_oto_jurnal_detail
              WHERE kode_master_jurnal = ? ORDER BY CAST(parameter_no AS UNSIGNED)",
-            [self::JV_RECEIVE_DP]
+            [$kode_tpl]
         )->result_array();
-        if (count($tpl) < 3) {
-            return ['ok' => false, 'message' => 'Template jurnal ' . self::JV_RECEIVE_DP . ' belum lengkap di Master Jurnal.'];
+        if (count($tpl) < $min_tpl) {
+            return ['ok' => false, 'message' => 'Template jurnal ' . $kode_tpl . ' belum lengkap di Master Jurnal.'];
         }
 
         $kurs = (float) ($invoice['kurs'] ?: 1);
         $dpp  = (int) round($invoice['dpp'] * $kurs);
         $ppn  = (int) round($invoice['ppn_amount'] * $kurs);
-        $nilai = [1 => $dpp, 2 => $ppn, 3 => $dpp + $ppn];
+        $dpp_valas   = round($invoice['dpp'], 2);
+        $ppn_valas   = round($invoice['ppn_amount'], 2);
+        $total_valas = round($invoice['dpp'] + $invoice['ppn_amount'], 2);
+        if ($curr === 'USD') {
+            // JV005 tanpa akun PPN: debet dan kredit sama-sama total invoice (= nilai Request Payment)
+            $nilai       = [1 => $dpp + $ppn, 2 => $dpp + $ppn];
+            $nilai_valas = [1 => $total_valas, 2 => $total_valas];
+        } else {
+            $nilai       = [1 => $dpp, 2 => $ppn, 3 => $dpp + $ppn];
+            $nilai_valas = [1 => $dpp_valas, 2 => $ppn_valas, 3 => $total_valas];
+        }
         // Nilai mata uang asli (hanya untuk invoice non IDR, kolom nilai_valas_* dan kurs_transaksi)
-        $valas = strtoupper((string) $invoice['curr']) !== 'IDR';
-        $nilai_valas = [
-            1 => round($invoice['dpp'], 2),
-            2 => round($invoice['ppn_amount'], 2),
-            3 => round($invoice['dpp'] + $invoice['ppn_amount'], 2),
-        ];
+        $valas = $curr !== 'IDR';
 
         $ket  = 'Receive Invoice DP ' . $invoice['invoice_no'] . ' PO ' . $invoice['no_po'] . ' - ' . $invoice['nm_supplier'];
         $ket  = mb_substr($ket, 0, 350);
@@ -73,7 +85,7 @@ class Jurnal_model extends CI_Model
         foreach ($tpl as $t) {
             $p = (int) $t['parameter_no'];
             if (!isset($nilai[$p])) {
-                return ['ok' => false, 'message' => 'Parameter template ' . self::JV_RECEIVE_DP . ' tidak dikenal: ' . $t['parameter_no']];
+                return ['ok' => false, 'message' => 'Parameter template ' . $kode_tpl . ' tidak dikenal: ' . $t['parameter_no']];
             }
             $d = $t['posisi'] === 'D' ? $nilai[$p] : 0;
             $k = $t['posisi'] === 'K' ? $nilai[$p] : 0;

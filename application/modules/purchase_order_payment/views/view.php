@@ -71,21 +71,36 @@ $no_jurnal = !empty($inv['no_jurnal']) ? $inv['no_jurnal'] : ($jurnal[0]['nomor'
     <tr><th>Tanggal Jurnal</th><td><?= $jurnal[0]['tanggal'] ? date('d-m-Y', strtotime($jurnal[0]['tanggal'])) : '-' ?></td></tr>
     <tr><th>Keterangan</th><td><?= htmlspecialchars($jurnal[0]['keterangan'] ?? '') ?></td></tr>
     <tr><th>Status Posting</th><td><?= ($jurnal[0]['stspos'] ?? '0') === '1' ? 'Sudah diposting' : 'Belum diposting' ?></td></tr>
+    <?php $jv_valas = (float) ($jurnal[0]['kurs_transaksi'] ?? 0) > 0; ?>
+    <?php if ($jv_valas): ?>
+    <tr><th>Kurs Transaksi</th><td><?= number_format((float) $jurnal[0]['kurs_transaksi'], 2, ',', '.') ?></td></tr>
+    <?php endif; ?>
 </table>
 <table class="table table-bordered table-condensed">
     <thead>
         <tr>
             <th>No. Akun</th>
             <th>Nama Akun</th>
-            <th class="text-right">Debet</th>
-            <th class="text-right">Kredit</th>
+            <?php if ($jv_valas): ?>
+            <th class="text-right">Debet (<?= htmlspecialchars($inv['curr']) ?>)</th>
+            <th class="text-right">Kredit (<?= htmlspecialchars($inv['curr']) ?>)</th>
+            <?php endif; ?>
+            <th class="text-right">Debet (IDR)</th>
+            <th class="text-right">Kredit (IDR)</th>
         </tr>
     </thead>
     <tbody>
-        <?php $tot_d = 0; $tot_k = 0; foreach ($jurnal as $j): $tot_d += (float) $j['debet']; $tot_k += (float) $j['kredit']; ?>
+        <?php $tot_d = 0; $tot_k = 0; $tot_vd = 0; $tot_vk = 0;
+        foreach ($jurnal as $j):
+            $tot_d += (float) $j['debet']; $tot_k += (float) $j['kredit'];
+            $tot_vd += (float) $j['nilai_valas_debet']; $tot_vk += (float) $j['nilai_valas_kredit']; ?>
         <tr>
             <td><?= htmlspecialchars($j['no_perkiraan']) ?></td>
             <td><?= htmlspecialchars($j['nama_akun'] ?? '-') ?></td>
+            <?php if ($jv_valas): ?>
+            <td class="text-right"><?= number_format((float) $j['nilai_valas_debet'], 2, ',', '.') ?></td>
+            <td class="text-right"><?= number_format((float) $j['nilai_valas_kredit'], 2, ',', '.') ?></td>
+            <?php endif; ?>
             <td class="text-right"><?= number_format((float) $j['debet'], 0, ',', '.') ?></td>
             <td class="text-right"><?= number_format((float) $j['kredit'], 0, ',', '.') ?></td>
         </tr>
@@ -94,6 +109,10 @@ $no_jurnal = !empty($inv['no_jurnal']) ? $inv['no_jurnal'] : ($jurnal[0]['nomor'
     <tfoot>
         <tr>
             <th colspan="2" class="text-right">Total</th>
+            <?php if ($jv_valas): ?>
+            <th class="text-right"><?= number_format($tot_vd, 2, ',', '.') ?></th>
+            <th class="text-right"><?= number_format($tot_vk, 2, ',', '.') ?></th>
+            <?php endif; ?>
             <th class="text-right"><?= number_format($tot_d, 0, ',', '.') ?></th>
             <th class="text-right"><?= number_format($tot_k, 0, ',', '.') ?></th>
         </tr>
