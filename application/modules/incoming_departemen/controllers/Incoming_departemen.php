@@ -259,6 +259,7 @@ class Incoming_departemen extends Admin_Controller
 		$UserName		= $this->auth->user_id();
 		$cek_type 		= substr($no_po, 0, 3);
 		$totalprice = 0;
+		$prepJurnal = null;
 
 		if ($adjustment == 'IN') {
 			$histHlp = "Adjustment incoming departemen / " . $no_po;
@@ -408,6 +409,14 @@ $qtyIN 		= (float) str_replace(',', '', $valx['qty_in']);
 				'status' => 'IN PARSIAL'
 			);
 
+			// Jurnal JV010: validasi template & COA PR sebelum incoming disimpan
+			$this->load->model('incoming_departemen/incoming_dept_jurnal_model');
+			$prepJurnal = $this->incoming_dept_jurnal_model->siapkan($addInMat, $tanggal);
+			if (!$prepJurnal['ok']) {
+				echo json_encode(array('pesan' => $prepJurnal['message'], 'status' => 0));
+				return;
+			}
+
 			// print_r($ArrUpdate);
 			// print_r($ArrDeatilAdj);
 			// print_r($ArrDeatilChk);
@@ -480,6 +489,19 @@ $qtyIN 		= (float) str_replace(',', '', $valx['qty_in']);
 				'status'	=> 1
 			);
 			// insert_jurnal_department($ArrJurnal, NULL, NULL, $kode_trans, 'incoming department', 'incoming department', 'incoming department');
+
+			if (!empty($prepJurnal)) {
+				$resJurnal = $this->incoming_dept_jurnal_model->simpan($prepJurnal, $kode_trans, $tanggal, $UserName);
+				if (!$resJurnal['ok']) {
+					log_message('error', 'Jurnal JV010 incoming departemen ' . $kode_trans . ': ' . $resJurnal['message']);
+					$Arr_Data = array(
+						'pesan'  => 'Incoming ' . $kode_trans . ' tersimpan, tetapi jurnal gagal dibuat: ' . $resJurnal['message'],
+						'status' => 2
+					);
+				} elseif ($resJurnal['nomor'] !== '') {
+					$Arr_Data['pesan'] = 'Save process success. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+				}
+			}
 		}
 		echo json_encode($Arr_Data);
 	}
@@ -495,7 +517,10 @@ $qtyIN 		= (float) str_replace(',', '', $valx['qty_in']);
 		$sql_header 		= "SELECT * FROM warehouse_adjustment WHERE kode_trans='" . $kode_trans . "' ";
 		$result_header		= $this->db->query($sql_header)->result();
 
+		$this->load->model('incoming_departemen/incoming_dept_jurnal_model');
+
 		$data = array(
+			'jurnal'	=> $this->incoming_dept_jurnal_model->get_jurnal($kode_trans),
 			'result' 	=> $result,
 			'tanda' 	=> $tanda,
 			'checked' 	=> $result_header[0]->checked,

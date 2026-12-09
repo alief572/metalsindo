@@ -347,6 +347,14 @@
 									timer: 7000
 								});
 								window.location.href = base_url + active_controller;
+							} else if (data.status == 2) {
+								swal({
+									title: "Saved, Journal Failed!",
+									text: data.pesan,
+									type: "warning"
+								}, function() {
+									window.location.href = base_url + active_controller;
+								});
 							} else if (data.status == 0) {
 								swal({
 									title: "Save Failed!",
