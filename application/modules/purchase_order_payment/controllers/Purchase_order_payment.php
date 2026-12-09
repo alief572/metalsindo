@@ -284,6 +284,7 @@ class Purchase_order_payment extends Admin_Controller
                 'no_purchase_invoice' => $item['id'],
                 'no_invoice'          => $item['invoice_no'] ?: '-',
                 'no_payment'          => $no_pay,
+                'no_jurnal'           => $item['no_jurnal'] ?: '-',
                 'nm_supplier'         => $item['nm_supplier'],
                 'tipe'                => $item['tipe'] . ' ' . $src_label,
                 'tgl_invoice'         => $item['invoice_date'] ? date('d-m-Y', strtotime($item['invoice_date'])) : '-',
@@ -451,6 +452,7 @@ class Purchase_order_payment extends Admin_Controller
         }
         // Render HTML via template
         $this->template->set('invoice', $inv);
+        $this->template->set('jurnal', $this->Purchase_order_payment_model->get_jurnal_invoice($inv));
         $this->template->render('view');
     }
 

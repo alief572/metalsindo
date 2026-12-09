@@ -55,3 +55,48 @@ $st = $status_map[$status] ?? ['label' => $status, 'cls' => 'default'];
     <tr><th>No. Request Payment</th><td><?= htmlspecialchars($inv['no_payment'] ?? '-') ?></td></tr>
     <tr><th>No. Payment</th><td><?= htmlspecialchars($inv['rp_status'] === 'paid' ? ($inv['no_payment'] ?? '-') : '-') ?></td></tr>
 </table>
+
+<?php
+$jurnal = $jurnal ?? [];
+$no_jurnal = !empty($inv['no_jurnal']) ? $inv['no_jurnal'] : ($jurnal[0]['nomor'] ?? '');
+?>
+<h5>Jurnal</h5>
+<?php if (empty($jurnal)): ?>
+<div class="text-muted" style="margin-bottom:12px">
+    Belum ada jurnal<?= $tipe !== 'DP' ? ' (jurnal otomatis saat ini hanya dibuat untuk invoice DP)' : '' ?>.
+</div>
+<?php else: ?>
+<table class="table table-bordered table-condensed" style="margin-bottom:6px">
+    <tr><th width="40%">No. Jurnal</th><td><?= htmlspecialchars($no_jurnal) ?></td></tr>
+    <tr><th>Tanggal Jurnal</th><td><?= $jurnal[0]['tanggal'] ? date('d-m-Y', strtotime($jurnal[0]['tanggal'])) : '-' ?></td></tr>
+    <tr><th>Keterangan</th><td><?= htmlspecialchars($jurnal[0]['keterangan'] ?? '') ?></td></tr>
+    <tr><th>Status Posting</th><td><?= ($jurnal[0]['stspos'] ?? '0') === '1' ? 'Sudah diposting' : 'Belum diposting' ?></td></tr>
+</table>
+<table class="table table-bordered table-condensed">
+    <thead>
+        <tr>
+            <th>No. Akun</th>
+            <th>Nama Akun</th>
+            <th class="text-right">Debet</th>
+            <th class="text-right">Kredit</th>
+        </tr>
+    </thead>
+    <tbody>
+        <?php $tot_d = 0; $tot_k = 0; foreach ($jurnal as $j): $tot_d += (float) $j['debet']; $tot_k += (float) $j['kredit']; ?>
+        <tr>
+            <td><?= htmlspecialchars($j['no_perkiraan']) ?></td>
+            <td><?= htmlspecialchars($j['nama_akun'] ?? '-') ?></td>
+            <td class="text-right"><?= number_format((float) $j['debet'], 0, ',', '.') ?></td>
+            <td class="text-right"><?= number_format((float) $j['kredit'], 0, ',', '.') ?></td>
+        </tr>
+        <?php endforeach; ?>
+    </tbody>
+    <tfoot>
+        <tr>
+            <th colspan="2" class="text-right">Total</th>
+            <th class="text-right"><?= number_format($tot_d, 0, ',', '.') ?></th>
+            <th class="text-right"><?= number_format($tot_k, 0, ',', '.') ?></th>
+        </tr>
+    </tfoot>
+</table>
+<?php endif; ?>

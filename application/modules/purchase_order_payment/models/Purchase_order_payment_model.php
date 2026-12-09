@@ -265,8 +265,8 @@ class Purchase_order_payment_model extends CI_Model
         }
         if (!empty($search)) {
             $s = '%' . $this->db->escape_like_str($search) . '%';
-            $wheres[] = "(inv.id LIKE ? OR inv.invoice_no LIKE ? OR inv.nm_supplier LIKE ? OR inv.no_po LIKE ?)";
-            $params[] = $s; $params[] = $s; $params[] = $s; $params[] = $s;
+            $wheres[] = "(inv.id LIKE ? OR inv.invoice_no LIKE ? OR inv.nm_supplier LIKE ? OR inv.no_po LIKE ? OR inv.no_jurnal LIKE ?)";
+            $params[] = $s; $params[] = $s; $params[] = $s; $params[] = $s; $params[] = $s;
         }
 
         $where_sql = implode(' AND ', $wheres);
@@ -275,7 +275,7 @@ class Purchase_order_payment_model extends CI_Model
             SELECT inv.id, inv.no_po, inv.invoice_no, inv.invoice_date,
                    inv.tipe, inv.src, inv.status,
                    inv.total_invoice, inv.nilai_ppn, inv.dpp, inv.ppn_amount,
-                   inv.id_top, inv.id_request_payment,
+                   inv.id_top, inv.id_request_payment, inv.no_jurnal,
                    inv.nm_supplier, inv.id_supplier,
                    inv.created_date,
                    rp.no_request AS no_payment,
@@ -315,6 +315,25 @@ class Purchase_order_payment_model extends CI_Model
             LIMIT 1
         ";
         return $this->db->query($sql, [$id])->row_array();
+    }
+
+    /**
+     * Baris jurnal Receive Invoice (acc_jurnal) milik satu invoice, beserta nama akun.
+     * Dicari lewat tr_invoice_po.no_jurnal; bila kosong (invoice lama), lewat no_reff = id invoice.
+     */
+    public function get_jurnal_invoice($inv)
+    {
+        $sql = "
+            SELECT j.nomor, j.tanggal, j.no_perkiraan, j.keterangan, j.debet, j.kredit, j.stspos,
+                   (SELECT c.nama FROM acc_master_coa c WHERE c.no_perkiraan = j.no_perkiraan LIMIT 1) AS nama_akun
+            FROM acc_jurnal j
+            WHERE j.tipe = 'JV' AND j.jenis_trans = 'RECEIVE' AND %s
+            ORDER BY j.nomor, j.debet DESC, j.id
+        ";
+        if (!empty($inv['no_jurnal'])) {
+            return $this->db->query(sprintf($sql, 'j.nomor = ?'), [$inv['no_jurnal']])->result_array();
+        }
+        return $this->db->query(sprintf($sql, 'j.no_reff = ?'), [substr($inv['id'], 0, 25)])->result_array();
     }
 
     // ─────────────────────────────────────────────
@@ -394,6 +413,8 @@ class Purchase_order_payment_model extends CI_Model
                 return ['status' => false, 'pesan' => $jv['message']];
             }
             $nomor_jv = $jv['nomor'];
+            // Simpan nomor jurnal di invoice (kolom dari migrasi 003_invoice_po_no_jurnal.sql)
+            $this->db->update('tr_invoice_po', ['no_jurnal' => $nomor_jv], ['id' => $invoice['id']]);
         }
 
         if ($this->db->trans_status() === false) {

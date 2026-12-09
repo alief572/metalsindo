@@ -38,6 +38,7 @@
                 <th>No. Purchase Invoice</th>
                 <th>No. Invoice</th>
                 <th>No. Payment</th>
+                <th>No. Jurnal</th>
                 <th>Supplier</th>
                 <th>Tipe</th>
                 <th>Tgl Invoice</th>
@@ -71,6 +72,7 @@ $(document).ready(function () {
             { data: 'no_purchase_invoice' },
             { data: 'no_invoice' },
             { data: 'no_payment' },
+            { data: 'no_jurnal' },
             { data: 'nm_supplier' },
             { data: 'tipe' },
             { data: 'tgl_invoice',         width: '90px' },
@@ -78,7 +80,7 @@ $(document).ready(function () {
             { data: 'status' },
             { data: 'action',              orderable: false }
         ],
-        order: [[7, 'desc']],
+        order: [[8, 'desc']],
         destroy: true
     });
 
