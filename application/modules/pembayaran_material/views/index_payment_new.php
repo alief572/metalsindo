@@ -46,6 +46,7 @@
 									echo '<td class="text-left">'.$item->keterangan_pembayaran.'</td>';
 									echo '<td>';
 									echo '<a href="' . base_url('pembayaran_material/view_payment_new/' . $item->id_payment) . '" target="_blank" class="btn btn-sm btn-info view" title="View Request Payment"><i class="fa fa-eye"></i></a>';
+									echo '<button type="button" class="btn btn-sm btn-warning view_jurnal" data-id="' . html_escape($item->id_payment) . '" title="View Jurnal" style="margin-left: 5px;"><i class="fa fa-book"></i></button>';
 									if(file_exists('assets/expense/'.$item->link_doc) && $item->link_doc !== '') {
 										echo '<a href="'.base_url('assets/expense/'.$item->link_doc).'" class="btn btn-sm btn-primary" style="margin-left: 5px;"><i class="fa fa-download"></i></a>';
 									}
@@ -91,9 +92,11 @@
 									echo '<td class="text-left">'.$item->keterangan_pembayaran.'</td>';
 									echo '<td>';
 									echo '<a href="' . base_url('pembayaran_material/view_payment_new/' . $item->id_payment) . '" target="_blank" class="btn btn-sm btn-info view" title="View Request Payment"><i class="fa fa-eye"></i></a>';
+									echo '<button type="button" class="btn btn-sm btn-warning view_jurnal" data-id="' . html_escape($item->id_payment) . '" title="View Jurnal" style="margin-left: 5px;"><i class="fa fa-book"></i></button>';
 									if(file_exists('assets/expense/'.$item->link_doc) && $item->link_doc !== '') {
 										echo '<a href="'.base_url('assets/expense/'.$item->link_doc).'" class="btn btn-sm btn-primary" style="margin-left: 5px;"><i class="fa fa-download"></i></a>';
 									}
+									echo '</td>';
 									echo '</tr>';
 
 									$no++;
@@ -132,6 +135,21 @@
 			</div>
 		</div>
 	</div>
+	<div class="modal" id="dialog-jurnal" tabindex="-1" role="dialog" aria-hidden="true">
+		<div class="modal-dialog" style="width: 90%;">
+			<div class="modal-content">
+				<div class="modal-header">
+					<button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+					<h4 class="modal-title"><span class="fa fa-book"></span>&nbsp;Jurnal Pembayaran</h4>
+				</div>
+				<div class="modal-body" id="jurnal-body"></div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-danger" data-dismiss="modal">
+						<span class="glyphicon glyphicon-remove"></span> Tutup</button>
+				</div>
+			</div>
+		</div>
+	</div>
 	<div id="form-data">
 	</div>
 
@@ -151,6 +169,23 @@
 				"order": [
 					[0, "asc"]
 				]
+			});
+		});
+
+		$(document).on('click', '.view_jurnal', function() {
+			var id = $(this).data('id');
+			$('#jurnal-body').html('<div class="text-center"><i class="fa fa-spinner fa-spin"></i> Loading...</div>');
+			$('#dialog-jurnal').modal('show');
+			$.ajax({
+				type: 'GET',
+				url: siteurl + active_controller + 'view_jurnal_payment/' + encodeURIComponent(id),
+				cache: false,
+				success: function(result) {
+					$('#jurnal-body').html(result);
+				},
+				error: function() {
+					$('#jurnal-body').html('<div class="alert alert-danger" style="margin: 0;">Gagal memuat jurnal.</div>');
+				}
 			});
 		});
 

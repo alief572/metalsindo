@@ -367,6 +367,87 @@ class Pembayaran_material extends Admin_Controller
 		$this->template->set($data);
 		$this->template->render('index_payment_new');
 	}
+	/**
+	 * Tampilkan jurnal pembayaran (modal di payment_list).
+	 * Utama: tr_payment_paid.no_jurnal -> acc_japh / acc_jurnal.
+	 * Data lama: acc_japh dengan no_reff = tr_payment_paid.id.
+	 * Fallback data lama (no_reff acc_jurnal berisi gabungan id dokumen): jurnaltras dengan no_request = id payment.
+	 */
+	public function view_jurnal_payment($id_payment = '')
+	{
+		$id_payment = urldecode((string) $id_payment);
+
+		// Utama: nomor jurnal yang tersimpan di tr_payment_paid.no_jurnal
+		$headers = [];
+		$paid = $this->db->select('no_jurnal')->get_where('tr_payment_paid', ['id' => $id_payment])->row();
+		if (!empty($paid) && !empty($paid->no_jurnal)) {
+			$headers = $this->db->get_where('acc_japh', ['nomor' => $paid->no_jurnal])->result();
+		}
+		// Data lama (no_jurnal kosong): cari lewat acc_japh.no_reff, bisa lebih dari satu header
+		if (empty($headers)) {
+			$headers = $this->db->order_by('nomor')->get_where('acc_japh', ['no_reff' => $id_payment, 'jenis_reff' => 'BUK'])->result();
+		}
+		$header  = !empty($headers) ? $headers[0] : null;
+		$arr_nomor = [];
+		foreach ($headers as $h) {
+			$arr_nomor[] = $h->nomor;
+		}
+		$detail = [];
+		if (!empty($arr_nomor)) {
+			$detail = $this->db
+				->select('a.nomor, a.no_perkiraan, a.keterangan, a.debet, a.kredit, a.nilai_valas_debet, a.nilai_valas_kredit, a.kurs_transaksi')
+				->from('acc_jurnal a')
+				->where('a.tipe', 'BUK')
+				->where_in('a.nomor', $arr_nomor)
+				->order_by('a.nomor')
+				->order_by('a.id')
+				->get()->result();
+		}
+
+		$nomor   = implode(', ', $arr_nomor);
+		$tanggal = !empty($header) ? $header->tgl : '';
+		$sumber  = 'acc_jurnal';
+		if (empty($detail)) {
+			$detail = $this->db
+				->select('a.nomor, a.tanggal, a.no_perkiraan, a.keterangan, a.debet, a.kredit, a.nilai_valas_debet, a.nilai_valas_kredit, a.kurs_transaksi')
+				->from('jurnaltras a')
+				->where('a.tipe', 'BUK')
+				->where('a.no_request', $id_payment)
+				->order_by('a.id')
+				->get()->result();
+			if (!empty($detail)) {
+				$nomor   = $detail[0]->nomor;
+				$tanggal = $detail[0]->tanggal;
+				$sumber  = 'jurnaltras';
+			}
+		}
+
+		// Nama COA diambil terpisah (collation acc_master_coa berbeda dengan tabel jurnal)
+		$arr_coa = [];
+		foreach ($detail as $row) {
+			$arr_coa[$row->no_perkiraan] = $row->no_perkiraan;
+		}
+		$nm_coa = [];
+		if (!empty($arr_coa)) {
+			$get_coa = $this->db->select('no_perkiraan, nama')->where_in('no_perkiraan', array_values($arr_coa))->get('acc_master_coa')->result();
+			foreach ($get_coa as $coa) {
+				$nm_coa[$coa->no_perkiraan] = $coa->nama;
+			}
+		}
+		foreach ($detail as $row) {
+			$row->nm_perkiraan = isset($nm_coa[$row->no_perkiraan]) ? $nm_coa[$row->no_perkiraan] : '';
+		}
+
+		$this->load->view('Pembayaran_material/view_jurnal_payment', [
+			'id_payment' => $id_payment,
+			'nomor'      => $nomor,
+			'tanggal'    => $tanggal,
+			'header'     => $header,
+			'detail'     => $detail,
+			'sumber'     => $sumber,
+		]);
+	}
+
 	public function payment_new_nonmaterial()
 	{
 		$controller			= "pembayaran_material/payment_list";
@@ -2860,6 +2941,9 @@ class Pembayaran_material extends Admin_Controller
 			'coa'          => $bank_coa,
 		]);
 		$this->db->query("UPDATE acc_pastibisa_tb_cabang SET nobuk = nobuk + 1 WHERE nocab = '101'");
+
+		// Simpan nomor jurnal di pembayaran
+		$this->db->where('id', $id_payment_paid)->update('tr_payment_paid', ['no_jurnal' => $Nomor_JV]);
 
 		$this->db->insert('tr_kartu_hutang', [
 			'tipe'          => 'BUK',
