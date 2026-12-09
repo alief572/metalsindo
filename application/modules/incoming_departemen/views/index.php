@@ -89,6 +89,7 @@
 					<tr class='bg-blue'>
 						<th class="text-center">#</th>
 						<th class="text-center">No Trans</th>
+						<th class="text-center">No Jurnal</th>
 						<th class="text-center">Incoming Date</th>
 						<th class="text-center">No PO/Non-PO</th>
 						<th class="text-center no-sort">Sum Barang</th>
@@ -110,6 +111,7 @@
 						echo '<tr>';
 						echo '<td class="text-center">' . $no . '</td>';
 						echo '<td class="text-center">' . $item['kode_trans'] . '</td>';
+						echo '<td class="text-center">' . (!empty($item['no_jurnal']) ? html_escape($item['no_jurnal']) : '-') . '</td>';
 						echo '<td class="text-center">' . date('d F Y', strtotime($item['incoming_date'])) . '</td>';
 						echo '<td class="text-center">' . $item['no_po'] . '</td>';
 						echo '<td class="text-center">' . number_format($item['sum_qty']) . '</td>';

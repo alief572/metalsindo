@@ -270,6 +270,26 @@ class Incoming_dept_jurnal_model extends CI_Model
 		return array('ok' => true, 'nomor' => $nomor, 'message' => '');
 	}
 
+	/* TRUE bila migrasi 001 (warehouse_adjustment.no_jurnal) sudah dijalankan. */
+	public function has_kolom_no_jurnal()
+	{
+		static $ada = null;
+		if ($ada === null) {
+			$ada = $this->db->field_exists('no_jurnal', 'warehouse_adjustment');
+		}
+		return $ada;
+	}
+
+	/* Simpan nomor jurnal di header incoming. Dilewati bila kolom belum ada. */
+	public function set_no_jurnal($kode_trans, $nomor)
+	{
+		if ($nomor === '' || !$this->has_kolom_no_jurnal()) {
+			return false;
+		}
+		return $this->db->where('kode_trans', (string) $kode_trans)
+			->update('warehouse_adjustment', array('no_jurnal' => substr((string) $nomor, 0, 25)));
+	}
+
 	/* Baris jurnal JV010 milik satu incoming + nama akun. Urut: debet dulu, lalu kredit. */
 	public function get_jurnal($kode_trans)
 	{

@@ -44,7 +44,10 @@ class Incoming_departemen extends Admin_Controller
 			$list_supplier[$item_supp['id_suplier']] = ['name_suplier' => $item_supp['name_suplier']];
 		}
 
-		$this->db->select('
+		$this->load->model('incoming_departemen/incoming_dept_jurnal_model');
+		$sel_no_jurnal = $this->incoming_dept_jurnal_model->has_kolom_no_jurnal() ? 'a.no_jurnal as no_jurnal,' : '';
+
+		$this->db->select($sel_no_jurnal . '
 			a.kode_trans as kode_trans,
 			a.tanggal as incoming_date,
 			a.no_ipp as no_po,
@@ -499,6 +502,7 @@ $qtyIN 		= (float) str_replace(',', '', $valx['qty_in']);
 						'status' => 2
 					);
 				} elseif ($resJurnal['nomor'] !== '') {
+					$this->incoming_dept_jurnal_model->set_no_jurnal($kode_trans, $resJurnal['nomor']);
 					$Arr_Data['pesan'] = 'Save process success. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
 				}
 			}
