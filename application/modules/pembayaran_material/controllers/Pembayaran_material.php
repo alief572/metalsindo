@@ -368,14 +368,14 @@ class Pembayaran_material extends Admin_Controller
 		$this->template->render('index_payment_new');
 	}
 	/**
-	 * Tampilkan jurnal pembayaran (modal di payment_list).
+	 * HTML detail jurnal pembayaran, ditampilkan di bawah halaman view_payment_new.
 	 * Utama: tr_payment_paid.no_jurnal -> acc_japh / acc_jurnal.
 	 * Data lama: acc_japh dengan no_reff = tr_payment_paid.id.
 	 * Fallback data lama (no_reff acc_jurnal berisi gabungan id dokumen): jurnaltras dengan no_request = id payment.
 	 */
-	public function view_jurnal_payment($id_payment = '')
+	private function _html_jurnal_payment($id_payment)
 	{
-		$id_payment = urldecode((string) $id_payment);
+		$id_payment = (string) $id_payment;
 
 		// Utama: nomor jurnal yang tersimpan di tr_payment_paid.no_jurnal
 		$headers = [];
@@ -438,14 +438,14 @@ class Pembayaran_material extends Admin_Controller
 			$row->nm_perkiraan = isset($nm_coa[$row->no_perkiraan]) ? $nm_coa[$row->no_perkiraan] : '';
 		}
 
-		$this->load->view('Pembayaran_material/view_jurnal_payment', [
+		return $this->load->view('view_jurnal_payment', [
 			'id_payment' => $id_payment,
 			'nomor'      => $nomor,
 			'tanggal'    => $tanggal,
 			'header'     => $header,
 			'detail'     => $detail,
 			'sumber'     => $sumber,
-		]);
+		], true);
 	}
 
 	public function payment_new_nonmaterial()
@@ -1191,7 +1191,8 @@ class Pembayaran_material extends Admin_Controller
 			'list_supplier' => $get_supplier,
 			'list_bank' => $get_bank,
 			'list_mata_uang' => $get_mata_uang,
-			'bank_charge' => $bank_charge
+			'bank_charge' => $bank_charge,
+			'jurnal_html' => $this->_html_jurnal_payment($id)
 		];
 		$this->template->set('results', $data);
 		$this->template->render('view_payment_new');

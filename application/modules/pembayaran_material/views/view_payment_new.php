@@ -371,6 +371,10 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
                 ?>
 			</div>
 		</div>
+		<div class="box-body">
+			<h4 style="border-bottom: 1px solid #ddd; padding-bottom: 5px;"><i class="fa fa-book"></i>&nbsp;Jurnal Pembayaran</h4>
+			<?= $results['jurnal_html'] ?>
+		</div>
 		<!-- <div class="box-footer">
 		<input type="hidden" name="total" id="total" value="<?= round($total); ?>" />
 		<input type="hidden" name="id_supplier" id="id_supplier" value="<?= (isset($data) ? $data->id_supplier : $id_supplier); ?>" />
