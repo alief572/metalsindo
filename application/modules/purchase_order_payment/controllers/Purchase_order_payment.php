@@ -388,6 +388,9 @@ class Purchase_order_payment extends Admin_Controller
             $this->template->set('dpp',         $dpp);
             $this->template->set('ppn',         $ppn);
             $this->template->set('inv',         $inv);
+            $po_kurs = $this->Purchase_order_payment_model->get_po_kurs_incoming($id_incoming, 'mat');
+            $this->template->set('cur',         $po_kurs['curr']);
+            $this->template->set('kurs_po',     $po_kurs['kurs']);
             $this->template->set('src',         'mat');
             $this->template->render('add_inc');
         } else {
@@ -433,6 +436,9 @@ class Purchase_order_payment extends Admin_Controller
             $this->template->set('dpp',         $dpp);
             $this->template->set('ppn',         $ppn);
             $this->template->set('inv',         $inv);
+            $po_kurs = $this->Purchase_order_payment_model->get_po_kurs_incoming($id_incoming, 'nm');
+            $this->template->set('cur',         $po_kurs['curr']);
+            $this->template->set('kurs_po',     $po_kurs['kurs']);
             $this->template->set('src',         'nm');
             $this->template->render('add_inc');
         }
@@ -506,7 +512,7 @@ class Purchase_order_payment extends Admin_Controller
         $tipe_req   = $post['tipe_req'];       // 'dp', 'pro', 'inc'
         $src        = $post['src'] ?? 'nm';    // 'nm' atau 'mat'
         $no_surat   = $post['nomor_po'];        // no_surat PO atau id_incoming (inc)
-        $cur        = strtoupper($post['currency'] ?? 'IDR');
+        $cur        = strtoupper(trim((string) ($post['currency'] ?? ''))) ?: 'IDR'; // kosong = IDR (kurs 1)
         $kurs       = ($cur === 'IDR') ? 1 : (float) str_replace(',', '', $post['kurs'] ?? 1);
 
         // Nilai invoice sudah dihitung di front-end, kita re-kalkulasi untuk keamanan

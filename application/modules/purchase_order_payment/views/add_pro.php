@@ -24,8 +24,10 @@
             <div class="input-group">
                 <input type="text" name="currency" class="form-control input-sm" readonly value="<?= $cur ?>" style="max-width:80px">
                 <span class="input-group-addon">@</span>
-                <input type="text" name="kurs" class="form-control input-sm text-right" readonly
+                <input type="text" class="form-control input-sm text-right" readonly
                     value="<?= number_format($kurs, 2, ',', '.') ?>">
+                <!-- nilai mentah: save_invoice hanya membuang koma, format "16.000,00" akan terbaca 16 -->
+                <input type="hidden" name="kurs" value="<?= (float) $kurs ?>">
             </div>
         </div>
         <div class="form-group">

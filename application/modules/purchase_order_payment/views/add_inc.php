@@ -32,6 +32,24 @@
             <input type="text" class="form-control input-sm" readonly
                 value="<?= $src === 'mat' ? 'PO Material' : (($inc['category'] ?? '') === 'incoming asset' ? 'PO Non Material (Asset)' : 'PO Non Material') ?>">
         </div>
+        <?php $cur = strtoupper($cur ?? 'IDR'); $kurs_po = (float) ($kurs_po ?? 0); ?>
+        <div class="form-group">
+            <label>Currency</label>
+            <input type="text" name="currency" class="form-control input-sm" readonly value="<?= htmlspecialchars($cur) ?>">
+        </div>
+        <?php if ($cur !== 'IDR'): ?>
+        <div class="form-group">
+            <label>Kurs PO</label>
+            <input type="text" class="form-control input-sm text-right" readonly
+                value="<?= number_format($kurs_po, 2, ',', '.') ?>">
+        </div>
+        <div class="form-group">
+            <label>Kurs Invoice *</label>
+            <input type="number" name="kurs" class="form-control input-sm text-right" required min="0.01" step="0.01"
+                value="<?= $kurs_po > 0 ? $kurs_po : '' ?>">
+            <small class="text-muted">Selisih dengan Kurs PO dicatat ke akun Gain/Loss Foreign Exchange (jurnal JV008).</small>
+        </div>
+        <?php endif; ?>
     </div>
     <div class="col-sm-6">
         <div class="form-group">

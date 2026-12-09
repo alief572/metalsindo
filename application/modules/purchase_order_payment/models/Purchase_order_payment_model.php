@@ -232,6 +232,33 @@ class Purchase_order_payment_model extends CI_Model
     /**
      * Ambil no_surat PO untuk satu id_incoming (Material).
      */
+    /**
+     * Mata uang dan kurs PO dari sebuah incoming.
+     * Kurs PO = dasar nilai Unbilled Purchase pada jurnal JV008 (invoice USD).
+     * $ref = id_incoming (src 'mat') atau kode_trans warehouse_adjustment (src 'nm').
+     * @return array ['curr' => 'IDR'|'USD'|..., 'kurs' => float (0 bila tidak ada)]
+     */
+    public function get_po_kurs_incoming($ref, $src)
+    {
+        if ($src === 'mat') {
+            $sql = "SELECT MAX(UPPER(c.matauang)) AS curr, MAX(c.nominal_kurs) AS kurs
+                    FROM dt_incoming a
+                    JOIN dt_trans_po b ON b.id_dt_po = a.id_dt_po
+                    JOIN tr_purchase_order c ON c.no_po = b.no_po
+                    WHERE a.id_incoming = ?";
+        } else {
+            $sql = "SELECT MAX(UPPER(p.matauang)) AS curr, MAX(p.nominal_kurs) AS kurs
+                    FROM warehouse_adjustment w
+                    JOIN tr_purchase_order_non_material p ON p.no_surat = w.no_ipp
+                    WHERE w.kode_trans = ?";
+        }
+        $row = $this->db->query($sql, [$ref])->row_array();
+        return [
+            'curr' => !empty($row['curr']) ? $row['curr'] : 'IDR',
+            'kurs' => (float) ($row['kurs'] ?? 0),
+        ];
+    }
+
     public function get_no_po_by_incoming($id_incoming)
     {
         $sql = "
@@ -418,6 +445,19 @@ class Purchase_order_payment_model extends CI_Model
             $this->db->update('tr_invoice_po', ['no_jurnal' => $nomor_jv], ['id' => $invoice['id']]);
         }
 
+        // 6. Receive Invoice Incoming: jurnal otomatis JV011 (IDR) / JV008 (USD)
+        if (isset($invoice['tipe']) && $invoice['tipe'] === 'Incoming') {
+            $this->load->model('Purchase_order_payment/Jurnal_model');
+            $kurs_po = $this->get_po_kurs_incoming($invoice['no_po'], $invoice['src'] ?? 'nm')['kurs'];
+            $jv = $this->Jurnal_model->proses_jv_receive_incoming($invoice, $this->auth->user_name(), $kurs_po);
+            if (!$jv['ok']) {
+                $this->db->trans_rollback();
+                return ['status' => false, 'pesan' => $jv['message']];
+            }
+            $nomor_jv = $jv['nomor'];
+            $this->db->update('tr_invoice_po', ['no_jurnal' => $nomor_jv], ['id' => $invoice['id']]);
+        }
+
         if ($this->db->trans_status() === false) {
             $this->db->trans_rollback();
             if ($nomor_jv) {
@@ -498,7 +538,7 @@ class Purchase_order_payment_model extends CI_Model
         $this->db->trans_commit();
 
         // Jurnal MyISAM tidak ikut transaksi: dihapus setelah commit
-        if ($inv['tipe'] === 'DP') {
+        if (in_array($inv['tipe'], ['DP', 'Incoming'], true)) {
             $this->Jurnal_model->hapus_jv_receive($id);
         }
         return ['status' => true, 'pesan' => 'Invoice berhasil dihapus.'];

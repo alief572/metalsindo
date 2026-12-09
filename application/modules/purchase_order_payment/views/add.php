@@ -26,8 +26,10 @@
         </div>
         <div class="form-group">
             <label>Kurs</label>
-            <input type="text" name="kurs" class="form-control input-sm text-right" readonly
+            <input type="text" class="form-control input-sm text-right" readonly
                 value="<?= number_format($kurs, 2, ',', '.') ?>">
+            <!-- nilai mentah: save_invoice hanya membuang koma, format "16.000,00" akan terbaca 16 -->
+            <input type="hidden" name="kurs" value="<?= (float) $kurs ?>">
         </div>
         <div class="form-group">
             <label>Persen Termin DP</label>

@@ -59,7 +59,7 @@ class Jurnal_model extends CI_Model
             return ['ok' => false, 'message' => 'Template jurnal ' . $kode_tpl . ' belum lengkap di Master Jurnal.'];
         }
 
-        $kurs = (float) ($invoice['kurs'] ?: 1);
+        $kurs = ($curr === 'IDR' || (float) $invoice['kurs'] <= 0) ? 1.0 : (float) $invoice['kurs']; // IDR selalu kurs 1
         $dpp  = (int) round($invoice['dpp'] * $kurs);
         $ppn  = (int) round($invoice['ppn_amount'] * $kurs);
         $dpp_valas   = round($invoice['dpp'], 2);
@@ -112,6 +112,113 @@ class Jurnal_model extends CI_Model
             return ['ok' => false, 'message' => 'Jurnal tidak balance (debet ' . $tot_d . ', kredit ' . $tot_k . ').'];
         }
 
+        return $this->_simpan_jv($rows, $tgl, $ket, $user, $tot_d);
+    }
+
+    const JV_RECEIVE_INC     = 'JV011'; // Saat terima invoice pelunasan non material (IDR)
+    const JV_RECEIVE_INC_USD = 'JV008'; // Saat terima invoice pelunasan pembelian Import (USD)
+
+    /**
+     * Jurnal otomatis Receive Invoice Incoming, dipanggil saat Save.
+     * - IDR (JV011): 1 = DPP (D Unbilled Purchase), 2 = PPN (D Prepaid VAT), 3 = total invoice (K AP IDR).
+     * - USD (JV008): 1 = total invoice x kurs PO (D Unbilled Purchase IDR, nilai saat barang diterima),
+     *                2 = total invoice x kurs invoice (K AP USD),
+     *                3 = selisih kurs (K Gain/Loss FX bila untung; pindah ke Debet bila rugi).
+     *   Template JV008 tidak punya akun PPN, jadi nilai yang dijurnal adalah total invoice (sama seperti JV005 pada DP).
+     * $kurs_po = kurs PO sebagai dasar saldo Unbilled Purchase. Kosong/0 → memakai kurs invoice (selisih kurs 0).
+     *
+     * @return array ['ok'=>bool, 'nomor'=>string, 'message'=>string]
+     */
+    public function proses_jv_receive_incoming($invoice, $user, $kurs_po = 0)
+    {
+        if (empty($invoice['invoice_date']) || strtotime($invoice['invoice_date']) === false) {
+            return ['ok' => false, 'message' => 'Receive Invoice Date wajib diisi untuk membuat jurnal.'];
+        }
+        $tgl = date('Y-m-d', strtotime($invoice['invoice_date']));
+
+        $curr     = strtoupper((string) $invoice['curr']);
+        $is_usd   = $curr === 'USD';
+        $kode_tpl = $is_usd ? self::JV_RECEIVE_INC_USD : self::JV_RECEIVE_INC;
+
+        $tpl = $this->db->query(
+            "SELECT no_perkiraan, keterangan, parameter_no, posisi FROM acc_master_oto_jurnal_detail
+             WHERE kode_master_jurnal = ? ORDER BY CAST(parameter_no AS UNSIGNED)",
+            [$kode_tpl]
+        )->result_array();
+        if (count($tpl) < 3) {
+            return ['ok' => false, 'message' => 'Template jurnal ' . $kode_tpl . ' belum lengkap di Master Jurnal.'];
+        }
+
+        $kurs        = ($curr === 'IDR' || (float) $invoice['kurs'] <= 0) ? 1.0 : (float) $invoice['kurs']; // IDR selalu kurs 1
+        $kurs_po     = (float) $kurs_po > 0 ? (float) $kurs_po : $kurs;
+        $total_valas = round($invoice['dpp'] + $invoice['ppn_amount'], 2);
+        // kurs per parameter (kolom kurs_transaksi); parameter 3 JV008 (selisih kurs) tidak punya nilai valas
+        $kurs_p = [1 => $kurs, 2 => $kurs, 3 => $kurs];
+        $valas_p = [];
+        $posisi = [];
+        foreach ($tpl as $t) {
+            $posisi[(int) $t['parameter_no']] = $t['posisi'];
+        }
+
+        if ($is_usd) {
+            $unbilled = (int) round($total_valas * $kurs_po);
+            $ap       = (int) round($total_valas * $kurs);
+            $selisih  = $unbilled - $ap; // > 0: untung selisih kurs (Kredit); < 0: rugi (Debet)
+            $nilai    = [1 => $unbilled, 2 => $ap, 3 => abs($selisih)];
+            $valas_p  = [1 => $total_valas, 2 => $total_valas, 3 => 0];
+            $kurs_p[1] = $kurs_po;
+            $posisi[3] = $selisih >= 0 ? 'K' : 'D';
+        } else {
+            $dpp      = (int) round($invoice['dpp'] * $kurs);
+            $ppn      = (int) round($invoice['ppn_amount'] * $kurs);
+            $nilai    = [1 => $dpp, 2 => $ppn, 3 => $dpp + $ppn];
+            $valas_p  = [1 => round($invoice['dpp'], 2), 2 => round($invoice['ppn_amount'], 2), 3 => $total_valas];
+        }
+        $valas = $curr !== 'IDR';
+
+        $ket  = mb_substr('Receive Invoice Incoming ' . $invoice['invoice_no'] . ' ' . $invoice['no_po'] . ' - ' . $invoice['nm_supplier'], 0, 350);
+        $now  = date('Y-m-d H:i:s');
+        $rows = [];
+        $tot_d = 0;
+        $tot_k = 0;
+        foreach ($tpl as $t) {
+            $p = (int) $t['parameter_no'];
+            if (!isset($nilai[$p])) {
+                return ['ok' => false, 'message' => 'Parameter template ' . $kode_tpl . ' tidak dikenal: ' . $t['parameter_no']];
+            }
+            if ($nilai[$p] == 0 && $is_usd && $p === 3) {
+                continue; // tidak ada selisih kurs: baris tidak dibuat
+            }
+            $d = $posisi[$p] === 'D' ? $nilai[$p] : 0;
+            $k = $posisi[$p] === 'K' ? $nilai[$p] : 0;
+            $tot_d += $d;
+            $tot_k += $k;
+            $rows[] = [
+                'tipe'         => 'JV',
+                'tanggal'      => $tgl,
+                'no_perkiraan' => $t['no_perkiraan'],
+                'keterangan'   => $ket,
+                'jenis_trans'  => self::JV_JENIS,
+                'no_reff'      => substr($invoice['id'], 0, 25),
+                'debet'        => $d,
+                'kredit'       => $k,
+                'stspos'       => '0',
+                'created_on'   => $now,
+                'created_by'   => substr((string) $user, 0, 255),
+                'nilai_valas_debet'  => ($valas && $d > 0) ? $valas_p[$p] : 0,
+                'nilai_valas_kredit' => ($valas && $k > 0) ? $valas_p[$p] : 0,
+                'kurs_transaksi'     => ($valas && $valas_p[$p] > 0) ? $kurs_p[$p] : 0,
+            ];
+        }
+        if ($tot_d !== $tot_k || $tot_d <= 0) {
+            return ['ok' => false, 'message' => 'Jurnal tidak balance (debet ' . $tot_d . ', kredit ' . $tot_k . ').'];
+        }
+        return $this->_simpan_jv($rows, $tgl, $ket, $user, $tot_d);
+    }
+
+    /** Simpan header (acc_javh) dan detail (acc_jurnal) JV. Tabel MyISAM: bila detail gagal, header dihapus lagi. */
+    private function _simpan_jv($rows, $tgl, $ket, $user, $total)
+    {
         // nomor mengambil kunci acc_jurnal_umum sampai request selesai (lihat acc_nomor_helper)
         $nomor = $this->get_Nomor_Jurnal_Sales('101', $tgl);
         if (empty($nomor)) {
@@ -120,13 +227,13 @@ class Jurnal_model extends CI_Model
         $header = [
             'nomor'      => $nomor,
             'tgl'        => $tgl,
-            'jml'        => $tot_d,
+            'jml'        => $total,
             'koreksi_no' => '-',
             'kdcab'      => '101',
             'jenis'      => 'V',
             'keterangan' => $ket,
-            'bulan'      => $bln,
-            'tahun'      => $thn,
+            'bulan'      => (int) date('n', strtotime($tgl)),
+            'tahun'      => (int) date('Y', strtotime($tgl)),
             'user_id'    => substr((string) $user, 0, 20),
             'memo'       => '',
         ];
