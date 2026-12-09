@@ -368,6 +368,30 @@ class Pembayaran_material extends Admin_Controller
 		$this->template->render('index_payment_new');
 	}
 	/**
+	 * Daftar PPh pembayaran: COA => label. Label disimpan di payment_approve.tipe_pph,
+	 * COA dipakai di jurnal pembayaran (Kredit).
+	 */
+	private function _list_pph()
+	{
+		return [
+			'2108-01-01' => 'PPH 21',
+			'2108-01-02' => 'PPH 23/26',
+			'2108-01-07' => 'PPH 4 (2)',
+		];
+	}
+
+	/** COA PPh dari label tipe_pph. Data lama 'PPH 23' dianggap PPH 23/26. */
+	private function _coa_pph($tipe_pph)
+	{
+		$tipe_pph = trim((string) $tipe_pph);
+		if ($tipe_pph == 'PPH 23') {
+			$tipe_pph = 'PPH 23/26';
+		}
+		$coa = array_search($tipe_pph, $this->_list_pph(), true);
+		return $coa === false ? null : $coa;
+	}
+
+	/**
 	 * HTML detail jurnal pembayaran, ditampilkan di bawah halaman view_payment_new.
 	 * Utama: tr_payment_paid.no_jurnal -> acc_japh / acc_jurnal.
 	 * Data lama: acc_japh dengan no_reff = tr_payment_paid.id.
@@ -534,7 +558,8 @@ class Pembayaran_material extends Admin_Controller
 			'result_payment' => $get_payment,
 			'list_supplier' => $get_supplier,
 			'list_bank' => $get_bank,
-			'list_mata_uang' => $get_mata_uang
+			'list_mata_uang' => $get_mata_uang,
+			'list_pph' => $this->_list_pph()
 		];
 		$this->template->set('results', $data);
 		$this->template->render('form_payment_new');
@@ -1192,6 +1217,7 @@ class Pembayaran_material extends Admin_Controller
 			'list_bank' => $get_bank,
 			'list_mata_uang' => $get_mata_uang,
 			'bank_charge' => $bank_charge,
+			'list_pph' => $this->_list_pph(),
 			'jurnal_html' => $this->_html_jurnal_payment($id)
 		];
 		$this->template->set('results', $data);
@@ -2742,7 +2768,15 @@ class Pembayaran_material extends Admin_Controller
 
 		if (!empty($post['dt'])) {
 			foreach ($post['dt'] as $detail) {
-				$tipe_pph = ($detail['tipe_pph'] == 1) ? 'PPH 23' : 'PPH 22';
+				// Value select = COA PPh; hanya COA yang ada di daftar yang diterima
+				$list_pph = $this->_list_pph();
+				$coa_pph  = isset($detail['tipe_pph']) ? (string) $detail['tipe_pph'] : '';
+				$tipe_pph = isset($list_pph[$coa_pph]) ? $list_pph[$coa_pph] : '';
+				if ($tipe_pph === '' && (float) str_replace(',', '', $detail['nilai_pph']) != 0) {
+					$this->db->trans_rollback();
+					echo 0;
+					return;
+				}
 
 				$this->db->where('id', $detail['id_payment']);
 				$update_payment_detail = $this->db->update('payment_approve', [
@@ -2776,7 +2810,10 @@ class Pembayaran_material extends Admin_Controller
 	 *   1 = Hutang (D, COA template)          2 = Biaya admin bank (D, COA template)
 	 *   3 = Bank pembayaran (K, COA bank form) 4 = Bank biaya admin (K, COA bank form)
 	 *   5 = Selisih kurs (BUK003 saja, D bila rugi / K bila laba, COA template)
+	 *   PPh (BUK007 param 5 / BUK003 param 6) = Kredit ke COA PPh yang dipilih per dokumen (_list_pph),
+	 *   dijumlah per COA; COA template dipakai bila tipe PPh tidak dikenal
 	 * Ditulis ke jurnaltras, acc_jurnal, acc_japh dan tr_kartu_hutang.
+	 * (docblock ini milik _insert_jurnal_payment di bawah)
 	 */
 	/**
 	 * Bank valas bila acc_master_coa.mata_uang terisi selain IDR.
@@ -2833,10 +2870,32 @@ class Pembayaran_material extends Admin_Controller
 		$hutang_valas = 0;
 		$hutang_idr   = 0;
 		$rows = $this->db
-			->select('id, no_doc, jumlah')
+			->select('id, no_doc, jumlah, total_pph, tipe_pph')
 			->where_in('id', explode(',', $post['id_payment']))
 			->get('payment_approve')
 			->result();
+		// PPh per COA (nilai dokumen x kurs payment), Kredit.
+		// Parameter PPh di template: BUK007 = 5, BUK003 = 6. COA diganti PPh yang dipilih di form,
+		// COA template dipakai bila tipe PPh dokumen tidak dikenal.
+		$param_pph    = $is_idr ? 5 : 6;
+		$coa_pph_tmpl = !empty($template[$param_pph]) ? $template[$param_pph]->no_perkiraan : null;
+		$pph_per_coa  = [];
+		foreach ($rows as $row) {
+			if ($row->total_pph != 0) {
+				$coa_pph = $this->_coa_pph($row->tipe_pph);
+				if ($coa_pph === null) {
+					$coa_pph = $coa_pph_tmpl;
+				}
+				if ($coa_pph === null) {
+					log_message('error', 'save_payment: COA PPh tidak dikenal untuk ' . $row->id . ' (' . $row->tipe_pph . ')');
+					return false;
+				}
+				if (!isset($pph_per_coa[$coa_pph])) {
+					$pph_per_coa[$coa_pph] = 0;
+				}
+				$pph_per_coa[$coa_pph] += $row->total_pph;
+			}
+		}
 		foreach ($rows as $row) {
 			$kurs_invoice = 1;
 			if (!$is_idr) {
@@ -2853,9 +2912,21 @@ class Pembayaran_material extends Admin_Controller
 
 		// Nilai rupiah dibulatkan ke rupiah penuh (acc_jurnal.debet/kredit bertipe bigint)
 		$hutang_idr   = round($hutang_idr);
-		$bank_idr     = round($bank_bayar * $kurs_payment);
 		$charge_idr   = round($bank_charge * $kurs_payment);
-		$selisih_kurs = $is_idr ? 0 : round($hutang_valas * $kurs_payment) - $hutang_idr; // > 0 rugi, < 0 laba
+		$pph_idr      = [];
+		foreach ($pph_per_coa as $coa_pph => $nilai_pph) {
+			$pph_idr[$coa_pph] = round($nilai_pph * $kurs_payment);
+		}
+		$pph_idr_total = array_sum($pph_idr);
+		if ($is_idr) {
+			// IDR: bank = hutang - PPh, sisa pembulatan desimal ikut baris bank supaya balance
+			$bank_idr     = $hutang_idr - $pph_idr_total;
+			$selisih_kurs = 0;
+		} else {
+			// Valas: selisih kurs menutup beda kurs (dan pembulatan) supaya balance; > 0 rugi, < 0 laba
+			$bank_idr     = round($bank_bayar * $kurs_payment);
+			$selisih_kurs = $bank_idr + $pph_idr_total - $hutang_idr;
+		}
 
 		$tanggal      = $post['tgl_bayar'];
 		$arr_supplier = explode(',', (string) $post['supplier_input']);
@@ -2878,6 +2949,12 @@ class Pembayaran_material extends Admin_Controller
 		if (!$is_idr) {
 			$lines[] = [5, $template[5]->no_perkiraan, max($selisih_kurs, 0), max(-$selisih_kurs, 0), 0, 0];
 		}
+		// PPh dipotong: Kredit ke COA PPh yang dipilih (rupiah, tanpa valas)
+		$list_pph = $this->_list_pph();
+		foreach ($pph_idr as $coa_pph => $nilai_pph_idr) {
+			$nm_pph  = isset($list_pph[$coa_pph]) ? $list_pph[$coa_pph] : 'PPH';
+			$lines[] = [$param_pph, $coa_pph, 0, $nilai_pph_idr, 0, 0, $nm_pph];
+		}
 
 		$det_jurnal = [];
 		foreach ($lines as $line) {
@@ -2885,12 +2962,13 @@ class Pembayaran_material extends Admin_Controller
 			if ($debet == 0 && $kredit == 0) {
 				continue;
 			}
+			$ket_line = isset($line[6]) ? substr($line[6] . ' - ' . $keterangan, 0, 150) : $keterangan;
 			$det_jurnal[] = [
 				'nomor'              => $nomor_jurnal,
 				'tanggal'            => $tanggal,
 				'tipe'               => 'BUK',
 				'no_perkiraan'       => $coa,
-				'keterangan'         => $keterangan,
+				'keterangan'         => $ket_line,
 				'no_request'         => $id_payment_paid,
 				'debet'              => $debet,
 				'kredit'             => $kredit,

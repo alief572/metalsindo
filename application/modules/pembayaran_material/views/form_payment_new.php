@@ -334,9 +334,12 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 					' . number_format($item->jumlah, 2) . '
 					</td>';
 						echo '<td>';
+						// Value = COA PPh, dipakai di jurnal pembayaran (default PPH 23/26)
 						echo '<select name="dt[' . $no . '][tipe_pph]" class="form-control form-control-sm chosen">';
-						echo '<option value="1">PPH 23</option>';
-						echo '<option value="2">PPH 22</option>';
+						foreach ($results['list_pph'] as $coa_pph => $nm_pph) {
+							$selected = ($coa_pph == '2108-01-02') ? ' selected' : '';
+							echo '<option value="' . $coa_pph . '"' . $selected . '>' . $nm_pph . '</option>';
+						}
 						echo '</select>';
 						echo '</td>';
 						echo '<td>';

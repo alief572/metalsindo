@@ -283,8 +283,11 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 
                         $nilai_pph = $item->total_pph;
 
-                        $selected_pph_23 = ($item->tipe_pph == 'PPH 23') ? 'selected' : '';
-                        $selected_pph_22 = ($item->tipe_pph == 'PPH 22') ? 'selected' : '';
+                        // Data lama 'PPH 23' = PPH 23/26
+                        $tipe_pph_view = trim((string) $item->tipe_pph);
+                        if ($tipe_pph_view == 'PPH 23') {
+                            $tipe_pph_view = 'PPH 23/26';
+                        }
 
 						echo '<tr>';
 						echo '<td class="text-center">' . $nm_supplier . '</td>';
@@ -296,8 +299,16 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 					</td>';
 						echo '<td>';
 						echo '<select name="dt['.$no.'][tipe_pph]" class="form-control form-control-sm" disabled>';
-						echo '<option value="1"'.$selected_pph_23.'>PPH 23</option>';
-						echo '<option value="2" '.$selected_pph_22.'>PPH 22</option>';
+						$ada_pph = false;
+						foreach ($results['list_pph'] as $coa_pph => $nm_pph) {
+							$selected = ($tipe_pph_view == $nm_pph) ? ' selected' : '';
+							$ada_pph = $ada_pph || ($selected !== '');
+							echo '<option value="' . $coa_pph . '"' . $selected . '>' . $nm_pph . '</option>';
+						}
+						// Data lama dengan tipe di luar daftar (mis. PPH 22) tetap ditampilkan apa adanya
+						if (!$ada_pph && $tipe_pph_view !== '') {
+							echo '<option selected>' . html_escape($tipe_pph_view) . '</option>';
+						}
 						echo '</select>';
 						echo '</td>';
 						echo '<td>';
