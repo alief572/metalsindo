@@ -112,7 +112,8 @@ $(document).on('click', '.req_app', function () {
         data: {
             no_po:   btn.data('no_po'),
             id_top:  btn.data('id_top'),
-            tipe:    btn.data('tipe')
+            tipe:    btn.data('tipe'),
+            src:     btn.data('src') || 'nm'
         },
         success: function (html) {
             $('#ModalView').html(html);

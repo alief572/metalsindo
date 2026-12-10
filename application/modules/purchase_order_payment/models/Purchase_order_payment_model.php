@@ -80,8 +80,9 @@ class Purchase_order_payment_model extends CI_Model
     // ─────────────────────────────────────────────
 
     /**
-     * Daftar termin DP dari tr_top_po untuk semua PO approved.
-     * group_top = 76 (DP Non Material).
+     * Daftar termin DP dari tr_top_po untuk semua PO approved (status=2).
+     * group_top = 76 (DP).
+     * Sumber: PO Non Material (src='nm') + PO Material (src='mat').
      * Sudah di-invoice jika ada baris di tr_invoice_po dengan id_top = e.id dan tipe='DP'.
      */
     public function get_dp_list($id_supplier = '')
@@ -90,6 +91,7 @@ class Purchase_order_payment_model extends CI_Model
 
         $sql = "
             SELECT
+                'nm' AS src,
                 a.no_po, a.no_surat, a.tanggal, a.hargatotal, a.total_ppn,
                 a.matauang, a.nominal_kurs, a.tipe AS tipe_po,
                 b.name_suplier AS nm_supplier, b.id_suplier,
@@ -107,7 +109,29 @@ class Purchase_order_payment_model extends CI_Model
               AND (a.close_po IS NULL OR a.close_po != 'Y')
               AND e.group_top = 76
               $where_supp
-            ORDER BY a.tanggal DESC
+
+            UNION ALL
+
+            SELECT
+                'mat' AS src,
+                a.no_po, a.no_surat, a.tanggal, a.hargatotal, a.taxtotal AS total_ppn,
+                a.matauang, a.nominal_kurs, NULL AS tipe_po,
+                b.name_suplier AS nm_supplier, b.id_suplier,
+                e.id AS id_top, e.progress AS persen_top, e.nilai AS nilai_top,
+                e.keterangan AS ket_top,
+                inv.id AS id_invoice, inv.status AS status_invoice,
+                inv.invoice_no AS no_invoice_lama,
+                rp.no_request AS no_payment
+            FROM tr_purchase_order a
+            LEFT JOIN master_supplier b ON b.id_suplier = a.id_suplier
+            JOIN tr_top_po e ON e.no_po = a.no_po
+            LEFT JOIN tr_invoice_po inv ON inv.id_top = e.id AND inv.tipe = 'DP'
+            LEFT JOIN request_payment rp ON rp.id = inv.id_request_payment
+            WHERE a.status = '2'
+              AND e.group_top = 76
+              $where_supp
+
+            ORDER BY tanggal DESC
         ";
         return $this->db->query($sql)->result_array();
     }

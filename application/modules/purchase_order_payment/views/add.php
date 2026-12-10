@@ -1,6 +1,6 @@
 <!-- Form Receive Invoice DP — dirender di dalam modal -->
 <input type="hidden" name="tipe_req"    value="dp">
-<input type="hidden" name="src"         value="nm">
+<input type="hidden" name="src"         value="<?= (isset($src) && $src === 'mat') ? 'mat' : 'nm' ?>">
 <input type="hidden" name="id_supplier" value="<?= $get_supplier['id_suplier'] ?>">
 <input type="hidden" name="nm_supplier" value="<?= htmlspecialchars($get_supplier['name_suplier']) ?>">
 <input type="hidden" name="id_top"      value="<?= $id_top ?>">

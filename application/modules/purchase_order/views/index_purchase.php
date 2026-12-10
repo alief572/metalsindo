@@ -204,7 +204,7 @@ $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
 						if (result.status == '1') {
 							swal({
 									title: "Sukses",
-									text: "P.R Approved.",
+									text: "P.O Approved.",
 									type: "success"
 								},
 								function() {

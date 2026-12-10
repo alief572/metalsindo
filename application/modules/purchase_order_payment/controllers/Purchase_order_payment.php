@@ -125,6 +125,7 @@ class Purchase_order_payment extends Admin_Controller
                     data-no_po="' . $item['no_surat'] . '"
                     data-id_top="' . $item['id_top'] . '"
                     data-tipe="dp"
+                    data-src="' . $item['src'] . '"
                     data-nm_supplier="' . htmlspecialchars($item['nm_supplier']) . '"
                     data-persen_top="' . $item['persen_top'] . '"
                     data-nilai_top="' . $item['nilai_top'] . '"
@@ -311,8 +312,14 @@ class Purchase_order_payment extends Admin_Controller
         $no_surat  = $this->input->post('no_po');
         $id_top    = $this->input->post('id_top');
         $tipe      = $this->input->post('tipe');   // 'dp' atau 'pro'
+        $src       = $this->input->post('src') === 'mat' ? 'mat' : 'nm';   // PO Material / Non Material
 
-        $get_po       = $this->db->get_where('tr_purchase_order_non_material', ['no_surat' => $no_surat])->row_array();
+        $tbl_po       = ($src === 'mat') ? 'tr_purchase_order' : 'tr_purchase_order_non_material';
+        $get_po       = $this->db->get_where($tbl_po, ['no_surat' => $no_surat])->row_array();
+        if (empty($get_po)) {
+            echo '<div class="alert alert-danger">PO ' . htmlspecialchars((string) $no_surat) . ' tidak ditemukan.</div>';
+            return;
+        }
         $get_top      = $this->db->get_where('tr_top_po', ['id' => $id_top])->row_array();
         $get_supplier = $this->db->get_where('master_supplier', ['id_suplier' => $get_po['id_suplier']])->row_array();
         $get_currency = $this->db->get('mata_uang')->result_array();
@@ -329,8 +336,9 @@ class Purchase_order_payment extends Admin_Controller
         $inv = round($dpp + $ppn, 2);
 
         // Ledger posisi tagihan PO ini
-        $ledger = $this->Purchase_order_payment_model->get_po_ledger($no_surat, 'nm');
+        $ledger = $this->Purchase_order_payment_model->get_po_ledger($no_surat, $src);
 
+        $this->template->set('src',           $src);
         $this->template->set('data_po',       $get_po);
         $this->template->set('get_top',       $get_top);
         $this->template->set('get_supplier',  $get_supplier);
