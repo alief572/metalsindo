@@ -1,0 +1,11 @@
+﻿D:\xampp85\htdocs\metalsindo\application\modules\incoming_departemen\controllers\Incoming_departemen.php
+D:\xampp85\htdocs\metalsindo\application\modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.down.sql
+D:\xampp85\htdocs\metalsindo\application\modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.sql
+D:\xampp85\htdocs\metalsindo\application\modules\incoming_departemen\models\Incoming_dept_jurnal_model.php
+D:\xampp85\htdocs\metalsindo\application\modules\incoming_departemen\models\Master_model.php
+D:\xampp85\htdocs\metalsindo\application\modules\incoming_departemen\views\asset.php
+D:\xampp85\htdocs\metalsindo\application\modules\incoming_departemen\views\index.php
+D:\xampp85\htdocs\metalsindo\application\modules\incoming_departemen\views\modal_detail.php
+D:\xampp85\htdocs\metalsindo\application\modules\incoming_departemen\views\modal_incoming.php
+D:\xampp85\htdocs\metalsindo\application\modules\incoming_departemen\views\modal_incoming_asset.php
+D:\xampp85\htdocs\metalsindo\application\modules\incoming_departemen\views\print_incoming_dept.php

@@ -1,0 +1,105 @@
+﻿D:\xampp85\htdocs\metalsindo\md\incoming_departemen\DESIGN.md
+D:\xampp85\htdocs\metalsindo\md\incoming_departemen\ERD.md
+D:\xampp85\htdocs\metalsindo\md\incoming_departemen\PRD.md
+modules\incoming_departemen\controllers\Incoming_departemen.php:47: $this->load->model('incoming_departemen/incoming_dept_jurnal_model');
+modules\incoming_departemen\controllers\Incoming_departemen.php:48: $sel_no_jurnal = $this->incoming_dept_jurnal_model->has_kolom_no_jurnal() ? 'a.no_jurnal as no_jurnal,' : '';
+modules\incoming_departemen\controllers\Incoming_departemen.php:50: $this->db->select($sel_no_jurnal . '
+modules\incoming_departemen\controllers\Incoming_departemen.php:265: $prepJurnal = null;
+modules\incoming_departemen\controllers\Incoming_departemen.php:283: $ArrJurnal		= array();
+modules\incoming_departemen\controllers\Incoming_departemen.php:338: //detail jurnal
+modules\incoming_departemen\controllers\Incoming_departemen.php:346: // $ArrJurnal[$val]['unit_price'] 		= (!empty($GET_UNITPRICE[0]->unit_price)) ? $GET_UNITPRICE[0]->unit_price : 0;
+modules\incoming_departemen\controllers\Incoming_departemen.php:347: // $ArrJurnal[$val]['qty'] 			= $qtyIN;
+modules\incoming_departemen\controllers\Incoming_departemen.php:348: // $ArrJurnal[$val]['no_po'] 			= $no_po;
+modules\incoming_departemen\controllers\Incoming_departemen.php:349: // $ArrJurnal[$val]['nm_barang'] 		= strtolower($valx['nm_barang'] . ' - ' . $valx['spec']);
+modules\incoming_departemen\controllers\Incoming_departemen.php:350: // $ArrJurnal[$val]['id_barang'] 		= (!empty($GET_UNITPRICE[0]->id_barang)) ? $GET_UNITPRICE[0]->id_barang : NULL;
+modules\incoming_departemen\controllers\Incoming_departemen.php:415: // Jurnal JV010: validasi template & COA PR sebelum incoming disimpan
+modules\incoming_departemen\controllers\Incoming_departemen.php:416: $this->load->model('incoming_departemen/incoming_dept_jurnal_model');
+modules\incoming_departemen\controllers\Incoming_departemen.php:417: $prepJurnal = $this->incoming_dept_jurnal_model->siapkan($addInMat, $tanggal);
+modules\incoming_departemen\controllers\Incoming_departemen.php:418: if (!$prepJurnal['ok']) {
+modules\incoming_departemen\controllers\Incoming_departemen.php:419: echo json_encode(array('pesan' => $prepJurnal['message'], 'status' => 0));
+modules\incoming_departemen\controllers\Incoming_departemen.php:494: // insert_jurnal_department($ArrJurnal, NULL, NULL, $kode_trans, 'incoming department', 'incoming department', 'incoming department');
+modules\incoming_departemen\controllers\Incoming_departemen.php:496: if (!empty($prepJurnal)) {
+modules\incoming_departemen\controllers\Incoming_departemen.php:497: $resJurnal = $this->incoming_dept_jurnal_model->simpan($prepJurnal, $kode_trans, $tanggal, $UserName);
+modules\incoming_departemen\controllers\Incoming_departemen.php:498: if (!$resJurnal['ok']) {
+modules\incoming_departemen\controllers\Incoming_departemen.php:499: log_message('error', 'Jurnal JV010 incoming departemen ' . $kode_trans . ': ' . $resJurnal['message']);
+modules\incoming_departemen\controllers\Incoming_departemen.php:501: 'pesan'  => 'Incoming ' . $kode_trans . ' tersimpan, tetapi jurnal gagal dibuat: ' . $resJurnal['message'],
+modules\incoming_departemen\controllers\Incoming_departemen.php:504: } elseif ($resJurnal['nomor'] !== '') {
+modules\incoming_departemen\controllers\Incoming_departemen.php:505: $this->incoming_dept_jurnal_model->set_no_jurnal($kode_trans, $resJurnal['nomor']);
+modules\incoming_departemen\controllers\Incoming_departemen.php:506: $Arr_Data['pesan'] = 'Save process success. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+modules\incoming_departemen\controllers\Incoming_departemen.php:524: $this->load->model('incoming_departemen/incoming_dept_jurnal_model');
+modules\incoming_departemen\controllers\Incoming_departemen.php:527: 'jurnal'	=> $this->incoming_dept_jurnal_model->get_jurnal($kode_trans),
+modules\incoming_departemen\controllers\Incoming_departemen.php:753: $ArrJurnal		= array();
+modules\incoming_departemen\controllers\Incoming_departemen.php:792: //detail jurnal
+modules\incoming_departemen\controllers\Incoming_departemen.php:798: $ArrJurnal[$val]['unit_price'] 		= (!empty($GET_UNITPRICE[0]->unit_price)) ? $GET_UNITPRICE[0]->unit_price : 0;
+modules\incoming_departemen\controllers\Incoming_departemen.php:799: $ArrJurnal[$val]['qty'] 			= $qtyIN;
+modules\incoming_departemen\controllers\Incoming_departemen.php:800: $ArrJurnal[$val]['no_po'] 			= $no_po;
+modules\incoming_departemen\controllers\Incoming_departemen.php:801: $ArrJurnal[$val]['nm_barang'] 		= strtolower($valx['nm_barang']);
+modules\incoming_departemen\controllers\Incoming_departemen.php:802: $ArrJurnal[$val]['id_barang'] 		= (!empty($GET_UNITPRICE[0]->id_barang)) ? $GET_UNITPRICE[0]->id_barang : NULL;
+modules\incoming_departemen\controllers\Incoming_departemen.php:895: insert_jurnal_department($ArrJurnal, NULL, NULL, $kode_trans, 'incoming asset', 'incoming asset', 'incoming asset');
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.down.sql:1: -- 001_warehouse_adjustment_no_jurnal.down.sql
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.down.sql:2: -- Rollback 001: hapus kolom no_jurnal. Jurnal di acc_javh / acc_jurnal tidak tersentuh.
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.down.sql:3: -- Jalankan setelah kode incoming_departemen yang mengisi no_jurnal dikembalikan, kalau tidak simpan incoming gagal.
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.down.sql:5: DROP COLUMN `no_jurnal`;
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.sql:1: -- 001_warehouse_adjustment_no_jurnal.sql
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.sql:2: -- Simpan nomor jurnal (acc_javh.nomor / acc_jurnal.nomor) di Incoming Departemen, supaya daftar incoming
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.sql:3: -- bisa menampilkan No. Jurnal dan incoming yang jurnalnya gagal bisa dicari (no_jurnal IS NULL).
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.sql:4: -- Diisi oleh incoming_departemen/process_incoming (jurnal JV010).
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.sql:6: -- Rollback: 001_warehouse_adjustment_no_jurnal.down.sql
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.sql:8: ADD COLUMN `no_jurnal` VARCHAR(25) NULL DEFAULT NULL COMMENT 'acc_javh.nomor jurnal incoming departemen (JV010)' AFTER `doc`;
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.sql:10: -- Isi untuk incoming departemen yang jurnalnya sudah ada (acc_jurnal.no_reff = warehouse_adjustment.kode_trans).
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.sql:11: -- CONVERT/COLLATE: acc_jurnal latin1_general_ci, warehouse_adjustment utf8mb4_unicode_ci.
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.sql:16: FROM acc_jurnal
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.sql:20: SET wa.no_jurnal = j.nomor
+modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.sql:21: WHERE wa.category = 'incoming non rutin' AND wa.no_jurnal IS NULL;
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:6: * Jurnal otomatis Incoming Departemen (template JV010 "Saat Incoming Non Material").
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:8: * Template acc_master_oto_jurnal_detail JV010:
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:13: *                     Ditulis Kredit apa pun isi template; bila Debet jurnal tidak balance.
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:17: * Hanya item PO (tipe_po = 'PO'). Item NON-PO (kasbon) tidak dijurnal di sini.
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:18: * Tabel acc_javh MyISAM: bila detail gagal, header dihapus lagi (pola purchase_order_payment/Jurnal_model).
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:20: class Incoming_dept_jurnal_model extends CI_Model
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:22: use Acc_nomor_jurnal;
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:31: * Siapkan baris jurnal sebelum incoming disimpan, supaya kesalahan konfigurasi menolak simpan.
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:38: return $this->fail('Tanggal incoming tidak valid untuk jurnal.');
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:42: 'SELECT no_perkiraan, parameter_no, posisi FROM acc_master_oto_jurnal_detail WHERE kode_master_jurnal = ?',
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:50: return $this->fail('Template jurnal ' . self::KODE_TPL . ' belum lengkap (parameter 1 dan 3) di Master Jurnal.');
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:84: return $this->fail('Qty PO barang ' . $nm . ' nol, nilai jurnal tidak bisa dihitung.');
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:91: return $this->fail('Kurs PO ' . $r['no_surat'] . ' (' . $curr . ') belum diisi, nilai jurnal tidak bisa dihitung.');
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:96: continue; // barang tanpa harga tidak menghasilkan baris jurnal
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:114: return $this->fail('PO memiliki DP, tetapi template jurnal ' . self::KODE_TPL . ' parameter 2 (Advance Purchase) belum ada.');
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:173: // DP USD dijurnal JV005 ke akun Advance Purchase USD, bukan akun parameter 2 JV010
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:174: return $this->fail('PO ' . $i['no_po'] . ' memiliki DP USD (invoice ' . $i['invoice_no'] . '). Jurnal incoming dengan DP USD belum didukung.');
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:211: * Tulis jurnal JV dari hasil siapkan(). Dipanggil setelah incoming di-commit.
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:212: * Hasil: array(ok, nomor, message). nomor kosong bila tidak ada nilai yang dijurnal.
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:238: return array('ok' => false, 'nomor' => '', 'message' => 'Jurnal tidak balance (debet ' . $tot_d . ', kredit ' . $tot_k . ').');
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:241: $nomor = $this->get_Nomor_Jurnal_Sales('101', $tgl);
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:243: return array('ok' => false, 'nomor' => '', 'message' => 'Gagal membuat nomor jurnal.');
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:259: return array('ok' => false, 'nomor' => '', 'message' => 'Gagal menyimpan header jurnal.');
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:265: if (!$this->db->insert_batch('acc_jurnal', $rows)) {
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:266: $this->db->where(array('nomor' => $nomor, 'tipe' => 'JV'))->delete('acc_jurnal');
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:268: return array('ok' => false, 'nomor' => '', 'message' => 'Gagal menyimpan detail jurnal.');
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:273: /* TRUE bila migrasi 001 (warehouse_adjustment.no_jurnal) sudah dijalankan. */
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:274: public function has_kolom_no_jurnal()
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:278: $ada = $this->db->field_exists('no_jurnal', 'warehouse_adjustment');
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:283: /* Simpan nomor jurnal di header incoming. Dilewati bila kolom belum ada. */
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:284: public function set_no_jurnal($kode_trans, $nomor)
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:286: if ($nomor === '' || !$this->has_kolom_no_jurnal()) {
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:290: ->update('warehouse_adjustment', array('no_jurnal' => substr((string) $nomor, 0, 25)));
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:293: /* Baris jurnal JV010 milik satu incoming + nama akun. Urut: debet dulu, lalu kredit. */
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:294: public function get_jurnal($kode_trans)
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:299: ->get('acc_jurnal')->result_array();
+modules\incoming_departemen\models\Incoming_dept_jurnal_model.php:303: // query terpisah: collation acc_master_coa berbeda dengan acc_jurnal
+modules\incoming_departemen\views\index.php:92: <th class="text-center">No Jurnal</th>
+modules\incoming_departemen\views\index.php:114: echo '<td class="text-center">' . (!empty($item['no_jurnal']) ? html_escape($item['no_jurnal']) : '-') . '</td>';
+modules\incoming_departemen\views\modal_detail.php:62: $jurnal  = isset($jurnal) ? $jurnal : array();
+modules\incoming_departemen\views\modal_detail.php:63: $nomor_j = array_values(array_unique(array_column($jurnal, 'nomor')));
+modules\incoming_departemen\views\modal_detail.php:65: <h4 style="margin-top:20px;"><b>Detail Jurnal</b>
+modules\incoming_departemen\views\modal_detail.php:67: <small>(<?= html_escape(implode(', ', $nomor_j)); ?> &middot; <?= date('d-M-Y', strtotime($jurnal[0]['tanggal'])); ?>)</small>
+modules\incoming_departemen\views\modal_detail.php:82: <?php if (!$jurnal) { ?>
+modules\incoming_departemen\views\modal_detail.php:84: <td colspan="6" class="text-center">Belum ada jurnal untuk incoming ini.</td>
+modules\incoming_departemen\views\modal_detail.php:89: foreach ($jurnal as $i => $j) {
+D:\xampp85\htdocs\metalsindo\application\modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.down.sql
+D:\xampp85\htdocs\metalsindo\application\modules\incoming_departemen\migrations\001_warehouse_adjustment_no_jurnal.sql
+D:\xampp85\htdocs\metalsindo\specs\docs\handover\pembayaran-material\migrations\001_payment_paid_no_jurnal.down.sql
+D:\xampp85\htdocs\metalsindo\specs\docs\handover\pembayaran-material\migrations\001_payment_paid_no_jurnal.sql
+D:\xampp85\htdocs\metalsindo\specs\docs\handover\receive-invoice\migrations\003_invoice_po_no_jurnal.down.sql
+D:\xampp85\htdocs\metalsindo\specs\docs\handover\receive-invoice\migrations\003_invoice_po_no_jurnal.sql

@@ -89,7 +89,22 @@
             </tbody>
         </table>
         <?php
-        echo form_button(array('type' => 'button', 'class' => 'btn btn-md btn-success', 'style' => 'min-width:100px; float:right; margin: 5px 0px 5px 0px;', 'value' => 'Save', 'content' => 'Save', 'id' => 'saveINMaterial'));
+        // Barang yang COA PR asset-nya kosong: jurnal JV013 tidak bisa dibuat, Save disembunyikan
+        $no_coa_items = array();
+        foreach ((array) $result as $r) {
+            if (trim((string) (isset($r['coa_pr']) ? $r['coa_pr'] : '')) === '') {
+                $no_coa_items[] = strtoupper($r['namamaterial']) . ' (PR ' . (!empty($r['code_plan_pr']) ? $r['code_plan_pr'] : '-') . ')';
+            }
+        }
+        if ($no_coa_items) {
+            echo "<div class='alert alert-danger' id='warn_coa_pr'><b>COA PR asset kosong.</b> Jurnal tidak bisa dibuat, lengkapi COA di PR asset terlebih dahulu:<ul>";
+            foreach ($no_coa_items as $it) {
+                echo '<li>' . html_escape($it) . '</li>';
+            }
+            echo '</ul></div>';
+        } elseif (!empty($result)) {
+            echo form_button(array('type' => 'button', 'class' => 'btn btn-md btn-success', 'style' => 'min-width:100px; float:right; margin: 5px 0px 5px 0px;', 'value' => 'Save', 'content' => 'Save', 'id' => 'saveINMaterial'));
+        }
         ?>
     </div>
 </form>
@@ -101,5 +116,12 @@
 <script>
     $(document).ready(function() {
         swal.close();
+        if ($('#warn_coa_pr').length) {
+            swal({
+                title: "COA PR Asset Kosong!",
+                text: "Jurnal tidak bisa dibuat. Lengkapi COA di PR asset terlebih dahulu.",
+                type: "warning"
+            });
+        }
     });
 </script>

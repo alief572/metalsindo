@@ -60,6 +60,50 @@
 			?>
 		</tbody>
 	</table>
+	<?php
+	$jurnal  = isset($jurnal) ? $jurnal : array();
+	$nomor_j = array_values(array_unique(array_column($jurnal, 'nomor')));
+	?>
+	<h4 style="margin-top:20px;"><b>Detail Jurnal</b>
+		<?php if ($nomor_j) { ?><small>(<?= html_escape(implode(', ', $nomor_j)); ?> &middot; <?= date('d-M-Y', strtotime($jurnal[0]['tanggal'])); ?>)</small><?php } ?>
+	</h4>
+	<table class="table table-striped table-bordered table-hover table-condensed" width="100%">
+		<thead>
+			<tr class='bg-blue'>
+				<th class="text-center" width='5%'>No</th>
+				<th class="text-center" width='13%'>No. Perkiraan</th>
+				<th class="text-center" width='20%'>Nama Akun</th>
+				<th class="text-center">Keterangan</th>
+				<th class="text-center" width='12%'>Debet</th>
+				<th class="text-center" width='12%'>Kredit</th>
+			</tr>
+		</thead>
+		<tbody>
+			<?php if (!$jurnal) { ?>
+				<tr><td colspan="6" class="text-center">Belum ada jurnal untuk incoming ini.</td></tr>
+			<?php } else {
+				$tot_d = 0;
+				$tot_k = 0;
+				foreach ($jurnal as $i => $j) {
+					$tot_d += $j['debet'];
+					$tot_k += $j['kredit']; ?>
+				<tr>
+					<td align="center"><?= $i + 1; ?></td>
+					<td><?= html_escape($j['no_perkiraan']); ?></td>
+					<td><?= html_escape($j['nama_akun']); ?></td>
+					<td><?= html_escape($j['keterangan']); ?></td>
+					<td align="right"><?= number_format($j['debet']); ?></td>
+					<td align="right"><?= number_format($j['kredit']); ?></td>
+				</tr>
+			<?php } ?>
+				<tr>
+					<td colspan="4" align="right"><b>Total</b></td>
+					<td align="right"><b><?= number_format($tot_d); ?></b></td>
+					<td align="right"><b><?= number_format($tot_k); ?></b></td>
+				</tr>
+			<?php } ?>
+		</tbody>
+	</table>
 	<?php } ?>
 	
 	<?php if($tanda == 'request'){?>

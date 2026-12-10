@@ -410,7 +410,10 @@ class Incoming_asset extends Admin_Controller
 		$sql_header 		= "SELECT * FROM warehouse_adjustment WHERE kode_trans='" . $kode_trans . "' ";
 		$result_header		= $this->db->query($sql_header)->result();
 
+		$this->load->model('incoming_asset/incoming_asset_jurnal_model');
+
 		$data = array(
+			'jurnal'	=> $this->incoming_asset_jurnal_model->get_jurnal($kode_trans),
 			'result' 	=> $result,
 			'tanda' 	=> $tanda,
 			'checked' 	=> $result_header[0]->checked,
@@ -598,9 +601,11 @@ class Incoming_asset extends Admin_Controller
 
 		// $result = $this->db->get_where('dt_trans_po_non_material', ['no_po' => $get_po['no_po']])->result_array();
 
-		$this->db->select('a.*, b.id_dept');
+		// COA PR asset (asset_planning) dipakai sebagai akun debet jurnal JV013
+		$this->db->select('a.*, b.id_dept, e.code_plan AS code_plan_pr, IF(TRIM(IFNULL(e.no_coa, "")) <> "", e.no_coa, e.coa) AS coa_pr', false);
 		$this->db->from('dt_trans_po_non_material a');
 		$this->db->join('tr_purchase_order_non_material b', 'b.no_po = a.no_po');
+		$this->db->join('asset_planning e', 'e.id = a.idpr', 'left');
 		$this->db->where('b.no_surat', $no_po);
 		$result = $this->db->get()->result_array();
 
@@ -634,9 +639,18 @@ class Incoming_asset extends Admin_Controller
 		$dateTime		= date('Y-m-d H:i:s');
 		$UserName		= $this->auth->user_name();
 		$cek_type 		= substr($no_po, 0, 3);
+		$prepJurnal		= null;
 
 		if ($adjustment == 'IN') {
 			$histHlp = "Adjustment incoming asset / " . $no_po;
+
+			// Jurnal JV013: validasi template & nilai sebelum apa pun disimpan (asset_new di-insert di loop bawah)
+			$this->load->model('incoming_asset/incoming_asset_jurnal_model');
+			$prepJurnal = $this->incoming_asset_jurnal_model->siapkan($addInMat, $tanggal);
+			if (!$prepJurnal['ok']) {
+				echo json_encode(array('pesan' => $prepJurnal['message'], 'status' => 0));
+				return;
+			}
 
 			//pengurutan kode
 			$srcMtr			= "SELECT MAX(kode_trans) as maxP FROM warehouse_adjustment WHERE kode_trans LIKE 'TRS" . $Ym . "%' ";
@@ -823,9 +837,21 @@ class Incoming_asset extends Admin_Controller
 			// insert_jurnal_department($ArrJurnal, NULL, NULL, $kode_trans, 'incoming asset', 'incoming asset', 'incoming asset');
 			// history($histHlp);
 
-			$valid = 1;
+			if (!empty($prepJurnal)) {
+				$resJurnal = $this->incoming_asset_jurnal_model->simpan($prepJurnal, $kode_trans, $tanggal, $UserName);
+				if (!$resJurnal['ok']) {
+					log_message('error', 'Jurnal JV013 incoming asset ' . $kode_trans . ': ' . $resJurnal['message']);
+					$Arr_Data = array(
+						'pesan'  => 'Incoming ' . $kode_trans . ' tersimpan, tetapi jurnal gagal dibuat: ' . $resJurnal['message'],
+						'status' => 2
+					);
+				} elseif ($resJurnal['nomor'] !== '') {
+					$this->incoming_asset_jurnal_model->set_no_jurnal($kode_trans, $resJurnal['nomor']);
+					$Arr_Data['pesan'] = 'Save process success. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+				}
+			}
 		}
-		echo $valid;
+		echo json_encode($Arr_Data);
 	}
 
 	public function print_incoming_dept()

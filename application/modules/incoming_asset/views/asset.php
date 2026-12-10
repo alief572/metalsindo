@@ -265,23 +265,31 @@ $ENABLE_DELETE  = has_permission('Incoming_Asset.Delete');
 						type: "POST",
 						data: formData,
 						cache: false,
+						dataType: 'json',
 						processData: false,
 						contentType: false,
 						success: function(data) {
-							if (data == 1) {
+							if (data.status == 1) {
 								swal({
 									title: "Save Success!",
-									text: "Save process success. Thanks ...",
+									text: data.pesan,
 									type: "success",
 									timer: 7000
 								});
 								window.location.href = base_url + active_controller + 'asset';
-							} else if (data == 0) {
+							} else if (data.status == 2) {
+								swal({
+									title: "Saved, Journal Failed!",
+									text: data.pesan,
+									type: "warning"
+								}, function() {
+									window.location.href = base_url + active_controller + 'asset';
+								});
+							} else {
 								swal({
 									title: "Save Failed!",
-									text: "Save process failed. Please try again later ...",
-									type: "warning",
-									timer: 7000
+									text: data.pesan,
+									type: "warning"
 								});
 							}
 						},
