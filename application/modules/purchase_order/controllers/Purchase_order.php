@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 if (!defined('BASEPATH')) {
 	exit('No direct script access allowed');
@@ -689,7 +689,7 @@ class Purchase_order extends Admin_Controller
 			$yearkemaren 	= $yearnow - 1;
 		}
 		$comp13	= $this->db->query("select * FROM child_inven_compotition WHERE id_category3 = '" . $dt_idmaterial . "' AND id_compotition = '13' ")->result();
-		$kandungan13 = $comp13[0]->nilai_compotition;
+		$kandungan13 = (float) $comp13[0]->nilai_compotition;
 		$lme_spot13		= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE status='0' AND id_compotition='13' ")->result();
 		$lme_10hari13	= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE tanggal_update BETWEEN  '$tendays' AND '$kemarin' AND id_compotition='13' ")->result();
 		$lme_30hari13	= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE MONTH(tanggal_update) =  '$blnkmrn' AND YEAR(tanggal_update) = '$yearkemaren' AND id_compotition='13' ")->result();
@@ -697,7 +697,7 @@ class Purchase_order extends Admin_Controller
 		$nom1013		= $lme_10hari13[0]->nominal * ($kandungan13 / 100);
 		$nom3013		= $lme_30hari13[0]->nominal * ($kandungan13 / 100);
 		$comp14	= $this->db->query("select * FROM child_inven_compotition WHERE id_category3 = '" . $dt_idmaterial . "' AND id_compotition = '14' ")->result();
-		$kandungan14 = $comp14[0]->nilai_compotition;
+		$kandungan14 = (float) $comp14[0]->nilai_compotition;
 		$lme_spot14		= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE status='0' AND id_compotition='14' ")->result();
 		$lme_10hari14	= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE tanggal_update BETWEEN  '$tendays' AND '$kemarin' AND id_compotition='14' ")->result();
 		$lme_30hari14	= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE MONTH(tanggal_update) =  '$blnkmrn' AND YEAR(tanggal_update) = '$yearkemaren' AND id_compotition='14' ")->result();
@@ -705,7 +705,7 @@ class Purchase_order extends Admin_Controller
 		$nom1014		= $lme_10hari14[0]->nominal * ($kandungan14 / 100);
 		$nom3014		= $lme_30hari14[0]->nominal * ($kandungan14 / 100);
 		$comp15	= $this->db->query("select * FROM child_inven_compotition WHERE id_category3 = '" . $dt_idmaterial . "' AND id_compotition = '15' ")->result();
-		$kandungan15 = $comp15[0]->nilai_compotition;
+		$kandungan15 = (float) $comp15[0]->nilai_compotition;
 		$lme_spot15		= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE status='0' AND id_compotition='15' ")->result();
 		$lme_10hari15	= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE tanggal_update BETWEEN  '$tendays' AND '$kemarin' AND id_compotition='15' ")->result();
 		$lme_30hari15	= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE MONTH(tanggal_update) =  '$blnkmrn' AND YEAR(tanggal_update) = '$yearkemaren' AND id_compotition='15' ")->result();
@@ -713,7 +713,7 @@ class Purchase_order extends Admin_Controller
 		$nom1015		= $lme_10hari15[0]->nominal * ($kandungan15 / 100);
 		$nom3015		= $lme_30hari15[0]->nominal * ($kandungan15 / 100);
 		$comp16	= $this->db->query("select * FROM child_inven_compotition WHERE id_category3 = '" . $dt_idmaterial . "' AND id_compotition = '16' ")->result();
-		$kandungan16 = $comp16[0]->nilai_compotition;
+		$kandungan16 = (float) $comp16[0]->nilai_compotition;
 		$lme_spot16		= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE status='0' AND id_compotition='16' ")->result();
 		$lme_10hari16	= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE tanggal_update BETWEEN  '$tendays' AND '$kemarin' AND id_compotition='16' ")->result();
 		$lme_30hari16	= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE MONTH(tanggal_update) =  '$blnkmrn' AND YEAR(tanggal_update) = '$yearkemaren' AND id_compotition='16' ")->result();
@@ -721,7 +721,7 @@ class Purchase_order extends Admin_Controller
 		$nom1016		= $lme_10hari16[0]->nominal * ($kandungan16 / 100);
 		$nom3016		= $lme_30hari16[0]->nominal * ($kandungan16 / 100);
 		$comp17	= $this->db->query("select * FROM child_inven_compotition WHERE id_category3 = '" . $dt_idmaterial . "' AND id_compotition = '17' ")->result();
-		$kandungan17 = $comp17[0]->nilai_compotition;
+		$kandungan17 = (float) $comp17[0]->nilai_compotition;
 		$lme_spot17		= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE status='0' AND id_compotition='17' ")->result();
 		$lme_10hari17	= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE tanggal_update BETWEEN  '$tendays' AND '$kemarin' AND id_compotition='17' ")->result();
 		$lme_30hari17	= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE MONTH(tanggal_update) =  '$blnkmrn' AND YEAR(tanggal_update) = '$yearkemaren' AND id_compotition='17' ")->result();
@@ -729,7 +729,7 @@ class Purchase_order extends Admin_Controller
 		$nom1017		= $lme_10hari17[0]->nominal * ($kandungan17 / 100);
 		$nom3017		= $lme_30hari17[0]->nominal * ($kandungan17 / 100);
 		$comp18	= $this->db->query("select * FROM child_inven_compotition WHERE id_category3 = '" . $dt_idmaterial . "' AND id_compotition = '18' ")->result();
-		$kandungan18 = $comp18[0]->nilai_compotition;
+		$kandungan18 = (float) $comp18[0]->nilai_compotition;
 		$lme_spot18		= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE status='0' AND id_compotition='18' ")->result();
 		$lme_10hari18	= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE tanggal_update BETWEEN  '$tendays' AND '$kemarin' AND id_compotition='18' ")->result();
 		$lme_30hari18	= $this->db->query("SELECT AVG(nominal) as nominal FROM child_history_lme WHERE MONTH(tanggal_update) =  '$blnkmrn' AND YEAR(tanggal_update) = '$yearkemaren' AND id_compotition='18' ")->result();
