@@ -1210,6 +1210,18 @@ class Incoming extends Admin_Controller
 			}
 		}
 
+		// Jurnal JV002: 1 baris debet Inventory per lot, kredit Unbilled. Validasi sebelum incoming disimpan.
+		$this->load->model('incoming/incoming_jurnal_model');
+		$jurnalRows = array();
+		foreach ($ArrDetail2 as $d2) {
+			$jurnalRows[] = array('id_dt_po' => $d2['id_dt_po'], 'lotno' => $d2['lotno'], 'berat' => $d2['width_recive']);
+		}
+		$prepJurnal = $this->incoming_jurnal_model->siapkan($jurnalRows, $post['tanggal']);
+		if (!$prepJurnal['ok']) {
+			echo json_encode(array('pesan' => $prepJurnal['message'], 'status' => 0));
+			return;
+		}
+
 		// print_r($ArrStok);
 		// exit;
 		$this->db->trans_start();
@@ -1247,6 +1259,14 @@ class Incoming extends Admin_Controller
 				'pesan'		=> 'Save berhasil disimpan. Thanks ...',
 				'status'	=> 1
 			);
+
+			$resJurnal = $this->incoming_jurnal_model->simpan($prepJurnal, $no_surat, $post['tanggal'], $this->auth->user_id());
+			if (!$resJurnal['ok']) {
+				log_message('error', 'Jurnal JV002 incoming ' . $no_surat . ': ' . $resJurnal['message']);
+				$Arr_Data['pesan'] = 'Incoming ' . $no_surat . ' tersimpan, tetapi jurnal gagal dibuat: ' . $resJurnal['message'];
+			} elseif ($resJurnal['nomor'] !== '') {
+				$Arr_Data['pesan'] = 'Save berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+			}
 		}
 
 		echo json_encode($Arr_Data);
