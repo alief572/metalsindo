@@ -543,7 +543,16 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 			bank_charge = parseFloat(bank_charge);
 		}
 
-		var kontrol = parseFloat(total_payment_bank - total_payment - total_ppn + total_pph - bank_charge);
+		if (isNaN(bank_charge) || bank_charge === '') {
+			bank_charge = 0;
+		}
+
+		// Bulatkan ke sen: tanpa ini, mis. 59759940 - 53357089.26 - 6402850.74 = -7.45e-9
+		// (floating point), tampil 0.00 tetapi validasi submit menganggap tidak 0.
+		var kontrol = Math.round((total_payment_bank - total_payment - total_ppn + total_pph - bank_charge) * 100) / 100;
+		if (kontrol === 0) {
+			kontrol = 0; // buang -0
+		}
 
 		$('.kontrol_col').html(number_format(kontrol, 2));
 		$('.kontrol').val(kontrol);
@@ -613,7 +622,7 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 			kontrol = 0;
 		} else {
 			kontrol = kontrol.split(',').join('');
-			kontrol = parseFloat(kontrol);
+			kontrol = Math.round(parseFloat(kontrol) * 100) / 100;
 		}
 
 		var payment_bank = $('.input_payment_bank').val();
