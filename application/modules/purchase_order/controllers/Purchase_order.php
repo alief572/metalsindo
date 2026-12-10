@@ -150,6 +150,8 @@ class Purchase_order extends Admin_Controller
 			'karyawan' => $karyawan,
 			'mata_uang' => $mata_uang,
 			'matauang' => $matauang,
+			'list_top' => $this->db->order_by('id', 'asc')->get_where('tr_top_po', ['no_po' => $id])->result(),
+			'list_group_top' => $this->db->get_where('list_help', ['group_by' => 'top', 'sts' => 'Y'])->result(),
 		];
 		$this->template->set('results', $data);
 		$this->template->title('Purchase Order');
@@ -1569,6 +1571,24 @@ $this->db->insert('tr_top_po', [
 			);
 			$this->db->insert('dt_trans_po', $dt);
 		}
+
+		$this->db->delete('tr_top_po', ['no_po' => $code]);
+		$num_top = (int) $this->input->post('num_top');
+		for ($i = 1; $i <= $num_top; $i++) {
+			if (isset($post['group_top_' . $i])) {
+				$this->db->insert('tr_top_po', [
+					'no_po'			=> $code,
+					'group_top'		=> $post['group_top_' . $i],
+					'tipe_top'		=> $post['tipe_top_' . $i],
+					'progress'		=> str_replace(',', '', $post['progress_' . $i]),
+					'nilai'			=> str_replace(',', '', $post['nilai_top_' . $i]),
+					'keterangan'	=> $post['keterangan_top_' . $i],
+					'created_by'	=> $this->auth->user_id(),
+					'created_on'	=> date('Y-m-d H:i:s')
+				]);
+			}
+		}
+
 		if ($this->db->trans_status() === FALSE) {
 			$this->db->trans_rollback();
 			$status	= array(
