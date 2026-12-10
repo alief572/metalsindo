@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 if (!defined('BASEPATH')) {
 	exit('No direct script access allowed');
@@ -83,6 +83,20 @@ class Purchase_order extends Admin_Controller
 		$this->template->set('results', $data);
 		$this->template->title('Purchase Order');
 		$this->template->render('Add');
+	}
+
+	public function add_top_po()
+	{
+		$get_top_group = $this->db->get_where('list_help', ['group_by' => 'top', 'sts' => 'Y'])->result();
+
+		$list_top_group = '';
+		foreach ($get_top_group as $item) {
+			$list_top_group .= '<option value="' . $item->id . '">' . strtoupper($item->name) . '</option>';
+		}
+
+		echo json_encode([
+			'list_top_group' => $list_top_group
+		]);
 	}
 
 	public function add_sheet()
@@ -1461,6 +1475,23 @@ class Purchase_order extends Admin_Controller
 			);
 			$this->db->insert('dt_trans_po', $dt);
 		}
+
+$num_top = (int) $this->input->post('num_top');
+for ($i = 1; $i <= $num_top; $i++) {
+if (isset($post['group_top_' . $i])) {
+$this->db->insert('tr_top_po', [
+'no_po'=> $code,
+'group_top'=> $post['group_top_' . $i],
+'tipe_top'=> $post['tipe_top_' . $i],
+'progress'=> str_replace(',', '', $post['progress_' . $i]),
+'nilai'=> str_replace(',', '', $post['nilai_top_' . $i]),
+'keterangan'=> $post['keterangan_top_' . $i],
+'created_by'=> $this->auth->user_id(),
+'created_on'=> date('Y-m-d H:i:s')
+]);
+}
+}
+
 		if ($this->db->trans_status() === FALSE) {
 			$this->db->trans_rollback();
 			$status	= array(

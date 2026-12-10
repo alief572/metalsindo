@@ -375,6 +375,27 @@ $tanggal = date('Y-m-d');
 								</div>
 							</div>
 						</div>
+						<div class="col-sm-12">
+							<input type="hidden" name="num_top" class="num_top">
+							<button type="button" class="btn btn-sm btn-primary add_top">
+								<i class="fa fa-plus"></i> Add TOP
+							</button>
+							<table class="table table-bordered">
+								<thead class="bg-blue">
+									<tr>
+										<th class="text-center">Group TOP</th>
+										<th class="text-center">Tipe TOP</th>
+										<th class="text-center">Progress (%)</th>
+										<th class="text-center">Value</th>
+										<th class="text-center">Keterangan</th>
+										<th class="text-center">Action</th>
+									</tr>
+								</thead>
+								<tbody class="list_tbody_top">
+
+								</tbody>
+							</table>
+						</div>
 						<center>
 							<button type="submit" class="btn btn-success btn-sm" name="save" id="simpan-com"><i class="fa fa-save"></i>Simpan</button>
 						</center>
@@ -390,6 +411,15 @@ $tanggal = date('Y-m-d');
 	//$('#input-kendaraan').hide();
 	var base_url = '<?php echo base_url(); ?>';
 	var active_controller = '<?php echo ($this->uri->segment(1)); ?>';
+	var num_top = 0;
+
+	function parseNum(val) {
+		if (val == '' || val == null) {
+			return 0;
+		}
+		val = parseFloat(String(val).split(',').join(''));
+		return isNaN(val) ? 0 : val;
+	}
 	$(document).ready(function() {
 		var max_fields2 = 10; //maximum input boxes allowed
 		var wrapper2 = $(".input_fields_wrap2"); //Fields wrapper
@@ -442,6 +472,94 @@ $tanggal = date('Y-m-d');
 			});
 		});
 
+		$(document).on('click', '.add_top', function() {
+			$.ajax({
+				type: "POST",
+				url: siteurl + active_controller + '/add_top_po',
+				cache: false,
+				dataType: 'JSON',
+				success: function(result) {
+					num_top++;
+					var Rows = '<tr class="top_' + num_top + '">';
+
+					Rows += '<td>';
+					Rows += '<select class="form-control chosen-select-top" name="group_top_' + num_top + '">';
+					Rows += result.list_top_group;
+					Rows += '</select>';
+					Rows += '</td>';
+
+					Rows += '<td>';
+					Rows += '<select class="form-control form-control-sm chosen-select-top" name="tipe_top_' + num_top + '">';
+					Rows += '<option value="">- Tipe TOP -</option>';
+					Rows += '<option value="1">CBD</option>';
+					Rows += '<option value="2">2 Minggu</option>';
+					Rows += '<option value="3">30 Hari</option>';
+					Rows += '<option value="4">45 Hari</option>';
+					Rows += '<option value="5">60 Hari</option>';
+					Rows += '</select>';
+					Rows += '</td>';
+
+					Rows += '<td>';
+					Rows += '<input type="text" class="form-control form-control-sm input_progress progress_' + num_top + '" name="progress_' + num_top + '" data-no="' + num_top + '">';
+					Rows += '</td>';
+
+					Rows += '<td class="text-right">';
+					Rows += '<input type="text" class="form-control form-control-sm nilai_top nilai_top_' + num_top + '" name="nilai_top_' + num_top + '" data-no="' + num_top + '">';
+					Rows += '</td>';
+
+					Rows += '<td>';
+					Rows += '<textarea name="keterangan_top_' + num_top + '" class="form-control form-control-sm"></textarea>';
+					Rows += '</td>';
+
+					Rows += '<td class="text-center">';
+					Rows += '<button type="button" class="btn btn-sm btn-danger del_top" data-top_no="' + num_top + '"><i class="fa fa-trash"></i></button>';
+					Rows += '</td>';
+
+					Rows += '</tr>';
+
+					$('.num_top').val(num_top);
+					$('.list_tbody_top').append(Rows);
+					$('.top_' + num_top + ' .chosen-select-top').select2({
+						width: '100%'
+					});
+				},
+				error: function(xhr, status, error) {
+					swal({
+						title: 'Error !',
+						text: 'HTTP ' + xhr.status + ' - ' + error,
+						type: 'error'
+					});
+				}
+			});
+		});
+
+		$(document).on('change', '.input_progress', function() {
+			var no = $(this).data('no');
+			var subtotal = parseNum($('#subtotal').val());
+			var progress = parseNum($(this).val());
+			var nilai_top = subtotal * progress / 100;
+			$('.nilai_top_' + no).val(nilai_top.toLocaleString('en-US', {
+				maximumFractionDigits: 2
+			}));
+		});
+
+		$(document).on('change', '.nilai_top', function() {
+			var no = $(this).data('no');
+			var subtotal = parseNum($('#subtotal').val());
+			var nilai_top = parseNum($(this).val());
+			var progress = subtotal > 0 ? (nilai_top / subtotal * 100) : 0;
+			$(this).val(nilai_top.toLocaleString('en-US', {
+				maximumFractionDigits: 2
+			}));
+			$('.progress_' + no).val(progress.toLocaleString('en-US', {
+				maximumFractionDigits: 2
+			}));
+		});
+
+		$(document).on('click', '.del_top', function() {
+			$('.top_' + $(this).data('top_no')).remove();
+		});
+
 		$(document).on('click', '.hapus_baris', function() {
 			$(this).parent().parent().remove();
 			SumDel();
@@ -455,9 +573,38 @@ $tanggal = date('Y-m-d');
 			var term = $('#term').val();
 			var cif = $('#cif').val();
 
+			var ttl_persen_top = 0;
+			var is_top_valid = true;
+			$('.input_progress').each(function() {
+				var progress = $(this).val();
+				if (progress !== '') {
+					progress = parseNum(progress);
+					if (progress <= 0) {
+						is_top_valid = false;
+					} else {
+						ttl_persen_top += progress;
+					}
+				} else {
+					is_top_valid = false;
+				}
+			});
+			ttl_persen_top = Math.round(ttl_persen_top * 100) / 100;
+
 			var data, xhr;
 			if (expect_tanggal == '' || expect_tanggal == null || loi == '' || loi == null || term == '' || term == null || cif == '' || cif == null) {
 				swal("Warning", "Form Tidak Boleh Kosong :)", "error");
+				return false;
+			} else if (!is_top_valid) {
+				swal("Warning", "Input TOP harus berupa angka yang valid dan tidak boleh minus/kosong", "error");
+				return false;
+			} else if (ttl_persen_top === 0) {
+				swal("Warning", "Total TOP tidak boleh 0 atau kosong", "error");
+				return false;
+			} else if (ttl_persen_top > 100) {
+				swal("Warning", "Total TOP tidak boleh lebih dari 100%", "error");
+				return false;
+			} else if (ttl_persen_top < 100) {
+				swal("Warning", "Total TOP harus pas 100%", "error");
 				return false;
 			} else {
 				swal({

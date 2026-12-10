@@ -265,18 +265,29 @@ $ENABLE_DELETE  = has_permission('Incoming_Asset.Delete');
 						type: "POST",
 						data: formData,
 						cache: false,
-						dataType: 'json',
 						processData: false,
 						contentType: false,
 						success: function(data) {
+							// respons bisa string bila header bukan JSON; parse supaya popup konfirmasi selalu tertutup
+							if (typeof data === 'string') {
+								try {
+									data = JSON.parse(data);
+								} catch (e) {
+									data = {
+										status: (data.trim() === '1') ? 1 : 0,
+										pesan: data
+									};
+								}
+							}
+							data = data || {};
 							if (data.status == 1) {
 								swal({
 									title: "Save Success!",
 									text: data.pesan,
-									type: "success",
-									timer: 7000
+									type: "success"
+								}, function() {
+									window.location.href = base_url + active_controller + 'asset';
 								});
-								window.location.href = base_url + active_controller + 'asset';
 							} else if (data.status == 2) {
 								swal({
 									title: "Saved, Journal Failed!",
@@ -288,7 +299,7 @@ $ENABLE_DELETE  = has_permission('Incoming_Asset.Delete');
 							} else {
 								swal({
 									title: "Save Failed!",
-									text: data.pesan,
+									text: data.pesan || 'Save process failed. Please try again later ...',
 									type: "warning"
 								});
 							}

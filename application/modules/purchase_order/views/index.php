@@ -213,7 +213,7 @@ $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
 		// alert(id);
 		swal({
 				title: "Anda Yakin?",
-				text: "P.R. Akan Diapprove!",
+				text: "P.O. Akan Diapprove!",
 				type: "warning",
 				showCancelButton: true,
 				confirmButtonClass: "btn-info",
