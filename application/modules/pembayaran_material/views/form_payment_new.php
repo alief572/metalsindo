@@ -10,7 +10,15 @@ foreach ($results['result_payment'] as $item) {
 	$get_rec_invoice = $this->db->get_where('tr_invoice_po', ['id' => $item->no_doc])->row();
 
 	if (!empty($get_rec_invoice)) {
-if (strpos($get_rec_invoice->no_po, 'TRS') === 0) {
+		if ($get_rec_invoice->src === 'mat') {
+			// Invoice PO Material: supplier tersimpan di tr_invoice_po (tidak ada di tabel PO Non Material)
+			if (!empty($get_rec_invoice->id_supplier)) {
+				$kode_supplier[$get_rec_invoice->id_supplier] = $get_rec_invoice->id_supplier;
+			}
+			if (!empty($get_rec_invoice->nm_supplier)) {
+				$nm_supplier[] = $get_rec_invoice->nm_supplier;
+			}
+		} elseif (strpos($get_rec_invoice->no_po, 'TRS') === 0) {
 			$arr_no_incoming = str_replace(', ', ',', $get_rec_invoice->no_po);
 			$get_no_po = $this->db
 				->select('a.no_ipp')
@@ -181,6 +189,7 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 					foreach ($results['result_payment'] as $item) {
 
 						$nm_supplier = [];
+						$no_po = []; // per dokumen, supaya supplier dokumen sebelumnya tidak ikut tampil
 
 						$get_rec_invoice = $this->db->get_where('tr_invoice_po', ['id' => $item->no_doc])->row();
 						// print_r($item->no_doc);
@@ -225,7 +234,12 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 							}
 						}
 						if (!empty($get_rec_invoice)) {
-if (strpos($get_rec_invoice->no_po, 'TRS') === 0) {
+							if ($get_rec_invoice->src === 'mat') {
+								// Invoice PO Material: supplier dari tr_invoice_po
+								if (!empty($get_rec_invoice->nm_supplier)) {
+									$nm_supplier[] = $get_rec_invoice->nm_supplier;
+								}
+							} elseif (strpos($get_rec_invoice->no_po, 'TRS') === 0) {
 								$arr_no_incoming = str_replace(', ', ',', $get_rec_invoice->no_po);
 								$get_no_po = $this->db
 									->select('a.no_ipp')

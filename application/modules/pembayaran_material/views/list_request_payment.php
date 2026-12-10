@@ -31,7 +31,12 @@
                     // print_r($get_rec_invoice);
                     // exit;
                     if (!empty($get_rec_invoice)) {
-if (strpos($get_rec_invoice->no_po, 'TRS') === 0) {
+                        if ($get_rec_invoice->src === 'mat') {
+                            // Invoice PO Material: supplier tersimpan di tr_invoice_po (tidak ada di tabel PO Non Material)
+                            if (!empty($get_rec_invoice->nm_supplier)) {
+                                $nm_supplier[] = $get_rec_invoice->nm_supplier;
+                            }
+                        } elseif (strpos($get_rec_invoice->no_po, 'TRS') === 0) {
                             $arr_no_incoming = str_replace(', ', ',', $get_rec_invoice->no_po);
                             $get_no_po = $this->db
                                 ->select('a.no_ipp')
