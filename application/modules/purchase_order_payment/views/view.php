@@ -15,6 +15,8 @@ $status_map = [
 $st = $status_map[$status] ?? ['label' => $status, 'cls' => 'default'];
 ?>
 
+<div class="text-right no-print" style="margin-bottom:10px"><button type="button" class="btn btn-sm btn-primary btn_print_invoice"><i class="fa fa-print"></i> Print</button></div>
+<div id="print_invoice_area">
 <?php if ($status === 'rejected' && !empty($inv['reject_reason'])): ?>
 <div class="alert alert-danger">
     <b>Request Payment Ditolak.</b> Alasan: <?= htmlspecialchars($inv['reject_reason']) ?><br>
@@ -119,3 +121,18 @@ $no_jurnal = !empty($inv['no_jurnal']) ? $inv['no_jurnal'] : ($jurnal[0]['nomor'
     </tfoot>
 </table>
 <?php endif; ?>
+</div>
+<script>
+$(document).off('click', '.btn_print_invoice').on('click', '.btn_print_invoice', function () {
+    var w = window.open('', '_blank', 'width=900,height=700');
+    var css = '';
+    $('link[rel="stylesheet"]').each(function () { css += '<link rel="stylesheet" href="' + this.href + '">'; });
+    w.document.write('<html><head><title>Detail Invoice</title><meta charset="utf-8">' + css +
+        '<style>body{padding:15px;font-size:12px}@media print{.label{border:1px solid #000;color:#000!important;background:none!important}}</style></head><body>' +
+        '<h4>Detail Invoice <?= htmlspecialchars($inv['id'], ENT_QUOTES) ?></h4>' +
+        $('#print_invoice_area').html() + '</body></html>');
+    w.document.close();
+    w.focus();
+    setTimeout(function () { w.print(); w.close(); }, 500);
+});
+</script>

@@ -75,6 +75,13 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 		padding: 5px 5px 5px 5px;
 	}
 </style>
+<style>
+	@media print {
+		.main-header, .main-sidebar, .main-footer, .content-header, .no-print, .navbar, .sidebar-mini .main-sidebar { display: none !important; }
+		.content-wrapper, .main-footer { margin-left: 0 !important; padding: 0 !important; }
+		.box { border: 0 !important; box-shadow: none !important; }
+	}
+</style>
 <form action="" id="frm-data" enctype="multipart/form-data">
 	<input type="hidden" name="id_payment" class="id_payment" value="<?= $results['id_payment'] ?>">
 	<div class="box box-primary">
@@ -428,7 +435,8 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 		<div class="box-footer">
 			<div class="form-group">
 				<div class="col-sm-offset-2 col-sm-10">
-					<a href="<?= base_url() ?>pembayaran_material/payment_list" class="btn btn-warning btn-sm"><i class="fa fa-reply">&nbsp;</i>Kembali</a>
+					<a href="<?= base_url() ?>pembayaran_material/payment_list" class="btn btn-warning btn-sm no-print"><i class="fa fa-reply">&nbsp;</i>Kembali</a>
+					<button type="button" class="btn btn-primary btn-sm no-print" onclick="window.print()"><i class="fa fa-print">&nbsp;</i>Print</button>
 				</div>
 			</div>
 		</div>

@@ -3,59 +3,50 @@
 require_once APPPATH . 'helpers/acc_nomor_helper.php';
 
 /*
- * Jurnal otomatis Incoming Raw Material (template JV002 "Incoming Raw Material Lokal").
+ * Jurnal otomatis Incoming Raw Material saat SaveNew.
  *
- * Template acc_master_oto_jurnal_detail JV002:
- *   parameter 1 (D) : Inventory Raw Material. Satu baris debet per LOT (lotno), no. perkiraan dari template.
- *   parameter 3 (K) : Unbilled Purchase = total semua lot.
- *   parameter 2 (Advance Purchase) tidak dipakai di sini (potongan DP dijurnal di alur Jurnal Unbilled JV005).
+ * PO Lokal  -> template JV002 "Incoming Raw Material Lokal"
+ *   parameter 1 (D) : Inventory Raw Material, 1 baris debet per lot
+ *   parameter 3 (K) : Unbilled Purchase IDR = total
+ *   nilai lot = berat diterima x dt_trans_po.hargasatuan
  *
- * Nilai per lot = SUM(berat diterima per baris) x harga satuan PO (IDR).
- * Hanya PO Lokal (tr_purchase_order.loi = 'Lokal'). PO Import (template JV007) dilewati sampai modul ROS selesai.
+ * PO Import -> template JV007 "Saat Incoming barang import"
+ *   parameter 1 (D) : Inventory Raw Material, 1 baris debet per lot
+ *   parameter 2     : Inventory In Transit, ditulis KREDIT = total (saldo In Transit dari ROS / JV006
+ *                     dipindah ke Inventory). Posisi di template diabaikan, bila Debet jurnal tidak balance.
+ *   parameter 3-5 (selisih accrued, import duty, kurs) belum dipakai.
+ *   nilai lot = berat x (harga USD PO x kurs PIB ROS + (nilai_bm + nilai_freight ROS) / qty packing list)
+ *   Data ROS: tr_ros_detail.id_po_detail = dt_trans_po.id, ROS terbaru untuk detail PO tsb.
+ *
+ * Satu incoming bisa menghasilkan 2 jurnal (JV002 dan JV007) bila berisi PO Lokal dan Import.
  * Tabel acc_javh MyISAM: bila detail gagal, header dihapus lagi (pola Incoming_dept_jurnal_model).
  */
 class Incoming_jurnal_model extends CI_Model
 {
 	use Acc_nomor_jurnal;
 
-	const KODE_TPL = 'JV002';
-	const JENIS    = 'INCOMING';
-	const PARAM_INVENTORY = 1;
-	const PARAM_UNBILLED  = 3;
+	const TPL_LOKAL  = 'JV002';
+	const TPL_IMPORT = 'JV007';
+
+	/* per template: parameter debet, parameter kredit, jenis_trans */
+	protected $cfg = array(
+		'JV002' => array('debet' => 1, 'kredit' => 3, 'jenis' => 'INCOMING', 'label' => 'Incoming'),
+		'JV007' => array('debet' => 1, 'kredit' => 2, 'jenis' => 'INCOMING_IMPORT', 'label' => 'Incoming Import'),
+	);
 
 	/*
 	 * Siapkan baris jurnal sebelum incoming disimpan.
 	 * $rows = array(array(id_dt_po, lotno, berat)). $tgl = 'Y-m-d'.
-	 * Hasil: array(ok, message, lines => array(array(no_perkiraan, lotno, nilai)), unbilled_coa, total)
+	 * Hasil: array(ok, message, groups => array(kode => array(lines, debet_coa, kredit_coa, total)))
 	 */
 	public function siapkan($rows, $tgl)
 	{
 		if (!$tgl || strtotime($tgl) === false) {
 			return $this->fail('Tanggal incoming tidak valid untuk jurnal.');
 		}
-		$tpl = $this->db->query(
-			'SELECT no_perkiraan, parameter_no FROM acc_master_oto_jurnal_detail WHERE kode_master_jurnal = ?',
-			array(self::KODE_TPL)
-		)->result_array();
-		$coa_tpl = array();
-		foreach ($tpl as $t) {
-			$coa_tpl[(int) $t['parameter_no']] = $t['no_perkiraan'];
-		}
-		if (empty($coa_tpl[self::PARAM_INVENTORY]) || empty($coa_tpl[self::PARAM_UNBILLED])) {
-			return $this->fail('Template jurnal ' . self::KODE_TPL . ' belum lengkap (parameter 1 dan 3) di Master Jurnal.');
-		}
-		$inv_coa      = $coa_tpl[self::PARAM_INVENTORY];
-		$unbilled_coa = $coa_tpl[self::PARAM_UNBILLED];
-
-		$coa_ok = $this->coa_level5(array($inv_coa, $unbilled_coa));
-		foreach (array($inv_coa, $unbilled_coa) as $c) {
-			if (!isset($coa_ok[$c])) {
-				return $this->fail('COA ' . $c . ' pada template ' . self::KODE_TPL . ' tidak ada di COA level 5.');
-			}
-		}
 
 		$po_cache = array();
-		$per_lot  = array();
+		$per_lot  = array(); // [kode][lot] => array(lotno, nilai, no_po)
 		foreach ((array) $rows as $r) {
 			$berat = (float) str_replace(',', '', isset($r['berat']) ? $r['berat'] : 0);
 			$id_dt = trim((string) (isset($r['id_dt_po']) ? $r['id_dt_po'] : ''));
@@ -64,58 +55,148 @@ class Incoming_jurnal_model extends CI_Model
 				continue;
 			}
 			if (!isset($po_cache[$id_dt])) {
-				$po_cache[$id_dt] = $this->db->select('a.hargasatuan, a.diskon, b.no_surat, b.loi, b.nominal_kurs')
-					->from('dt_trans_po a')
-					->join('tr_purchase_order b', 'b.no_po = a.no_po')
-					->where('a.id_dt_po', $id_dt)->get()->row_array();
+				$res = $this->harga_per_kg($id_dt);
+				if (!$res['ok']) {
+					return $res;
+				}
+				$po_cache[$id_dt] = $res;
 			}
-			$po = $po_cache[$id_dt];
-			if (!$po) {
-				return $this->fail('Detail PO ' . $id_dt . ' tidak ditemukan, jurnal tidak bisa dibuat.');
+			$po   = $po_cache[$id_dt];
+			$kode = $po['kode'];
+			$key  = $lot !== '' ? $lot : $id_dt;
+			if (!isset($per_lot[$kode][$key])) {
+				$per_lot[$kode][$key] = array('lotno' => $key, 'nilai' => 0, 'no_po' => $po['no_po']);
 			}
-			// PO Import (JV007) belum dijurnal di sini: menunggu modul ROS selesai.
-			if (strtolower(trim((string) $po['loi'])) !== 'lokal') {
-				continue;
-			}
-			$kurs = 1.0;
-			$key = $lot !== '' ? $lot : $id_dt;
-			if (!isset($per_lot[$key])) {
-				$per_lot[$key] = array('lotno' => $key, 'nilai' => 0, 'no_po' => (string) $po['no_surat']);
-			}
-			$per_lot[$key]['nilai'] += $berat * (float) $po['hargasatuan'] * $kurs;
+			$per_lot[$kode][$key]['nilai'] += $berat * $po['per_kg'];
 		}
 
-		$lines = array();
-		$total = 0;
-		foreach ($per_lot as $l) {
-			$nilai = (int) round($l['nilai']);
-			if ($nilai <= 0) {
+		$groups = array();
+		foreach ($per_lot as $kode => $lots) {
+			$lines = array();
+			$total = 0;
+			foreach ($lots as $l) {
+				$nilai = (int) round($l['nilai']);
+				if ($nilai <= 0) {
+					continue;
+				}
+				$lines[] = array('lotno' => $l['lotno'], 'nilai' => $nilai, 'no_po' => $l['no_po']);
+				$total += $nilai;
+			}
+			if (!$lines) {
 				continue;
 			}
-			$lines[] = array('no_perkiraan' => $inv_coa, 'lotno' => $l['lotno'], 'nilai' => $nilai, 'no_po' => $l['no_po']);
-			$total += $nilai;
+			$coa = $this->coa_template($kode);
+			if (!$coa['ok']) {
+				return $coa;
+			}
+			$groups[$kode] = array(
+				'lines'      => $lines,
+				'debet_coa'  => $coa['debet'],
+				'kredit_coa' => $coa['kredit'],
+				'total'      => $total,
+			);
 		}
 
-		return array('ok' => true, 'message' => '', 'lines' => $lines, 'unbilled_coa' => $unbilled_coa, 'total' => $total);
+		return array('ok' => true, 'message' => '', 'groups' => $groups);
 	}
 
-	/* Tulis jurnal JV dari hasil siapkan(). Dipanggil setelah incoming di-commit. Hasil: array(ok, nomor, message). */
+	/* Template + harga rupiah per kg satu detail PO. */
+	protected function harga_per_kg($id_dt)
+	{
+		$po = $this->db->select('a.id, a.hargasatuan, b.no_surat, b.loi')
+			->from('dt_trans_po a')
+			->join('tr_purchase_order b', 'b.no_po = a.no_po')
+			->where('a.id_dt_po', $id_dt)->get()->row_array();
+		if (!$po) {
+			return $this->fail('Detail PO ' . $id_dt . ' tidak ditemukan, jurnal tidak bisa dibuat.');
+		}
+		$out = array('ok' => true, 'no_po' => (string) $po['no_surat']);
+
+		if (strtolower(trim((string) $po['loi'])) !== 'import') {
+			$out['kode']   = self::TPL_LOKAL;
+			$out['per_kg'] = (float) $po['hargasatuan'];
+			return $out;
+		}
+
+		$ros = $this->db->select('d.price_unit, d.qty_po, d.qty_packing_list, d.nilai_bm, d.nilai_freight, h.id, h.kurs_pib')
+			->from('tr_ros_detail d')
+			->join('tr_ros h', 'h.id = d.no_ros')
+			->where('d.id_po_detail', (string) $po['id'])
+			->order_by('h.created_date', 'DESC')->order_by('d.id', 'DESC')
+			->limit(1)->get()->row_array();
+		if (!$ros) {
+			return $this->fail('PO import ' . $po['no_surat'] . ' belum punya ROS untuk material ini, jurnal ' . self::TPL_IMPORT . ' tidak bisa dibuat.');
+		}
+		$kurs = (float) $ros['kurs_pib'];
+		if ($kurs <= 0) {
+			return $this->fail('Kurs PIB ROS ' . $ros['id'] . ' belum diisi, jurnal ' . self::TPL_IMPORT . ' tidak bisa dibuat.');
+		}
+		$harga = (float) $po['hargasatuan'] > 0 ? (float) $po['hargasatuan'] : (float) $ros['price_unit'];
+		$qty   = (float) $ros['qty_packing_list'] > 0 ? (float) $ros['qty_packing_list'] : (float) $ros['qty_po'];
+		$biaya = $qty > 0 ? ((float) $ros['nilai_bm'] + (float) $ros['nilai_freight']) / $qty : 0;
+
+		$out['kode']   = self::TPL_IMPORT;
+		$out['per_kg'] = $harga * $kurs + $biaya;
+		return $out;
+	}
+
+	/* No. perkiraan debet & kredit dari template, divalidasi level 5. */
+	protected function coa_template($kode)
+	{
+		$cfg = $this->cfg[$kode];
+		$tpl = $this->db->query(
+			'SELECT no_perkiraan, parameter_no FROM acc_master_oto_jurnal_detail WHERE kode_master_jurnal = ?',
+			array($kode)
+		)->result_array();
+		$coa = array();
+		foreach ($tpl as $t) {
+			$coa[(int) $t['parameter_no']] = $t['no_perkiraan'];
+		}
+		if (empty($coa[$cfg['debet']]) || empty($coa[$cfg['kredit']])) {
+			return $this->fail('Template jurnal ' . $kode . ' belum lengkap (parameter ' . $cfg['debet'] . ' dan ' . $cfg['kredit'] . ') di Master Jurnal.');
+		}
+		$d = $coa[$cfg['debet']];
+		$k = $coa[$cfg['kredit']];
+		$ok = $this->coa_level5(array($d, $k));
+		foreach (array($d, $k) as $c) {
+			if (!isset($ok[$c])) {
+				return $this->fail('COA ' . $c . ' pada template ' . $kode . ' tidak ada di COA level 5.');
+			}
+		}
+		return array('ok' => true, 'debet' => $d, 'kredit' => $k);
+	}
+
+	/*
+	 * Tulis jurnal dari hasil siapkan(). Dipanggil setelah incoming di-commit.
+	 * Satu nomor jurnal per template. Hasil: array(ok, nomor (dipisah koma), message).
+	 */
 	public function simpan($prep, $no_incoming, $tgl, $user)
 	{
-		if (empty($prep['lines']) || $prep['total'] <= 0) {
-			return array('ok' => true, 'nomor' => '', 'message' => '');
+		$nomor = array();
+		foreach ((array) (isset($prep['groups']) ? $prep['groups'] : array()) as $kode => $g) {
+			$res = $this->simpan_group($kode, $g, $no_incoming, $tgl, $user);
+			if (!$res['ok']) {
+				return array('ok' => false, 'nomor' => implode(', ', $nomor), 'message' => $kode . ': ' . $res['message']);
+			}
+			$nomor[] = $res['nomor'];
 		}
+		return array('ok' => true, 'nomor' => implode(', ', $nomor), 'message' => '');
+	}
+
+	protected function simpan_group($kode, $g, $no_incoming, $tgl, $user)
+	{
+		$cfg  = $this->cfg[$kode];
 		$tgl  = date('Y-m-d', strtotime($tgl));
 		$now  = date('Y-m-d H:i:s');
-		$po   = implode(', ', array_unique(array_column($prep['lines'], 'no_po')));
-		$ket  = mb_substr('Incoming ' . $no_incoming . ' PO ' . $po, 0, 350);
+		$po   = implode(', ', array_unique(array_column($g['lines'], 'no_po')));
+		$ket  = mb_substr($cfg['label'] . ' ' . $no_incoming . ' PO ' . $po, 0, 350);
 		$reff = substr((string) $no_incoming, 0, 25);
 
 		$rows = array();
-		foreach ($prep['lines'] as $l) {
-			$rows[] = $this->row($l['no_perkiraan'], mb_substr($ket . ' - Lot ' . $l['lotno'], 0, 350), $l['nilai'], 0, $tgl, $reff, $now, $user);
+		foreach ($g['lines'] as $l) {
+			$rows[] = $this->row($g['debet_coa'], mb_substr($ket . ' - Lot ' . $l['lotno'], 0, 350), $l['nilai'], 0, $tgl, $reff, $now, $user, $cfg['jenis']);
 		}
-		$rows[] = $this->row($prep['unbilled_coa'], $ket, 0, $prep['total'], $tgl, $reff, $now, $user);
+		$rows[] = $this->row($g['kredit_coa'], $ket, 0, $g['total'], $tgl, $reff, $now, $user, $cfg['jenis']);
 
 		$tot_d = array_sum(array_column($rows, 'debet'));
 		$tot_k = array_sum(array_column($rows, 'kredit'));
@@ -130,7 +211,7 @@ class Incoming_jurnal_model extends CI_Model
 		$header = array(
 			'nomor'      => $nomor,
 			'tgl'        => $tgl,
-			'jml'        => $prep['total'],
+			'jml'        => $g['total'],
 			'koreksi_no' => '-',
 			'kdcab'      => '101',
 			'jenis'      => 'V',
@@ -155,14 +236,14 @@ class Incoming_jurnal_model extends CI_Model
 		return array('ok' => true, 'nomor' => $nomor, 'message' => '');
 	}
 
-	protected function row($coa, $ket, $debet, $kredit, $tgl, $reff, $now, $user)
+	protected function row($coa, $ket, $debet, $kredit, $tgl, $reff, $now, $user, $jenis)
 	{
 		return array(
 			'tipe'         => 'JV',
 			'tanggal'      => $tgl,
 			'no_perkiraan' => $coa,
 			'keterangan'   => $ket,
-			'jenis_trans'  => self::JENIS,
+			'jenis_trans'  => $jenis,
 			'no_reff'      => $reff,
 			'debet'        => $debet,
 			'kredit'       => $kredit,
