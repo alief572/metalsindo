@@ -187,9 +187,24 @@
         </tr>
     </tbody>
     <tfoot>
+        <?php
+        $cur = strtoupper($po->matauang);
+        $dn_subtotal = isset($header->subtotal) && (float) $header->subtotal > 0 ? (float) $header->subtotal : $grand_ttl;
+        $dn_ppn = isset($header->nilai_ppn) ? (float) $header->nilai_ppn : 0;
+        $dn_total = isset($header->grand_total) && (float) $header->grand_total > 0 ? (float) $header->grand_total : $dn_subtotal + $dn_ppn;
+        $ppn_persen = isset($retur_header->ppn_persen) && (float) $retur_header->ppn_persen > 0 ? (float) $retur_header->ppn_persen : ($dn_subtotal > 0 ? round($dn_ppn / $dn_subtotal * 100) : 0);
+        ?>
+        <tr>
+            <th colspan="4" style="border: 1px solid black; text-align: right;">SUB TOTAL</th>
+            <th style="border: 1px solid black; text-align: right;"><?= $cur . ' ' . number_format($dn_subtotal, 2) ?></th>
+        </tr>
+        <tr>
+            <th colspan="4" style="border: 1px solid black; text-align: right;">PPN <?= rtrim(rtrim(number_format($ppn_persen, 2), '0'), '.') ?>%</th>
+            <th style="border: 1px solid black; text-align: right;"><?= $cur . ' ' . number_format($dn_ppn, 2) ?></th>
+        </tr>
         <tr>
             <th colspan="4" style="border: 1px solid black; text-align: center;">PAY THIS SIDE AMOUNT</th>
-            <th style="border: 1px solid black; text-align: right;"><?= strtoupper($po->matauang) . ' ' . number_format($grand_ttl, 2) ?></th>
+            <th style="border: 1px solid black; text-align: right;"><?= $cur . ' ' . number_format($dn_total, 2) ?></th>
         </tr>
     </tfoot>
 </table>
