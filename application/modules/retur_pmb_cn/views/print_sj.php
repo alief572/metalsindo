@@ -53,13 +53,11 @@ $date = function ($value, $format) {
     <table class="sj-detail" cellspacing="0">
         <thead>
             <tr>
-                <th style="width: 12%;">Tgl Incoming</th>
-                <th style="width: 17%;">Lot Number</th>
-                <th style="width: 27%;">Nama Material</th>
-                <th style="width: 8%;">Width</th>
-                <th style="width: 12%;">Qty Order</th>
-                <th style="width: 12%;">Qty Rec</th>
-                <th style="width: 12%;">Qty Retur</th>
+                <th style="width: 14%;">Tgl Incoming</th>
+                <th style="width: 22%;">Lot Number</th>
+                <th style="width: 28%;">Nama Material</th>
+                <th style="width: 10%;">Width</th><th style="width: 10%;">Length</th>
+                                <th style="width: 16%;">Qty Retur</th>
             </tr>
         </thead>
         <tbody>
@@ -69,17 +67,15 @@ $date = function ($value, $format) {
                     <td class="sj-center"><?= $wrap(isset($item->lotno) ? $item->lotno : '', 16) ?></td>
                     <td><b><?= $wrap(isset($item->nama_material) ? $item->nama_material : '', 36) ?></b></td>
                     <td class="sj-right"><?= $number(isset($item->width) ? $item->width : null) ?></td>
-                    <td class="sj-right"><?= $number(isset($item->qty_order) ? $item->qty_order : null) ?></td>
-                    <td class="sj-right"><?= $number($item->print_receive, $item->print_unit === 'Sheet' ? 0 : 2) ?> <?= $item->print_receive !== null ? $item->print_unit : '' ?></td>
+                    <td class="sj-right"><?= $number(isset($item->print_length) ? $item->print_length : null) ?></td>
                     <td class="sj-right"><b><?= $number($item->print_retur, $item->print_unit === 'Sheet' ? 0 : 2) ?> <?= $item->print_retur !== null ? $item->print_unit : '' ?></b></td>
                 </tr>
             <?php endforeach; ?>
             <?php if (empty($detail)) : ?>
-                <tr><td colspan="7">Belum ada rincian material untuk transaksi retur ini.</td></tr>
+                <tr><td colspan="6">Belum ada rincian material untuk transaksi retur ini.</td></tr>
             <?php endif; ?>
             <tr class="sj-totals">
                 <td colspan="5" class="sj-right"><b>Total Qty</b></td>
-                <td class="sj-right"><b><?= $number($total_receive) ?></b></td>
                 <td class="sj-right"><b><?= $number($total_retur) ?></b></td>
             </tr>
         </tbody>

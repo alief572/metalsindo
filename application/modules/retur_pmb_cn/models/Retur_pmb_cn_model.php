@@ -216,6 +216,25 @@ class Retur_pmb_cn_model extends BF_Model
 			}
 		}
 
+		// Length (mm) berasal dari dt_incoming per PO detail + lot number.
+		$lengths = array();
+		$incoming_ids = array();
+		$incoming_lots = array();
+		foreach ($detail as $item) {
+			if (!empty($item->id_detail_po) && isset($item->lotno) && $item->lotno !== '') {
+				$incoming_ids[] = $item->id_detail_po;
+				$incoming_lots[] = $item->lotno;
+			}
+		}
+		if (!empty($incoming_ids)) {
+			$this->db->select('id_dt_po, lotno, length');
+			$this->db->from('dt_incoming');
+			$this->db->where_in('id_dt_po', array_unique($incoming_ids));
+			$this->db->where_in('lotno', array_unique($incoming_lots));
+			foreach ($this->db->get()->result() as $incoming) {
+				$lengths[$incoming->id_dt_po . '|' . $incoming->lotno] = $incoming->length;
+			}
+		}
 		$currency = !empty($retur_header->matauang) ? $retur_header->matauang : (!empty($po[0]->matauang) ? $po[0]->matauang : 'IDR');
 		$total_receive = 0.0;
 		$total_retur = 0.0;
@@ -230,6 +249,8 @@ class Retur_pmb_cn_model extends BF_Model
 			$retur_field = $is_sheet ? 'qty_sheet_retur' : 'jumlah_retur';
 			$row->print_receive = isset($item->$receive_field) ? (float) $item->$receive_field : null;
 			$row->print_retur = isset($item->$retur_field) ? (float) $item->$retur_field : null;
+			$length_key = (isset($item->id_detail_po) ? $item->id_detail_po : '') . '|' . (isset($item->lotno) ? $item->lotno : '');
+			$row->print_length = isset($lengths[$length_key]) ? (float) $lengths[$length_key] : null;
 			$row->print_unit = $is_sheet ? 'Sheet' : 'KGS';
 			$row->print_price_unit = $is_sheet ? '/Sheet' : '/Kg';
 			$row->print_currency = !empty($item->matauang) ? $item->matauang : $currency;
