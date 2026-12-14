@@ -1,0 +1,1084 @@
+autoload: True
+_out 912
+WriteHTML 724
+blklvl 485
+blk 468
+tableLevel 394
+ConvertColor 324
+FontSize 302
+x 280
+CurrentFont 275
+Output 271
+_textstring 252
+table 229
+n 218
+y 211
+gradients 202
+page 200
+Cell 196
+fonts 183
+tbctr 170
+UTF 157
+SetTColor 153
+SetFColor 152
+AddPage 152
+row 138
+w 133
+col 127
+FontFamily 114
+PDFAXwarnings 114
+ConvertSize 111
+SetDisplayMode 102
+OTLtags 102
+mb_enc 94
+h 92
+SetFont 85
+_escape 84
+mirrorMargins 83
+useActiveForms 71
+allowCJKorphans 69
+compress 68
+allowCJKoverflow 63
+PDFA 62
+_newobj 60
+ColActive 58
+textbuffer 58
+PDFX 56
+InlineProperties 56
+SetImportUse 54
+SetColumns 54
+lMargin 52
+SetDColor 50
+SetHTMLFooter 50
+fontdata 48
+allowedCSStags 48
+CurrCol 48
+GetStringWidth 48
+SetLineWidth 46
+selectoption 46
+images 46
+onlyCoreFonts 44
+SetHTMLHeader 44
+currentfontfamily 43
+_set_object_javascript 42
+listlvl 40
+border_details 38
+SetFooter 37
+_putstream 36
+FontSizePt 36
+Error 36
+fonttrans 36
+RestartDocTemplate 35
+_charDefined 35
+keep_block_together 34
+CurOrientation 34
+_getCharWidth 33
+usingCoreFont 32
+transformRotate 32
+pages 32
+HREF 31
+cMarginR 30
+cMarginL 30
+biDirectional 29
+simpleTables 29
+restrictColorSpace 29
+autoLangToFont 28
+img_dpi 28
+SetColor 28
+rMargin 28
+lastoptionaltag 28
+default_font_size 28
+SetHeader 27
+pgwidth 27
+linemaxfontsize 27
+columnbuffer 26
+tMargin 26
+magic_reverse_dir 26
+writingHTMLfooter 26
+showWatermarkText 25
+PDFAauto 25
+CSSselectMedia 24
+fontLanguageOverride 24
+SetAlpha 24
+ResetSpacing 24
+SetTitle 24
+Image 24
+shrin_k 23
+Rect 23
+BMoutlines 23
+overrideOTLsettings 23
+debug 23
+available_unifonts 23
+StartTransform 23
+writingHTMLheader 23
+SetWatermarkText 22
+GetFullPath 21
+columnForms 21
+pregRTLchars 21
+useKerning 21
+TextColor 21
+HTMLheaderPageForms 21
+useSubstitutions 21
+ktForms 21
+ignorefollowingspaces 20
+directionality 20
+tablethead 20
+tabletfoot 20
+_saveCellTextBuffer 20
+base_table_properties 19
+bMargin 19
+patterns 19
+StopTransform 19
+kwt 18
+UseTemplate 18
+table_rotate 18
+PDFXauto 18
+shrink_this_table_to_fit 18
+otl 18
+pageDim 17
+list_number_suffix 17
+restoreInlineProperties 17
+default_font 17
+saveInlineProperties 17
+InlineBDF 17
+layerDetails 16
+borderstyles 16
+_saveTextBuffer 16
+dpi 16
+SetXY 16
+defaultCSS 16
+shrink_tables_to_fit 15
+ImportPage 15
+pageoutput 14
+SetLineCap 14
+PageNumSubstitutions 14
+SetFontSize 14
+PageAnnots 14
+Circle 14
+formobjects 14
+Line 14
+AddPageByArray 14
+text_input_as_HTML 13
+debugfonts 13
+baseScript 13
+lastblocklevelchange 13
+PageLinks 13
+innermostTableLevel 13
+listcounter 13
+list_indent_first_level 13
+Reset 13
+layers 12
+ClearFloats 12
+InlineBDFctr 12
+writeBarcode 12
+SetProtection 12
+setBorder 12
+Shaded_box 12
+formUseZapD 12
+jSmaxChar 12
+title 12
+SetSourceFile 12
+kwt_moved 12
+setCSS 11
+textvar 11
+RoundedRect 11
+kwt_height 11
+uniqstr 11
+OTLlang 11
+transformScale 11
+OTLscript 11
+hasOC 10
+extgstates 10
+purify_utf 10
+table_keep_together 10
+autoPadding 10
+all_entities_to_utf 10
+autoArabic 10
+_res 10
+autoVietnamese 10
+CJKforceend 9
+lineheight 9
+_colAtoString 9
+jSWord 9
+tbrot_maxw 9
+blockjustfinished 9
+decimal_align 9
+StartProgressBarOutput 9
+watermark_font 9
+tpls 9
+SetDirectionality 9
+autoScriptToLang 9
+ICCProfile 9
+currentLang 9
+charset_in 9
+allow_charset_conversion 9
+floatbuffer 9
+SetJS 9
+defaultPageNumStyle 9
+internallink 9
+InlineAnnots 9
+KeepColumns 9
+DisplayPreferences 9
+SetCompression 9
+writingToC 9
+packTableData 9
+SetAuthor 8
+GetJspacing 8
+SetSpacing 8
+GetCharWidth 8
+_setBidiCodes 8
+_borderPadding 8
+SetLineHeight 8
+kwt_Annots 8
+spotColors 8
+InFooter 8
+lesser_entity_decode 7
+_obj_stack 7
+bookmarkStyles 7
+use_kwt 7
+IndexEntry 7
+Anchor 7
+listtype 7
+PrintPageBackgrounds 7
+DefOrientation 7
+pageBackgrounds 7
+tbrot_Annots 7
+_tableColumnWidth 7
+MultiCell 7
+page_box 7
+SetWatermarkImage 7
+PaintImgBorder 7
+AliasNbPgGp 6
+noImageFile 6
+fullImageHeight 6
+listitem 6
+kwt_saved 6
+OTLdata 6
+GetFloatDivInfo 6
+keywords 6
+annotMargin 6
+tdbegin 6
+lastblockbottommargin 6
+AliasNbPg 6
+form_radio_color 6
+form_radio_background_color 6
+form_border_style 6
+mono_fonts 6
+forcePortraitHeaders 6
+form_button_background_color 6
+form_button_border_color 6
+serif_fonts 6
+form_border_color 6
+formExportType 6
+formSelectDefaultOption 6
+objectbuffer 6
+_getPageFormat 6
+form_border_width 6
+formSubmitNoValueFields 6
+forcePortraitMargins 6
+pagenumSuffix 6
+defaultfooterfontsize 6
+nbpgPrefix 6
+pagenumPrefix 6
+form_background_color 6
+tabSpaces 6
+Thumbnail 6
+nbpgSuffix 6
+useSubstitutionsMB 6
+form_button_border_width 6
+smileyface 6
+ktBlock 6
+ktAnnots 6
+form_button_border_style 6
+FontFiles 5
+ColDetails 5
+trow_text_rotate 5
+tfoot_font_style 5
+SetFillColor 5
+SetStyle 5
+kt_y 5
+kt_p 5
+SHYcharmin 5
+collapseBlockMargins 5
+enableImports 5
+sans_fonts 5
+encrypted 5
+Text 5
+spotColorIDs 5
+_tableWidth 5
+buffer 5
+LayoutMode 5
+ZoomMode 5
+specialcontent 4
+_preForcedPagebreak 4
+displayDefaultOrientation 4
+blockContext 4
+visibility 4
+wPt 4
+_postForcedPagebreak 4
+hPt 4
+useTibetanLBR 4
+printcolumnbuffer 4
+useDictionaryLBR 4
+shrinkTable 4
+ResetMargins 4
+MovePages 4
+pgsIns 4
+Footer 4
+docPageNum 4
+PrintBodyBackgrounds 4
+tfoot_valign_default 4
+thead_font_smCaps 4
+tfoot_textalign_default 4
+SetBackground 4
+tfoot_font_weight 4
+list_indent_default 4
+thead_valign_default 4
+thead_textalign_default 4
+thead_font_style 4
+thead_font_weight 4
+defaultPagebreakType 4
+docPageSettings 4
+author 4
+GetCharWidthNonCore 4
+AddExtGState 4
+AddSpotColor 4
+pregCURSchars 4
+subject 4
+creator 4
+SHYlang 4
+showImageErrors 4
+list_auto_mode 4
+open_layer_pane 4
+associatedFiles 4
+FontStyle 4
+parsers 4
+percentSubset 4
+SetX 4
+SetDrawColor 4
+SetY 4
+processingFooter 4
+linebreakjustfinished 4
+current_parser 4
+processingHeader 4
+_current_obj_id 4
+printbuffer 4
+pdf_write_value 4
+GetCharWidthCore 4
+ignore_table_percents 3
+table_border_attr_set 3
+PDFAversion 3
+_packCellBorder 3
+useOddEven 3
+_get_file 3
+tabletheadjustfinished 3
+offsets 3
+hyphenationDictionaryFile 3
+tablebuffer 3
+cell_border_dominance_T 3
+cell_border_dominance_B 3
+tfoot_font_smCaps 3
+cell_border_dominance_R 3
+cell_border_dominance_L 3
+js 3
+n_ocg_view 3
+n_ocg_hidden 3
+OrientationChanges 3
+WordWrap 3
+associatedFilesRoot 3
+n_ocg_print 3
+SetDocTemplate 3
+useOnlyCoreFonts 3
+showStats 3
+ispre 3
+newFlowingBlock 3
+showWatermarkImage 3
+justifyB 3
+printobjectbuffer 3
+float 3
+_beginpage 3
+time 3
+AddFont 3
+watermarkText 3
+cacheTables 3
+ignore_invalid_utf 3
+SetDefaultBodyCSS 3
+kwt_x 3
+defaultfooterline 3
+max_colH_correction 3
+kwt_buffer 3
+kwt_y 3
+TopicIsUnvalidated 3
+hyphenate 3
+Annotation 3
+watermarkTextAlpha 3
+useLang 3
+Reference 3
+useAutoFont 3
+defaultheaderfontstyle 3
+useAdobeCJK 3
+AddLink 3
+progbar_heading 3
+defaultheaderline 3
+interpolateImages 3
+defaultheaderfontsize 3
+UnvalidatedText 3
+default_lang 3
+svgAutoFont 3
+imageVars 3
+defaultfooterfontstyle 3
+k 3
+BMPonly 3
+default_available_fonts 3
+SetTextColor 3
+progbar_altHTML 3
+annotOpacity 3
+ColorFlag 3
+additionalXmpRdf 2
+PageBreakTrigger 2
+inFixedPosBlock 2
+kwt_Links 2
+OutputIntentRoot 2
+OutlineRoot 2
+tplprefix 2
+current_layer 2
+MetadataRoot 2
+n_js 2
+nestedtablejustfinished 2
+divbegin 2
+svgClasses 2
+SetVisibility 2
+enc_obj_id 2
+ResetStyles 2
+setPrintHeader 2
+setPrintFooter 2
+inMeter 2
+SetAutoPageBreak 2
+floatDivs 2
+cellPaddingL 2
+cellPaddingR 2
+cMarginB 2
+finishFlowingBlock 2
+cMarginT 2
+setFontSubsetting 2
+render 2
+ignore_table_widths 2
+SetMargins 2
+keep_table_proportions 2
+curlCaCertificate 2
+table_border_css_set 2
+fixLineheight 2
+load_html 2
+set_paper 2
+maxPosR 2
+fhPt 2
+pageHTMLfooters 2
+pageHTMLheaders 2
+fwPt 2
+kwt_BMoutlines 2
+kwt_Reference 2
+basepathIsLocal 2
+kwt_toc 2
+AcceptPageBreak 2
+_tableHeight 2
+_tableWrite 2
+_getBorderWidths 2
+cellPaddingT 2
+cellPaddingB 2
+SetKeywords 2
+SetCreator 2
+SetSubject 2
+tableMinSizePriority 2
+pdf 1
+InfoRoot 1
+allowAnnotationFiles 1
+links 1
+_putextgstates 1
+SHYlanguages 1
+SHYcharmax 1
+curlFollowLocation 1
+curlAllowUnsafeSslRequests 1
+allow_html_optional_endtags 1
+SHYleftmin 1
+SHYrightmin 1
+curlTimeout 1
+EndLayer 1
+_reverseTableDir 1
+plainCell_properties 1
+tbrot_BMoutlines 1
+tbrot_toc 1
+_fixTableBorders 1
+PaintDivBB 1
+printkwtbuffer 1
+tbrot_align 1
+printfloatbuffer 1
+tbrot_maxh 1
+ColumnAdjust 1
+lSpacingCSS 1
+colvAlign 1
+DefHeaderByName 1
+DefFooterByName 1
+wSpacingCSS 1
+tbrot_Links 1
+tbrotForms 1
+colorarray 1
+NewColumn 1
+InsertIndex 1
+tbrot_y 1
+state 1
+checkSIP 1
+initialiseBlock 1
+ttz 1
+BeginLayer 1
+checkSMP 1
+repackageTTF 1
+customProperties 1
+maxTTFFilesize 1
+bufferoutput 1
+headerbuffer 1
+original_default_font_size 1
+original_default_font 1
+printtablebuffer 1
+tbrot_w 1
+DivLn 1
+_setListMarker 1
+tta 1
+tts 1
+_unpackCellBorder 1
+_getListMarkerWidth 1
+oldy 1
+--- includes ---
+application\libraries\MPDF57\classes\otl.php:72: include(_MPDF_TTFONTDATAPATH.$this->fontkey.'.GDEFdata.php');
+application\libraries\MPDF57\classes\otl.php:274: include_once(_MPDF_TTFONTDATAPATH.$this->mpdf->CurrentFont['fontkey'].'.GSUB.'.$GSUBscriptTag.'.'.$GSUBlangsys.'.php');
+application\libraries\MPDF57\classes\otl.php:292: include(_MPDF_TTFONTDATAPATH.$this->fontkey.'.GSUBdata.php');
+application\libraries\MPDF57\classes\otl.php:959: include(_MPDF_TTFONTDATAPATH.$this->mpdf->CurrentFont['fontkey'].'.GPOSdata.php');
+application\libraries\MPDF57\classes\otl.php:2767: if (!isset($this->lbdicts[$this->shaper]) && file_exists(_MPDF_PATH.'includes/linebrdict'.$this->shaper.'.dat')) { $this->lbdicts[$this->shaper] = file_get_contents(_MPDF_PATH.'includes/linebrdict'.$this->shaper.'.dat'); }
+application\libraries\MPDF57\classes\svg.php:20: // <style> definitions within the SVG code will be recognised if the SVG is included as an inline item within the HTML code passed to mPDF.
+application\libraries\MPDF57\classes\svg.php:3238: include(_MPDF_PATH.'config_script2lang.php');
+application\libraries\MPDF57\classes\ttfontsuni_analysis.php:3: require_once(_MPDF_PATH.'classes/ttfontsuni.php');
+application\libraries\MPDF57\examples\example01_basic.php:174: include("../mpdf.php");
+application\libraries\MPDF57\examples\example02_CSS_styles.php:22: include("../mpdf.php");
+application\libraries\MPDF57\examples\example03_backgrounds_and_borders.php:121: include("../mpdf.php");
+application\libraries\MPDF57\examples\example04_images.php:192: include("../mpdf.php");
+application\libraries\MPDF57\examples\example05_tables.php:996: include("../mpdf.php");
+application\libraries\MPDF57\examples\example06_tables_nested.php:514: include("../mpdf.php");
+application\libraries\MPDF57\examples\example07_tables_borders.php:478: include("../mpdf.php");
+application\libraries\MPDF57\examples\example08_lists.php:135: include("../mpdf.php");
+application\libraries\MPDF57\examples\example09_forms.php:7: include("../mpdf.php");
+application\libraries\MPDF57\examples\example10_floating_and_fixed_position_elements.php:86: include("../mpdf.php");
+application\libraries\MPDF57\examples\example11_overflow_auto.php:64: include("../mpdf.php");
+application\libraries\MPDF57\examples\example12_paging_html.php:74: include("../mpdf.php");
+application\libraries\MPDF57\examples\example13_paging_css.php:74: include("../mpdf.php");
+application\libraries\MPDF57\examples\example14_page_numbers_ToC_Index_Bookmarks.php:84: include("../mpdf.php");
+application\libraries\MPDF57\examples\example15_headers_method_1.php:3: include("../mpdf.php");
+application\libraries\MPDF57\examples\example16_headers_method_2.php:3: include("../mpdf.php");
+application\libraries\MPDF57\examples\example17_headers_method_3.php:43: include("../mpdf.php");
+application\libraries\MPDF57\examples\example18_headers_method_4.php:69: include("../mpdf.php");
+application\libraries\MPDF57\examples\example19_page_sizes.php:23: include("../mpdf.php");
+application\libraries\MPDF57\examples\example20_justify.php:97: include("../mpdf.php");
+application\libraries\MPDF57\examples\example21_hyphenation.php:14: include("../mpdf.php");
+application\libraries\MPDF57\examples\example22_columns.php:29: include("../mpdf.php");
+application\libraries\MPDF57\examples\example23_orientation.php:23: include("../mpdf.php");
+application\libraries\MPDF57\examples\example24_orientation_2.php:138: include("../mpdf.php");
+application\libraries\MPDF57\examples\example26_RTL.php:314: include("../mpdf.php");
+application\libraries\MPDF57\examples\example27_CJK_using_Adobe_fonts.php:65: include("../mpdf.php");
+application\libraries\MPDF57\examples\example28_CJK_using_embedded_fonts.php:65: include("../mpdf.php");
+application\libraries\MPDF57\examples\example29_multilingual_autofont.php:371: include("../mpdf.php");
+application\libraries\MPDF57\examples\example30_arabic.php:369: include("../mpdf.php");
+application\libraries\MPDF57\examples\example32_indic.php:94: include("../mpdf.php");
+application\libraries\MPDF57\examples\example33_unicode_supplementary_planes.php:268: include("../mpdf.php");
+application\libraries\MPDF57\examples\example34_invoice_example.php:274: include("../mpdf.php");
+application\libraries\MPDF57\examples\example35_watermarks.php:24: include("../mpdf.php");
+application\libraries\MPDF57\examples\example36_annotations_and_Attached_files.php:18: include("../mpdf.php");
+application\libraries\MPDF57\examples\example37_barcodes.php:107: <td>UPC-E barcode. Requires the UPC-A code to be entered as above (e.g. 042100005264 to give 425261). NB mPDF will die with an error message if the code is not valid, as only some UPC-A codes can be converted into valid UPC-E codes. UPC-E doesn\'t have a check digit encoded explicity, rather the check digit is encoded in the parity of the other six characters. The check digit that is encoded is the check digit from the original UPC-A barcode.</td>
+application\libraries\MPDF57\examples\example37_barcodes.php:429: include("../mpdf.php");
+application\libraries\MPDF57\examples\example38_dot_tab.php:31: include("../mpdf.php");
+application\libraries\MPDF57\examples\example39_PDFA_compliance.php:13: include("../mpdf.php");
+application\libraries\MPDF57\examples\example40_MPDFI_thumbnails.php:3: include("../mpdf.php");
+application\libraries\MPDF57\examples\example41_MPDFI_template.php:3: include("../mpdf.php");
+application\libraries\MPDF57\examples\example42_MPDFI_templatedoc.php:3: include("../mpdf.php");
+application\libraries\MPDF57\examples\example43_MPDFI_booklet.php:35: include("../mpdf.php");
+application\libraries\MPDF57\examples\example44_MPDFI_yearbook.php:4: include("../mpdf.php");
+application\libraries\MPDF57\examples\example46_progress_bars_simple.php:1630: include("../mpdf.php");
+application\libraries\MPDF57\examples\example47_progress_bars_simple_custom.php:1634: include("../mpdf.php");
+application\libraries\MPDF57\examples\example48_progress_bars_advanced.php:1633: include("../mpdf.php");
+application\libraries\MPDF57\examples\example49_changelog.php:7: include("../mpdf.php");
+application\libraries\MPDF57\examples\example50_new_mPDF_3_features.php:1857: include("../mpdf.php");
+application\libraries\MPDF57\examples\example51_new_mPDF_4_features.php:335: <td>UPC-E barcode. Requires the UPC-A code to be entered as above (e.g. 042100005264 to give 425261). NB mPDF will die with an error message if the code is not valid, as only some UPC-A codes can be converted into valid UPC-E codes. UPC-E doesn\'t have a check digit encoded explicity, rather the check digit is encoded in the parity of the other six characters. The check digit that is encoded is the check digit from the original UPC-A barcode.</td>
+application\libraries\MPDF57\examples\example51_new_mPDF_4_features.php:597: include("../mpdf.php");
+application\libraries\MPDF57\examples\example52_new_mPDF_4-2_features.php:457: include("../mpdf.php");
+application\libraries\MPDF57\examples\example53_new_mPDF_v5-0_fonts.php:106: <p style="margin-bottom: 0">mPDF can support some of these languages, but requires specially prepared font files that are unique to mPDF.<br />
+application\libraries\MPDF57\examples\example53_new_mPDF_v5-0_fonts.php:417: include("../mpdf.php");
+application\libraries\MPDF57\examples\example54_new_mPDF_v5-1_features_gradients_and_images.php:4: include("../mpdf.php");
+application\libraries\MPDF57\examples\example55_new_mPDF_v5-1_color_and_other_features.php:4: include("../mpdf.php");
+application\libraries\MPDF57\examples\example56_new_mPDF_v5-1_features_grayscale.php:4: include("../mpdf.php");
+application\libraries\MPDF57\examples\example57_new_mPDF_v5-3_active_forms.php:4: include("../mpdf.php");
+application\libraries\MPDF57\examples\example57_new_mPDF_v5-3_active_forms_b.php:4: include("../mpdf.php");
+application\libraries\MPDF57\examples\example58_new_mPDF_v5-4_features.php:4: include("../mpdf.php");
+application\libraries\MPDF57\examples\example59_new_mPDF_v5-6_features.php:3: include("../mpdf.php");
+application\libraries\MPDF57\examples\example60_new_mPDF_v5-7_features.php:3: include("../mpdf.php");
+application\libraries\MPDF57\examples\example61_new_mPDF_v6-0_features.php:5: include("../mpdf.php");
+application\libraries\MPDF57\examples\example61_new_mPDF_v6-0_features.php:1260: <p>A default stylesheet for Indexes is included in mpdf.css (see note later for more information).</p>
+application\libraries\MPDF57\examples\example61_new_mPDF_v6-0_features.php:1381: <p>This style is included in file mpdf.css (see later).</p>
+application\libraries\MPDF57\examples\example61_new_mPDF_v6-0_features.php:1383: <p>[NB The CSS styles are included in mpdf.css, because the defaultCSS values set in config.php only works on basic elements, and cannot use selectors such as "ol ol".]</p>
+application\libraries\MPDF57\examples\example61_new_mPDF_v6-0_features.php:1586: <p><b>Included fonts</b> - the Indic fonts e.g. ind_bn_001.ttf are no longer required (nor do they work properly with mPDF 6).</p>
+application\libraries\MPDF57\examples\example61_new_mPDF_v6-0_features.php:1730: <p>The following fonts are included with mPDF 6:</p>
+application\libraries\MPDF57\examples\example62_new_mPDF_v6-0_features Multilingual.php:4: include("../mpdf.php");
+application\libraries\MPDF57\examples\example63_new_mPDF_v6-0_features Images.php:5: include("../mpdf.php");
+application\libraries\MPDF57\examples\example_test.php:26: include("../mpdf.php");
+application\libraries\MPDF57\examples\MathJaxProcess.php:6: include("../mpdf.php");
+application\libraries\MPDF57\examples\show_code.php:6: include("../mpdf.php");
+application\libraries\MPDF57\mpdfi\fpdi_pdf_parser.php:229: include_once(_MPDF_PATH.'mpdfi/filters/FilterLZW.php');
+application\libraries\MPDF57\mpdfi\fpdi_pdf_parser.php:235: include_once(_MPDF_PATH.'mpdfi/filters/FilterASCII85.php');
+application\libraries\MPDF57\utils\font_collections.php:26: include("../mpdf.php");
+application\libraries\MPDF57\utils\font_collections.php:37: if (!class_exists('TTFontFile_Analysis', false)) { include(_MPDF_PATH .'classes/ttfontsuni_analysis.php'); }
+application\libraries\MPDF57\utils\font_coverage.php:24: include("../mpdf.php");
+application\libraries\MPDF57\utils\font_coverage.php:40: if (!class_exists('TTFontFile_Analysis', false)) { include(_MPDF_PATH .'classes/ttfontsuni_analysis.php'); }
+application\libraries\MPDF57\utils\font_dump.php:32: include("../mpdf.php");
+application\libraries\MPDF57\utils\font_dump.php:80: include(_MPDF_TTFONTDATAPATH.$font.'.mtx.php');
+application\libraries\MPDF57\utils\font_dump_OTL.php:29: include("../mpdf.php");
+application\libraries\MPDF57\utils\font_dump_OTL.php:174: //include(_MPDF_TTFONTDATAPATH.$fontkey.'.mtx.php');
+application\libraries\MPDF57\utils\font_dump_OTL.php:194: include(_MPDF_PATH .'classes/otl_dump.php');
+application\libraries\MPDF57\utils\font_names.php:26: include("../mpdf.php");
+application\libraries\MPDF57\utils\font_names.php:36: if (!class_exists('TTFontFile_Analysis', false)) { include(_MPDF_PATH .'classes/ttfontsuni_analysis.php'); }
+application\libraries\MPDF57\utils\font_names.php:127: if (!$pdf) echo 'WARNING - Font file '.$fname.' already includes mapped characters in the part of Unicode Private Use Area which mPDF uses for mapping non-indexed Arabic Glyphs "unAGlyphs" (U+F500-U+F7FF)<br />';
+application\libraries\MPDF57\compress.php:51: <p>Select the functions you wish to INCLUDE in your mpdf.php program. When you click generate, a new mpdf.php file will be written to the current directory.</p>
+application\libraries\MPDF57\compress.php:164: include('mpdf.php');
+application\libraries\MPDF57\mpdf.php:55: require_once(_MPDF_PATH.'includes/functions.php');
+application\libraries\MPDF57\mpdf.php:56: require_once(_MPDF_PATH.'config_lang2fonts.php');
+application\libraries\MPDF57\mpdf.php:58: require_once(_MPDF_PATH.'classes/ucdn.php');	// mPDF 6.0
+application\libraries\MPDF57\mpdf.php:61: require_once(_MPDF_PATH.'classes/indic.php');	// mPDF 6.0
+application\libraries\MPDF57\mpdf.php:62: require_once(_MPDF_PATH.'classes/myanmar.php');	// mPDF 6.0
+application\libraries\MPDF57\mpdf.php:63: require_once(_MPDF_PATH.'classes/sea.php');	// mPDF 6.0
+application\libraries\MPDF57\mpdf.php:816: if (!class_exists('grad', false)) { include(_MPDF_PATH.'classes/grad.php'); }
+application\libraries\MPDF57\mpdf.php:820: if (!class_exists('mpdfform', false)) { include(_MPDF_PATH.'classes/mpdfform.php'); }
+application\libraries\MPDF57\mpdf.php:906: if (empty($this->upperCase)) { @include(_MPDF_PATH.'includes/upperCase.php'); }
+application\libraries\MPDF57\mpdf.php:1059: require(_MPDF_PATH.'config.php');	// config data
+application\libraries\MPDF57\mpdf.php:1110: require(_MPDF_PATH.'config_fonts.php');
+application\libraries\MPDF57\mpdf.php:1192: if (!class_exists('cssmgr', false)) { include(_MPDF_PATH .'classes/cssmgr.php'); }
+application\libraries\MPDF57\mpdf.php:3034: function GetStringWidth($s, $addSubset=true, $OTLdata=false, $textvar=0, $includeKashida=false) {	// mPDF 5.7.1
+application\libraries\MPDF57\mpdf.php:3224: if (empty($this->Big5_widths)) { require(_MPDF_PATH . 'includes/CJKdata.php'); }
+application\libraries\MPDF57\mpdf.php:3255: if (file_exists(_MPDF_TTFONTDATAPATH.$fontkey.'.mtx.php')) { include(_MPDF_TTFONTDATAPATH.$fontkey.'.mtx.php'); }
+application\libraries\MPDF57\mpdf.php:3287: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF57\mpdf.php:3430: if (!class_exists('otl', false)) { include(_MPDF_PATH.'classes/otl.php'); }
+application\libraries\MPDF57\mpdf.php:3518: if (empty($this->Big5_widths)) { require(_MPDF_PATH . 'includes/CJKdata.php'); }
+application\libraries\MPDF57\mpdf.php:3660: include(_MPDF_PATH.'font/'.$file);
+application\libraries\MPDF57\mpdf.php:5304: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\MPDF57\mpdf.php:6371: include(_MPDF_PATH.'qrcode/qrcode.class.php');
+application\libraries\MPDF57\mpdf.php:6397: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\MPDF57\mpdf.php:9055: include(_MPDF_TTFONTDATAPATH.$fontkey.'.ps.php');	// sets $originalsize (of repackaged font)
+application\libraries\MPDF57\mpdf.php:9058: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF57\mpdf.php:9148: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF57\mpdf.php:9263: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF57\mpdf.php:9388: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF57\mpdf.php:9432: include(_MPDF_TTFONTDATAPATH.$font['fontkey'].'.cw127.php') ;
+application\libraries\MPDF57\mpdf.php:10456: if (!class_exists('SVG', false)) { include(_MPDF_PATH .'classes/svg.php'); }
+application\libraries\MPDF57\mpdf.php:11007: include_once(_MPDF_PATH.'classes/gif.php');
+application\libraries\MPDF57\mpdf.php:11067: if (!class_exists('bmp', false)) { include(_MPDF_PATH.'classes/bmp.php'); }
+application\libraries\MPDF57\mpdf.php:11084: if (!class_exists('wmf', false)) { include(_MPDF_PATH.'classes/wmf.php'); }
+application\libraries\MPDF57\mpdf.php:11696: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\MPDF57\mpdf.php:11751: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\MPDF57\mpdf.php:13852: include(_MPDF_PATH."patterns/" . $this->SHYlang . ".php");
+application\libraries\MPDF57\mpdf.php:15867: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF57\mpdf.php:15875: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF57\mpdf.php:16464: include(_MPDF_PATH.'classes/meter.php');
+application\libraries\MPDF57\mpdf.php:17447: include(_MPDF_PATH.'classes/barcode.php');
+application\libraries\MPDF57\mpdf.php:17979: include_once(_MPDF_PATH.'graph.php');
+application\libraries\MPDF57\mpdf.php:21154: if (!class_exists('otl', false)) { include(_MPDF_PATH.'classes/otl.php'); }
+application\libraries\MPDF57\mpdf.php:28681: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF57\mpdf.php:28689: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF57\mpdf.php:28741: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF57\mpdf.php:28763: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF57\mpdf.php:29250: require_once(_MPDF_PATH.'collations/'.$indexCollationGroup.'.php');
+application\libraries\MPDF57\mpdf.php:30484: if (!class_exists('otl', false)) { include(_MPDF_PATH.'classes/otl.php'); }
+application\libraries\MPDF57\mpdf.php:30529: @include(_MPDF_PATH.'includes/subs_win-1252.php');
+application\libraries\MPDF57\mpdf.php:30582: include(_MPDF_PATH.'includes/subs_core.php');
+application\libraries\MPDF57\mpdf.php:30751: include(_MPDF_PATH.'includes/subs_core.php');
+application\libraries\MPDF57\mpdf.php:30980: include(_MPDF_PATH.'classes/barcode.php');
+application\libraries\MPDF57\mpdf.php:31277: include(_MPDF_PATH.'classes/barcode.php');
+application\libraries\MPDF57\mpdf.php:31471: include(_MPDF_PATH.'config_script2lang.php');
+application\libraries\MPDF57\mpdf.php:32318: require_once(_MPDF_PATH."mpdfi/pdf_context.php");
+application\libraries\MPDF57\mpdf.php:32319: require_once(_MPDF_PATH."mpdfi/pdf_parser.php");
+application\libraries\MPDF57\mpdf.php:32320: require_once(_MPDF_PATH."mpdfi/fpdi_pdf_parser.php");
+application\libraries\MPDF572\classes\otl.php:72: include(_MPDF_TTFONTDATAPATH.$this->fontkey.'.GDEFdata.php');
+application\libraries\MPDF572\classes\otl.php:274: include_once(_MPDF_TTFONTDATAPATH.$this->mpdf->CurrentFont['fontkey'].'.GSUB.'.$GSUBscriptTag.'.'.$GSUBlangsys.'.php');
+application\libraries\MPDF572\classes\otl.php:292: include(_MPDF_TTFONTDATAPATH.$this->fontkey.'.GSUBdata.php');
+application\libraries\MPDF572\classes\otl.php:959: include(_MPDF_TTFONTDATAPATH.$this->mpdf->CurrentFont['fontkey'].'.GPOSdata.php');
+application\libraries\MPDF572\classes\otl.php:2767: if (!isset($this->lbdicts[$this->shaper]) && file_exists(_MPDF_PATH.'includes/linebrdict'.$this->shaper.'.dat')) { $this->lbdicts[$this->shaper] = file_get_contents(_MPDF_PATH.'includes/linebrdict'.$this->shaper.'.dat'); }
+application\libraries\MPDF572\classes\svg.php:20: // <style> definitions within the SVG code will be recognised if the SVG is included as an inline item within the HTML code passed to mPDF.
+application\libraries\MPDF572\classes\svg.php:3238: include(_MPDF_PATH.'config_script2lang.php');
+application\libraries\MPDF572\classes\ttfontsuni_analysis.php:3: require_once(_MPDF_PATH.'classes/ttfontsuni.php');
+application\libraries\MPDF572\examples\example01_basic.php:174: include("../mpdf.php");
+application\libraries\MPDF572\examples\example02_CSS_styles.php:22: include("../mpdf.php");
+application\libraries\MPDF572\examples\example03_backgrounds_and_borders.php:121: include("../mpdf.php");
+application\libraries\MPDF572\examples\example04_images.php:192: include("../mpdf.php");
+application\libraries\MPDF572\examples\example05_tables.php:996: include("../mpdf.php");
+application\libraries\MPDF572\examples\example06_tables_nested.php:514: include("../mpdf.php");
+application\libraries\MPDF572\examples\example07_tables_borders.php:478: include("../mpdf.php");
+application\libraries\MPDF572\examples\example08_lists.php:135: include("../mpdf.php");
+application\libraries\MPDF572\examples\example09_forms.php:7: include("../mpdf.php");
+application\libraries\MPDF572\examples\example10_floating_and_fixed_position_elements.php:86: include("../mpdf.php");
+application\libraries\MPDF572\examples\example11_overflow_auto.php:64: include("../mpdf.php");
+application\libraries\MPDF572\examples\example12_paging_html.php:74: include("../mpdf.php");
+application\libraries\MPDF572\examples\example13_paging_css.php:74: include("../mpdf.php");
+application\libraries\MPDF572\examples\example14_page_numbers_ToC_Index_Bookmarks.php:84: include("../mpdf.php");
+application\libraries\MPDF572\examples\example15_headers_method_1.php:3: include("../mpdf.php");
+application\libraries\MPDF572\examples\example16_headers_method_2.php:3: include("../mpdf.php");
+application\libraries\MPDF572\examples\example17_headers_method_3.php:43: include("../mpdf.php");
+application\libraries\MPDF572\examples\example18_headers_method_4.php:69: include("../mpdf.php");
+application\libraries\MPDF572\examples\example19_page_sizes.php:23: include("../mpdf.php");
+application\libraries\MPDF572\examples\example20_justify.php:97: include("../mpdf.php");
+application\libraries\MPDF572\examples\example21_hyphenation.php:14: include("../mpdf.php");
+application\libraries\MPDF572\examples\example22_columns.php:29: include("../mpdf.php");
+application\libraries\MPDF572\examples\example23_orientation.php:23: include("../mpdf.php");
+application\libraries\MPDF572\examples\example24_orientation_2.php:138: include("../mpdf.php");
+application\libraries\MPDF572\examples\example26_RTL.php:314: include("../mpdf.php");
+application\libraries\MPDF572\examples\example27_CJK_using_Adobe_fonts.php:65: include("../mpdf.php");
+application\libraries\MPDF572\examples\example28_CJK_using_embedded_fonts.php:65: include("../mpdf.php");
+application\libraries\MPDF572\examples\example29_multilingual_autofont.php:371: include("../mpdf.php");
+application\libraries\MPDF572\examples\example30_arabic.php:369: include("../mpdf.php");
+application\libraries\MPDF572\examples\example32_indic.php:94: include("../mpdf.php");
+application\libraries\MPDF572\examples\example33_unicode_supplementary_planes.php:268: include("../mpdf.php");
+application\libraries\MPDF572\examples\example34_invoice_example.php:274: include("../mpdf.php");
+application\libraries\MPDF572\examples\example35_watermarks.php:24: include("../mpdf.php");
+application\libraries\MPDF572\examples\example36_annotations_and_Attached_files.php:18: include("../mpdf.php");
+application\libraries\MPDF572\examples\example37_barcodes.php:107: <td>UPC-E barcode. Requires the UPC-A code to be entered as above (e.g. 042100005264 to give 425261). NB mPDF will die with an error message if the code is not valid, as only some UPC-A codes can be converted into valid UPC-E codes. UPC-E doesn\'t have a check digit encoded explicity, rather the check digit is encoded in the parity of the other six characters. The check digit that is encoded is the check digit from the original UPC-A barcode.</td>
+application\libraries\MPDF572\examples\example37_barcodes.php:429: include("../mpdf.php");
+application\libraries\MPDF572\examples\example38_dot_tab.php:31: include("../mpdf.php");
+application\libraries\MPDF572\examples\example39_PDFA_compliance.php:13: include("../mpdf.php");
+application\libraries\MPDF572\examples\example40_MPDFI_thumbnails.php:3: include("../mpdf.php");
+application\libraries\MPDF572\examples\example41_MPDFI_template.php:3: include("../mpdf.php");
+application\libraries\MPDF572\examples\example42_MPDFI_templatedoc.php:3: include("../mpdf.php");
+application\libraries\MPDF572\examples\example43_MPDFI_booklet.php:35: include("../mpdf.php");
+application\libraries\MPDF572\examples\example44_MPDFI_yearbook.php:4: include("../mpdf.php");
+application\libraries\MPDF572\examples\example46_progress_bars_simple.php:1630: include("../mpdf.php");
+application\libraries\MPDF572\examples\example47_progress_bars_simple_custom.php:1634: include("../mpdf.php");
+application\libraries\MPDF572\examples\example48_progress_bars_advanced.php:1633: include("../mpdf.php");
+application\libraries\MPDF572\examples\example49_changelog.php:7: include("../mpdf.php");
+application\libraries\MPDF572\examples\example50_new_mPDF_3_features.php:1857: include("../mpdf.php");
+application\libraries\MPDF572\examples\example51_new_mPDF_4_features.php:335: <td>UPC-E barcode. Requires the UPC-A code to be entered as above (e.g. 042100005264 to give 425261). NB mPDF will die with an error message if the code is not valid, as only some UPC-A codes can be converted into valid UPC-E codes. UPC-E doesn\'t have a check digit encoded explicity, rather the check digit is encoded in the parity of the other six characters. The check digit that is encoded is the check digit from the original UPC-A barcode.</td>
+application\libraries\MPDF572\examples\example51_new_mPDF_4_features.php:597: include("../mpdf.php");
+application\libraries\MPDF572\examples\example52_new_mPDF_4-2_features.php:457: include("../mpdf.php");
+application\libraries\MPDF572\examples\example53_new_mPDF_v5-0_fonts.php:106: <p style="margin-bottom: 0">mPDF can support some of these languages, but requires specially prepared font files that are unique to mPDF.<br />
+application\libraries\MPDF572\examples\example53_new_mPDF_v5-0_fonts.php:417: include("../mpdf.php");
+application\libraries\MPDF572\examples\example54_new_mPDF_v5-1_features_gradients_and_images.php:4: include("../mpdf.php");
+application\libraries\MPDF572\examples\example55_new_mPDF_v5-1_color_and_other_features.php:4: include("../mpdf.php");
+application\libraries\MPDF572\examples\example56_new_mPDF_v5-1_features_grayscale.php:4: include("../mpdf.php");
+application\libraries\MPDF572\examples\example57_new_mPDF_v5-3_active_forms.php:4: include("../mpdf.php");
+application\libraries\MPDF572\examples\example57_new_mPDF_v5-3_active_forms_b.php:4: include("../mpdf.php");
+application\libraries\MPDF572\examples\example58_new_mPDF_v5-4_features.php:4: include("../mpdf.php");
+application\libraries\MPDF572\examples\example59_new_mPDF_v5-6_features.php:3: include("../mpdf.php");
+application\libraries\MPDF572\examples\example60_new_mPDF_v5-7_features.php:3: include("../mpdf.php");
+application\libraries\MPDF572\examples\example61_new_mPDF_v6-0_features.php:5: include("../mpdf.php");
+application\libraries\MPDF572\examples\example61_new_mPDF_v6-0_features.php:1260: <p>A default stylesheet for Indexes is included in mpdf.css (see note later for more information).</p>
+application\libraries\MPDF572\examples\example61_new_mPDF_v6-0_features.php:1381: <p>This style is included in file mpdf.css (see later).</p>
+application\libraries\MPDF572\examples\example61_new_mPDF_v6-0_features.php:1383: <p>[NB The CSS styles are included in mpdf.css, because the defaultCSS values set in config.php only works on basic elements, and cannot use selectors such as "ol ol".]</p>
+application\libraries\MPDF572\examples\example61_new_mPDF_v6-0_features.php:1586: <p><b>Included fonts</b> - the Indic fonts e.g. ind_bn_001.ttf are no longer required (nor do they work properly with mPDF 6).</p>
+application\libraries\MPDF572\examples\example61_new_mPDF_v6-0_features.php:1730: <p>The following fonts are included with mPDF 6:</p>
+application\libraries\MPDF572\examples\example62_new_mPDF_v6-0_features Multilingual.php:4: include("../mpdf.php");
+application\libraries\MPDF572\examples\example63_new_mPDF_v6-0_features Images.php:5: include("../mpdf.php");
+application\libraries\MPDF572\examples\example_test.php:26: include("../mpdf.php");
+application\libraries\MPDF572\examples\MathJaxProcess.php:6: include("../mpdf.php");
+application\libraries\MPDF572\examples\show_code.php:6: include("../mpdf.php");
+application\libraries\MPDF572\mpdfi\fpdi_pdf_parser.php:229: include_once(_MPDF_PATH.'mpdfi/filters/FilterLZW.php');
+application\libraries\MPDF572\mpdfi\fpdi_pdf_parser.php:235: include_once(_MPDF_PATH.'mpdfi/filters/FilterASCII85.php');
+application\libraries\MPDF572\utils\font_collections.php:26: include("../mpdf.php");
+application\libraries\MPDF572\utils\font_collections.php:37: if (!class_exists('TTFontFile_Analysis', false)) { include(_MPDF_PATH .'classes/ttfontsuni_analysis.php'); }
+application\libraries\MPDF572\utils\font_coverage.php:24: include("../mpdf.php");
+application\libraries\MPDF572\utils\font_coverage.php:40: if (!class_exists('TTFontFile_Analysis', false)) { include(_MPDF_PATH .'classes/ttfontsuni_analysis.php'); }
+application\libraries\MPDF572\utils\font_dump.php:32: include("../mpdf.php");
+application\libraries\MPDF572\utils\font_dump.php:80: include(_MPDF_TTFONTDATAPATH.$font.'.mtx.php');
+application\libraries\MPDF572\utils\font_dump_OTL.php:29: include("../mpdf.php");
+application\libraries\MPDF572\utils\font_dump_OTL.php:174: //include(_MPDF_TTFONTDATAPATH.$fontkey.'.mtx.php');
+application\libraries\MPDF572\utils\font_dump_OTL.php:194: include(_MPDF_PATH .'classes/otl_dump.php');
+application\libraries\MPDF572\utils\font_names.php:26: include("../mpdf.php");
+application\libraries\MPDF572\utils\font_names.php:36: if (!class_exists('TTFontFile_Analysis', false)) { include(_MPDF_PATH .'classes/ttfontsuni_analysis.php'); }
+application\libraries\MPDF572\utils\font_names.php:127: if (!$pdf) echo 'WARNING - Font file '.$fname.' already includes mapped characters in the part of Unicode Private Use Area which mPDF uses for mapping non-indexed Arabic Glyphs "unAGlyphs" (U+F500-U+F7FF)<br />';
+application\libraries\MPDF572\compress.php:51: <p>Select the functions you wish to INCLUDE in your mpdf.php program. When you click generate, a new mpdf.php file will be written to the current directory.</p>
+application\libraries\MPDF572\compress.php:164: include('mpdf.php');
+application\libraries\MPDF572\mpdf.php:55: require_once(_MPDF_PATH.'includes/functions.php');
+application\libraries\MPDF572\mpdf.php:56: require_once(_MPDF_PATH.'config_lang2fonts.php');
+application\libraries\MPDF572\mpdf.php:58: require_once(_MPDF_PATH.'classes/ucdn.php');	// mPDF 6.0
+application\libraries\MPDF572\mpdf.php:61: require_once(_MPDF_PATH.'classes/indic.php');	// mPDF 6.0
+application\libraries\MPDF572\mpdf.php:62: require_once(_MPDF_PATH.'classes/myanmar.php');	// mPDF 6.0
+application\libraries\MPDF572\mpdf.php:63: require_once(_MPDF_PATH.'classes/sea.php');	// mPDF 6.0
+application\libraries\MPDF572\mpdf.php:816: if (!class_exists('grad', false)) { include(_MPDF_PATH.'classes/grad.php'); }
+application\libraries\MPDF572\mpdf.php:820: if (!class_exists('mpdfform', false)) { include(_MPDF_PATH.'classes/mpdfform.php'); }
+application\libraries\MPDF572\mpdf.php:906: if (empty($this->upperCase)) { @include(_MPDF_PATH.'includes/upperCase.php'); }
+application\libraries\MPDF572\mpdf.php:1059: require(_MPDF_PATH.'config.php');	// config data
+application\libraries\MPDF572\mpdf.php:1110: require(_MPDF_PATH.'config_fonts.php');
+application\libraries\MPDF572\mpdf.php:1192: if (!class_exists('cssmgr', false)) { include(_MPDF_PATH .'classes/cssmgr.php'); }
+application\libraries\MPDF572\mpdf.php:3034: function GetStringWidth($s, $addSubset=true, $OTLdata=false, $textvar=0, $includeKashida=false) {	// mPDF 5.7.1
+application\libraries\MPDF572\mpdf.php:3224: if (empty($this->Big5_widths)) { require(_MPDF_PATH . 'includes/CJKdata.php'); }
+application\libraries\MPDF572\mpdf.php:3255: if (file_exists(_MPDF_TTFONTDATAPATH.$fontkey.'.mtx.php')) { include(_MPDF_TTFONTDATAPATH.$fontkey.'.mtx.php'); }
+application\libraries\MPDF572\mpdf.php:3287: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF572\mpdf.php:3430: if (!class_exists('otl', false)) { include(_MPDF_PATH.'classes/otl.php'); }
+application\libraries\MPDF572\mpdf.php:3518: if (empty($this->Big5_widths)) { require(_MPDF_PATH . 'includes/CJKdata.php'); }
+application\libraries\MPDF572\mpdf.php:3660: include(_MPDF_PATH.'font/'.$file);
+application\libraries\MPDF572\mpdf.php:5304: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\MPDF572\mpdf.php:6371: include(_MPDF_PATH.'qrcode/qrcode.class.php');
+application\libraries\MPDF572\mpdf.php:6397: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\MPDF572\mpdf.php:9055: include(_MPDF_TTFONTDATAPATH.$fontkey.'.ps.php');	// sets $originalsize (of repackaged font)
+application\libraries\MPDF572\mpdf.php:9058: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF572\mpdf.php:9148: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF572\mpdf.php:9263: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF572\mpdf.php:9388: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF572\mpdf.php:9432: include(_MPDF_TTFONTDATAPATH.$font['fontkey'].'.cw127.php') ;
+application\libraries\MPDF572\mpdf.php:10456: if (!class_exists('SVG', false)) { include(_MPDF_PATH .'classes/svg.php'); }
+application\libraries\MPDF572\mpdf.php:11007: include_once(_MPDF_PATH.'classes/gif.php');
+application\libraries\MPDF572\mpdf.php:11067: if (!class_exists('bmp', false)) { include(_MPDF_PATH.'classes/bmp.php'); }
+application\libraries\MPDF572\mpdf.php:11084: if (!class_exists('wmf', false)) { include(_MPDF_PATH.'classes/wmf.php'); }
+application\libraries\MPDF572\mpdf.php:11696: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\MPDF572\mpdf.php:11751: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\MPDF572\mpdf.php:13852: include(_MPDF_PATH."patterns/" . $this->SHYlang . ".php");
+application\libraries\MPDF572\mpdf.php:15867: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF572\mpdf.php:15875: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF572\mpdf.php:16464: include(_MPDF_PATH.'classes/meter.php');
+application\libraries\MPDF572\mpdf.php:17447: include(_MPDF_PATH.'classes/barcode.php');
+application\libraries\MPDF572\mpdf.php:17979: include_once(_MPDF_PATH.'graph.php');
+application\libraries\MPDF572\mpdf.php:21154: if (!class_exists('otl', false)) { include(_MPDF_PATH.'classes/otl.php'); }
+application\libraries\MPDF572\mpdf.php:28681: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF572\mpdf.php:28689: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF572\mpdf.php:28741: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF572\mpdf.php:28763: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF572\mpdf.php:29250: require_once(_MPDF_PATH.'collations/'.$indexCollationGroup.'.php');
+application\libraries\MPDF572\mpdf.php:30484: if (!class_exists('otl', false)) { include(_MPDF_PATH.'classes/otl.php'); }
+application\libraries\MPDF572\mpdf.php:30529: @include(_MPDF_PATH.'includes/subs_win-1252.php');
+application\libraries\MPDF572\mpdf.php:30582: include(_MPDF_PATH.'includes/subs_core.php');
+application\libraries\MPDF572\mpdf.php:30751: include(_MPDF_PATH.'includes/subs_core.php');
+application\libraries\MPDF572\mpdf.php:30980: include(_MPDF_PATH.'classes/barcode.php');
+application\libraries\MPDF572\mpdf.php:31277: include(_MPDF_PATH.'classes/barcode.php');
+application\libraries\MPDF572\mpdf.php:31471: include(_MPDF_PATH.'config_script2lang.php');
+application\libraries\MPDF572\mpdf.php:32318: require_once(_MPDF_PATH."mpdfi/pdf_context.php");
+application\libraries\MPDF572\mpdf.php:32319: require_once(_MPDF_PATH."mpdfi/pdf_parser.php");
+application\libraries\MPDF572\mpdf.php:32320: require_once(_MPDF_PATH."mpdfi/fpdi_pdf_parser.php");
+application\libraries\MPDF57xxx\classes\otl.php:72: include(_MPDF_TTFONTDATAPATH.$this->fontkey.'.GDEFdata.php');
+application\libraries\MPDF57xxx\classes\otl.php:274: include_once(_MPDF_TTFONTDATAPATH.$this->mpdf->CurrentFont['fontkey'].'.GSUB.'.$GSUBscriptTag.'.'.$GSUBlangsys.'.php');
+application\libraries\MPDF57xxx\classes\otl.php:292: include(_MPDF_TTFONTDATAPATH.$this->fontkey.'.GSUBdata.php');
+application\libraries\MPDF57xxx\classes\otl.php:959: include(_MPDF_TTFONTDATAPATH.$this->mpdf->CurrentFont['fontkey'].'.GPOSdata.php');
+application\libraries\MPDF57xxx\classes\otl.php:2767: if (!isset($this->lbdicts[$this->shaper]) && file_exists(_MPDF_PATH.'includes/linebrdict'.$this->shaper.'.dat')) { $this->lbdicts[$this->shaper] = file_get_contents(_MPDF_PATH.'includes/linebrdict'.$this->shaper.'.dat'); }
+application\libraries\MPDF57xxx\classes\svg.php:20: // <style> definitions within the SVG code will be recognised if the SVG is included as an inline item within the HTML code passed to mPDF.
+application\libraries\MPDF57xxx\classes\svg.php:3238: include(_MPDF_PATH.'config_script2lang.php');
+application\libraries\MPDF57xxx\classes\ttfontsuni_analysis.php:3: require_once(_MPDF_PATH.'classes/ttfontsuni.php');
+application\libraries\MPDF57xxx\examples\example01_basic.php:174: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example02_CSS_styles.php:22: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example03_backgrounds_and_borders.php:121: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example04_images.php:192: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example05_tables.php:996: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example06_tables_nested.php:514: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example07_tables_borders.php:478: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example08_lists.php:135: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example09_forms.php:7: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example10_floating_and_fixed_position_elements.php:86: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example11_overflow_auto.php:64: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example12_paging_html.php:74: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example13_paging_css.php:74: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example14_page_numbers_ToC_Index_Bookmarks.php:84: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example15_headers_method_1.php:3: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example16_headers_method_2.php:3: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example17_headers_method_3.php:43: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example18_headers_method_4.php:69: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example19_page_sizes.php:23: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example20_justify.php:97: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example21_hyphenation.php:14: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example22_columns.php:29: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example23_orientation.php:23: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example24_orientation_2.php:138: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example26_RTL.php:314: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example27_CJK_using_Adobe_fonts.php:65: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example28_CJK_using_embedded_fonts.php:65: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example29_multilingual_autofont.php:371: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example30_arabic.php:369: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example32_indic.php:94: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example33_unicode_supplementary_planes.php:268: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example34_invoice_example.php:274: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example35_watermarks.php:24: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example36_annotations_and_Attached_files.php:18: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example37_barcodes.php:107: <td>UPC-E barcode. Requires the UPC-A code to be entered as above (e.g. 042100005264 to give 425261). NB mPDF will die with an error message if the code is not valid, as only some UPC-A codes can be converted into valid UPC-E codes. UPC-E doesn\'t have a check digit encoded explicity, rather the check digit is encoded in the parity of the other six characters. The check digit that is encoded is the check digit from the original UPC-A barcode.</td>
+application\libraries\MPDF57xxx\examples\example37_barcodes.php:429: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example38_dot_tab.php:31: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example39_PDFA_compliance.php:13: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example40_MPDFI_thumbnails.php:3: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example41_MPDFI_template.php:3: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example42_MPDFI_templatedoc.php:3: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example43_MPDFI_booklet.php:35: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example44_MPDFI_yearbook.php:4: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example46_progress_bars_simple.php:1630: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example47_progress_bars_simple_custom.php:1634: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example48_progress_bars_advanced.php:1633: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example49_changelog.php:7: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example50_new_mPDF_3_features.php:1857: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example51_new_mPDF_4_features.php:335: <td>UPC-E barcode. Requires the UPC-A code to be entered as above (e.g. 042100005264 to give 425261). NB mPDF will die with an error message if the code is not valid, as only some UPC-A codes can be converted into valid UPC-E codes. UPC-E doesn\'t have a check digit encoded explicity, rather the check digit is encoded in the parity of the other six characters. The check digit that is encoded is the check digit from the original UPC-A barcode.</td>
+application\libraries\MPDF57xxx\examples\example51_new_mPDF_4_features.php:597: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example52_new_mPDF_4-2_features.php:457: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example53_new_mPDF_v5-0_fonts.php:106: <p style="margin-bottom: 0">mPDF can support some of these languages, but requires specially prepared font files that are unique to mPDF.<br />
+application\libraries\MPDF57xxx\examples\example53_new_mPDF_v5-0_fonts.php:417: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example54_new_mPDF_v5-1_features_gradients_and_images.php:4: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example55_new_mPDF_v5-1_color_and_other_features.php:4: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example56_new_mPDF_v5-1_features_grayscale.php:4: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example57_new_mPDF_v5-3_active_forms.php:4: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example57_new_mPDF_v5-3_active_forms_b.php:4: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example58_new_mPDF_v5-4_features.php:4: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example59_new_mPDF_v5-6_features.php:3: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example60_new_mPDF_v5-7_features.php:3: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example61_new_mPDF_v6-0_features.php:5: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example61_new_mPDF_v6-0_features.php:1260: <p>A default stylesheet for Indexes is included in mpdf.css (see note later for more information).</p>
+application\libraries\MPDF57xxx\examples\example61_new_mPDF_v6-0_features.php:1381: <p>This style is included in file mpdf.css (see later).</p>
+application\libraries\MPDF57xxx\examples\example61_new_mPDF_v6-0_features.php:1383: <p>[NB The CSS styles are included in mpdf.css, because the defaultCSS values set in config.php only works on basic elements, and cannot use selectors such as "ol ol".]</p>
+application\libraries\MPDF57xxx\examples\example61_new_mPDF_v6-0_features.php:1586: <p><b>Included fonts</b> - the Indic fonts e.g. ind_bn_001.ttf are no longer required (nor do they work properly with mPDF 6).</p>
+application\libraries\MPDF57xxx\examples\example61_new_mPDF_v6-0_features.php:1730: <p>The following fonts are included with mPDF 6:</p>
+application\libraries\MPDF57xxx\examples\example62_new_mPDF_v6-0_features Multilingual.php:4: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example63_new_mPDF_v6-0_features Images.php:5: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\example_test.php:26: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\MathJaxProcess.php:6: include("../mpdf.php");
+application\libraries\MPDF57xxx\examples\show_code.php:6: include("../mpdf.php");
+application\libraries\MPDF57xxx\mpdfi\fpdi_pdf_parser.php:229: include_once(_MPDF_PATH.'mpdfi/filters/FilterLZW.php');
+application\libraries\MPDF57xxx\mpdfi\fpdi_pdf_parser.php:235: include_once(_MPDF_PATH.'mpdfi/filters/FilterASCII85.php');
+application\libraries\MPDF57xxx\utils\font_collections.php:26: include("../mpdf.php");
+application\libraries\MPDF57xxx\utils\font_collections.php:37: if (!class_exists('TTFontFile_Analysis', false)) { include(_MPDF_PATH .'classes/ttfontsuni_analysis.php'); }
+application\libraries\MPDF57xxx\utils\font_coverage.php:24: include("../mpdf.php");
+application\libraries\MPDF57xxx\utils\font_coverage.php:40: if (!class_exists('TTFontFile_Analysis', false)) { include(_MPDF_PATH .'classes/ttfontsuni_analysis.php'); }
+application\libraries\MPDF57xxx\utils\font_dump.php:32: include("../mpdf.php");
+application\libraries\MPDF57xxx\utils\font_dump.php:80: include(_MPDF_TTFONTDATAPATH.$font.'.mtx.php');
+application\libraries\MPDF57xxx\utils\font_dump_OTL.php:29: include("../mpdf.php");
+application\libraries\MPDF57xxx\utils\font_dump_OTL.php:174: //include(_MPDF_TTFONTDATAPATH.$fontkey.'.mtx.php');
+application\libraries\MPDF57xxx\utils\font_dump_OTL.php:194: include(_MPDF_PATH .'classes/otl_dump.php');
+application\libraries\MPDF57xxx\utils\font_names.php:26: include("../mpdf.php");
+application\libraries\MPDF57xxx\utils\font_names.php:36: if (!class_exists('TTFontFile_Analysis', false)) { include(_MPDF_PATH .'classes/ttfontsuni_analysis.php'); }
+application\libraries\MPDF57xxx\utils\font_names.php:127: if (!$pdf) echo 'WARNING - Font file '.$fname.' already includes mapped characters in the part of Unicode Private Use Area which mPDF uses for mapping non-indexed Arabic Glyphs "unAGlyphs" (U+F500-U+F7FF)<br />';
+application\libraries\MPDF57xxx\compress.php:51: <p>Select the functions you wish to INCLUDE in your mpdf.php program. When you click generate, a new mpdf.php file will be written to the current directory.</p>
+application\libraries\MPDF57xxx\compress.php:164: include('mpdf.php');
+application\libraries\MPDF57xxx\mpdf.php:55: require_once(_MPDF_PATH.'includes/functions.php');
+application\libraries\MPDF57xxx\mpdf.php:56: require_once(_MPDF_PATH.'config_lang2fonts.php');
+application\libraries\MPDF57xxx\mpdf.php:58: require_once(_MPDF_PATH.'classes/ucdn.php');	// mPDF 6.0
+application\libraries\MPDF57xxx\mpdf.php:61: require_once(_MPDF_PATH.'classes/indic.php');	// mPDF 6.0
+application\libraries\MPDF57xxx\mpdf.php:62: require_once(_MPDF_PATH.'classes/myanmar.php');	// mPDF 6.0
+application\libraries\MPDF57xxx\mpdf.php:63: require_once(_MPDF_PATH.'classes/sea.php');	// mPDF 6.0
+application\libraries\MPDF57xxx\mpdf.php:816: if (!class_exists('grad', false)) { include(_MPDF_PATH.'classes/grad.php'); }
+application\libraries\MPDF57xxx\mpdf.php:820: if (!class_exists('mpdfform', false)) { include(_MPDF_PATH.'classes/mpdfform.php'); }
+application\libraries\MPDF57xxx\mpdf.php:906: if (empty($this->upperCase)) { @include(_MPDF_PATH.'includes/upperCase.php'); }
+application\libraries\MPDF57xxx\mpdf.php:1059: require(_MPDF_PATH.'config.php');	// config data
+application\libraries\MPDF57xxx\mpdf.php:1110: require(_MPDF_PATH.'config_fonts.php');
+application\libraries\MPDF57xxx\mpdf.php:1192: if (!class_exists('cssmgr', false)) { include(_MPDF_PATH .'classes/cssmgr.php'); }
+application\libraries\MPDF57xxx\mpdf.php:3034: function GetStringWidth($s, $addSubset=true, $OTLdata=false, $textvar=0, $includeKashida=false) {	// mPDF 5.7.1
+application\libraries\MPDF57xxx\mpdf.php:3224: if (empty($this->Big5_widths)) { require(_MPDF_PATH . 'includes/CJKdata.php'); }
+application\libraries\MPDF57xxx\mpdf.php:3255: if (file_exists(_MPDF_TTFONTDATAPATH.$fontkey.'.mtx.php')) { include(_MPDF_TTFONTDATAPATH.$fontkey.'.mtx.php'); }
+application\libraries\MPDF57xxx\mpdf.php:3287: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF57xxx\mpdf.php:3430: if (!class_exists('otl', false)) { include(_MPDF_PATH.'classes/otl.php'); }
+application\libraries\MPDF57xxx\mpdf.php:3518: if (empty($this->Big5_widths)) { require(_MPDF_PATH . 'includes/CJKdata.php'); }
+application\libraries\MPDF57xxx\mpdf.php:3660: include(_MPDF_PATH.'font/'.$file);
+application\libraries\MPDF57xxx\mpdf.php:5304: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\MPDF57xxx\mpdf.php:6371: include(_MPDF_PATH.'qrcode/qrcode.class.php');
+application\libraries\MPDF57xxx\mpdf.php:6397: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\MPDF57xxx\mpdf.php:9055: include(_MPDF_TTFONTDATAPATH.$fontkey.'.ps.php');	// sets $originalsize (of repackaged font)
+application\libraries\MPDF57xxx\mpdf.php:9058: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF57xxx\mpdf.php:9148: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF57xxx\mpdf.php:9263: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF57xxx\mpdf.php:9388: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\MPDF57xxx\mpdf.php:9432: include(_MPDF_TTFONTDATAPATH.$font['fontkey'].'.cw127.php') ;
+application\libraries\MPDF57xxx\mpdf.php:10456: if (!class_exists('SVG', false)) { include(_MPDF_PATH .'classes/svg.php'); }
+application\libraries\MPDF57xxx\mpdf.php:11007: include_once(_MPDF_PATH.'classes/gif.php');
+application\libraries\MPDF57xxx\mpdf.php:11067: if (!class_exists('bmp', false)) { include(_MPDF_PATH.'classes/bmp.php'); }
+application\libraries\MPDF57xxx\mpdf.php:11084: if (!class_exists('wmf', false)) { include(_MPDF_PATH.'classes/wmf.php'); }
+application\libraries\MPDF57xxx\mpdf.php:11696: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\MPDF57xxx\mpdf.php:11751: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\MPDF57xxx\mpdf.php:13852: include(_MPDF_PATH."patterns/" . $this->SHYlang . ".php");
+application\libraries\MPDF57xxx\mpdf.php:15867: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF57xxx\mpdf.php:15875: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF57xxx\mpdf.php:16464: include(_MPDF_PATH.'classes/meter.php');
+application\libraries\MPDF57xxx\mpdf.php:17447: include(_MPDF_PATH.'classes/barcode.php');
+application\libraries\MPDF57xxx\mpdf.php:17979: include_once(_MPDF_PATH.'graph.php');
+application\libraries\MPDF57xxx\mpdf.php:21154: if (!class_exists('otl', false)) { include(_MPDF_PATH.'classes/otl.php'); }
+application\libraries\MPDF57xxx\mpdf.php:28681: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF57xxx\mpdf.php:28689: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF57xxx\mpdf.php:28741: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF57xxx\mpdf.php:28763: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\MPDF57xxx\mpdf.php:29250: require_once(_MPDF_PATH.'collations/'.$indexCollationGroup.'.php');
+application\libraries\MPDF57xxx\mpdf.php:30484: if (!class_exists('otl', false)) { include(_MPDF_PATH.'classes/otl.php'); }
+application\libraries\MPDF57xxx\mpdf.php:30529: @include(_MPDF_PATH.'includes/subs_win-1252.php');
+application\libraries\MPDF57xxx\mpdf.php:30582: include(_MPDF_PATH.'includes/subs_core.php');
+application\libraries\MPDF57xxx\mpdf.php:30751: include(_MPDF_PATH.'includes/subs_core.php');
+application\libraries\MPDF57xxx\mpdf.php:30980: include(_MPDF_PATH.'classes/barcode.php');
+application\libraries\MPDF57xxx\mpdf.php:31277: include(_MPDF_PATH.'classes/barcode.php');
+application\libraries\MPDF57xxx\mpdf.php:31471: include(_MPDF_PATH.'config_script2lang.php');
+application\libraries\MPDF57xxx\mpdf.php:32318: require_once(_MPDF_PATH."mpdfi/pdf_context.php");
+application\libraries\MPDF57xxx\mpdf.php:32319: require_once(_MPDF_PATH."mpdfi/pdf_parser.php");
+application\libraries\MPDF57xxx\mpdf.php:32320: require_once(_MPDF_PATH."mpdfi/fpdi_pdf_parser.php");
+application\libraries\MPDF717\vendor\mpdf\mpdf\src\Config\ConfigVariables.php:426: // <style> definitions within the SVG code will be recognised if the SVG is included as an inline item within the HTML code passed to mPDF.
+application\libraries\MPDF717\vendor\mpdf\mpdf\src\Hyphenator.php:164: $patterns = require __DIR__ . '/../data/patterns/' . $this->mpdf->SHYlang . '.php';
+application\libraries\PHPExcel\Writer\PDF\DomPDF.php:3: /**  Require DomPDF library */
+application\libraries\PHPExcel\Writer\PDF\mPDF.php:3: /**  Require mPDF library */
+application\libraries\PHPExcel_NEW\Classes\PHPExcel\Writer\PDF\DomPDF.php:29: /**  Require DomPDF library */
+application\libraries\PHPExcel_NEW\Classes\PHPExcel\Writer\PDF\mPDF.php:29: /**  Require mPDF library */
+application\libraries\Mpdf.php:38: require_once(_MPDF_PATH.'includes/functions.php');
+application\libraries\Mpdf.php:39: require_once(_MPDF_PATH.'config_cp.php');
+application\libraries\Mpdf.php:829: if (!class_exists('grad', false)) { include(_MPDF_PATH.'classes/grad.php'); }
+application\libraries\Mpdf.php:833: if (!class_exists('form', false)) { include(_MPDF_PATH.'classes/form.php'); }
+application\libraries\Mpdf.php:1083: require(_MPDF_PATH.'config.php');	// config data
+application\libraries\Mpdf.php:1134: require(_MPDF_PATH.'config_fonts.php');
+application\libraries\Mpdf.php:1217: if (!class_exists('cssmgr', false)) { include(_MPDF_PATH .'classes/cssmgr.php'); }
+application\libraries\Mpdf.php:2995: if (empty($this->Big5_widths)) { require(_MPDF_PATH . 'includes/CJKdata.php'); }
+application\libraries\Mpdf.php:3017: @include(_MPDF_TTFONTDATAPATH.$fontkey.'.mtx.php');
+application\libraries\Mpdf.php:3050: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\Mpdf.php:3193: if (empty($this->upperCase)) { @include(_MPDF_PATH.'includes/upperCase.php'); }
+application\libraries\Mpdf.php:3211: if (empty($this->Big5_widths)) { require(_MPDF_PATH . 'includes/CJKdata.php'); }
+application\libraries\Mpdf.php:3353: include(_MPDF_PATH.'font/'.$file);
+application\libraries\Mpdf.php:4447: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\Mpdf.php:5552: include(_MPDF_PATH.'qrcode/qrcode.class.php');
+application\libraries\Mpdf.php:5578: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\Mpdf.php:8279: include(_MPDF_TTFONTDATAPATH.$fontkey.'.ps.php');	// sets $originalsize (of repackaged font)
+application\libraries\Mpdf.php:8282: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\Mpdf.php:8372: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\Mpdf.php:8478: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\Mpdf.php:8603: if (!class_exists('TTFontFile', false)) { include(_MPDF_PATH .'classes/ttfontsuni.php'); }
+application\libraries\Mpdf.php:8647: include(_MPDF_TTFONTDATAPATH.$font['fontkey'].'.cw127.php') ;
+application\libraries\Mpdf.php:9721: if (!class_exists('SVG', false)) { include(_MPDF_PATH .'classes/svg.php'); }
+application\libraries\Mpdf.php:10080: include_once(_MPDF_PATH.'classes/gif.php');
+application\libraries\Mpdf.php:10139: if (!class_exists('bmp', false)) { include(_MPDF_PATH.'classes/bmp.php'); }
+application\libraries\Mpdf.php:10155: if (!class_exists('wmf', false)) { include(_MPDF_PATH.'classes/wmf.php'); }
+application\libraries\Mpdf.php:10680: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\Mpdf.php:10735: if (!class_exists('directw', false)) { include(_MPDF_PATH.'classes/directw.php'); }
+application\libraries\Mpdf.php:12698: include(_MPDF_PATH."patterns/" . $this->SHYlang . ".php");
+application\libraries\Mpdf.php:14724: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\Mpdf.php:14732: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\Mpdf.php:15275: include(_MPDF_PATH.'classes/meter.php');
+application\libraries\Mpdf.php:16095: include(_MPDF_PATH.'classes/barcode.php');
+application\libraries\Mpdf.php:16624: include_once(_MPDF_PATH.'graph.php');
+application\libraries\Mpdf.php:22465: if ($this->S && empty($this->upperCase)) { @include(_MPDF_PATH.'includes/upperCase.php'); }
+application\libraries\Mpdf.php:28034: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\Mpdf.php:28042: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\Mpdf.php:28094: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\Mpdf.php:28123: if (!class_exists('tocontents', false)) { include(_MPDF_PATH.'classes/tocontents.php'); }
+application\libraries\Mpdf.php:30278: @include(_MPDF_PATH.'includes/subs_win-1252.php');
+application\libraries\Mpdf.php:30329: include(_MPDF_PATH.'includes/subs_core.php');
+application\libraries\Mpdf.php:30496: include(_MPDF_PATH.'includes/subs_core.php');
+application\libraries\Mpdf.php:30727: include(_MPDF_PATH.'classes/barcode.php');
+application\libraries\Mpdf.php:31026: include(_MPDF_PATH.'classes/barcode.php');
+application\libraries\Mpdf.php:31191: if (!class_exists('indic', false)) { include(_MPDF_PATH.'classes/indic.php'); }
+application\libraries\Mpdf.php:32334: require_once(_MPDF_PATH."mpdfi/pdf_context.php");
+application\libraries\Mpdf.php:32335: require_once(_MPDF_PATH."mpdfi/pdf_parser.php");
+application\libraries\Mpdf.php:32336: require_once(_MPDF_PATH."mpdfi/fpdi_pdf_parser.php");
+application\modules\incoming\controllers\Incoming.php:1557: // include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\incomingold3\controllers\Incoming.php:1214: // include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\incoming_asset\views\print_incoming_assets.php:4: // include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\incoming_asset\views\print_incoming_assets.php:5: // // require_once(APPPATH.'libraries/MPDF57/mpdf.php');
+application\modules\incoming_departemen\views\print_incoming_dept.php:4: //include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\incoming_departemen\views\print_incoming_dept.php:5: // require_once('assets/mpdf/mpdf.php');
+application\modules\incoming_stok\views\print_incoming_stok.php:4: include "application/libraries/MPDF57/mpdf.php";
+application\modules\logs\log-2017-02-01.php:788: ERROR - 2017-02-01 17:44:14 --> Severity: Warning --> include(../mpdf.php): failed to open stream: No such file or directory C:\xampp\htdocs\labgit\inventory\application\modules\penerimaan\views\print.php 478
+application\modules\logs\log-2017-02-01.php:789: ERROR - 2017-02-01 17:44:14 --> Severity: Warning --> include(): Failed opening '../mpdf.php' for inclusion (include_path='.;C:\xampp\php\PEAR') C:\xampp\htdocs\labgit\inventory\application\modules\penerimaan\views\print.php 478
+application\modules\metode_pembelian\views\print_request.php:3: //	include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\metode_pembelian\views\print_request.php:4: require_once(APPPATH.'libraries/MPDF57/mpdf.php');
+application\modules\outgoing_stok\views\print_spk.php:4: include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\outgoing_stok\views\print_spk_confirm.php:4: include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\outgoing_stok\views\print_spk_request.php:4: include "application/libraries/MPDF57/mpdf.php";
+application\modules\outgoing_stok_atk\views\print_spk.php:4: include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\outgoing_stok_atk\views\print_spk_confirm.php:4: include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\outgoing_stok_atk\views\print_spk_request.php:4: include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\outgoing_stok_hrga\views\print_spk.php:4: include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\outgoing_stok_hrga\views\print_spk_confirm.php:4: include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\outgoing_stok_hrga\views\print_spk_request.php:4: include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\pembayaran\controllers\Pembayaran.php:664: // include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\penerimaan\controllers\Penerimaan.php:699: // include $sroot."/application/libraries/MPDF57/mpdf.php";
+application\modules\purchase_order\views\print3.php:4: include $sroot."/metalsindo/application/libraries/MPDF57/mpdf.php";
+application\modules\purchase_order_non_material\views\print3.php:4: include $sroot."/metalsindo/application/libraries/MPDF57/mpdf.php";

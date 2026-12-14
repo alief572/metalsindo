@@ -667,20 +667,18 @@ class Non_rutin extends Admin_Controller
 
 		$today = date('l, d F Y [H:i:s]');
 
-		$this->load->library(array('Mpdf'));
-		$mpdf = new mPDF('', '', '', '', '', '', '', '', '', '');
-		$mpdf->SetImportUse();
-		$mpdf->RestartDocTemplate();
+		// mPDF 8 (Composer) via wrapper; mPDF 5 lama tidak kompatibel dengan PHP 8
+		$this->load->library('Mpdf8');
+		$mpdf = new Mpdf8('utf-8', 'A4-L');
 		$show = $this->template->load_view('print_pengajuan_non_rutin', $data);
-		$this->mpdf->AddPage('L', 'A4', 'en');
 		$footer = 'Printed by : ' . ucfirst(strtolower($this->auth->user_name())) . ', ' . $today . ' / ' . $kode_trans . '';
 		// $mpdf->SetWatermarkText('ORI Group');
 		$mpdf->showWatermarkText = true;
 		$mpdf->SetTitle($kode_trans . "/" . date('ymdhis'));
-		$mpdf->AddPage();
+		$mpdf->AddPage('L');
 		$mpdf->SetFooter($footer);
-		$this->mpdf->WriteHTML($show);
-		$this->mpdf->Output('tanda terima rutin ' . $kode_trans . '/' . date('ymdhis') . '.pdf', 'D');
+		$mpdf->WriteHTML($show);
+		$mpdf->Output('tanda terima rutin ' . $kode_trans . '/' . date('ymdhis') . '.pdf', 'D');
 
 		// $this->load->view('print_pengajuan_non_rutin', $data);
 		// $html = ob_get_contents();
