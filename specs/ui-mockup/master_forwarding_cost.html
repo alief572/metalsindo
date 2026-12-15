@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Master Forwarding Cost</title>
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+  .bt{display:inline-block;padding:2px 8px;border:1px solid;border-radius:3px;font-weight:700;font-size:12px;text-transform:uppercase}
+  .bt.import{color:#1f6fb2;border-color:#1f6fb2;background:#eaf3fb}
+  .bt.lokal{color:#2e8b57;border-color:#2e8b57;background:#eaf7ef}
+  .ig{display:flex}.ig .ad{border:1px solid #d2d6de;border-right:0;background:#f4f4f4;padding:0 10px;display:flex;align-items:center;font-weight:700}
+  .ig input{flex:1}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/mock.js"></script>
+<script>
+(function () {
+  /* Meniru modul application/modules/master_forwarding_cost (controller, model, view index.php).
+     Satu tarif per tipe (import / lokal); tombol Tambah hilang bila kedua tipe sudah ada; Edit tidak bisa mengganti tipe; Hapus = is_delete 1. */
+  var M = Mock, all = M.seed.fwdcost, esc = M.esc;
+  var page = M.shell({key:'master_forwarding_cost', title:'Master Forwarding Cost', sub:'', module:'master_forwarding_cost'});
+  function rows() { return all.filter(function (r) { return r.is_delete === '0'; }).sort(function (a, b) { return a.tipe < b.tipe ? -1 : 1; }); }
+  function rp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID', {maximumFractionDigits:0}); }
+  function dt(s) { var d = String(s || '').split(/[- :]/); return d.length >= 5 ? d[2] + '-' + d[1] + '-' + d[0] + ' ' + d[3] + ':' + d[4] + ':' + (d[5] || '00') : '-'; }
+  function now() { return new Date().toISOString().slice(0, 19).replace('T', ' '); }
+  function badge(t) { return t === 'lokal' ? '<span class="bt lokal">📍 Lokal</span>' : '<span class="bt import">🚢 Import</span>'; }
+
+  function draw() {
+    var list = rows();
+    page.innerHTML = '<div class="note">Sumber: modul <code>master_forwarding_cost</code>. ROS menghitung <b>Forwarding Cost per material = Value Cost (Rp/Kg) × Kg Unit</b> sesuai tipe PO. Bila tarif tidak ada, form ROS memakai angka tetap di kode (Import 200, Lokal 300).</div>' +
+      '<div class="box primary"><div class="box-header"><h3>🚚 Master Forwarding Cost</h3><span class="pull-right">' +
+      (M.perm.Add && list.length < 2 ? '<button class="btn btn-success btn-sm" id="add">＋ Tambah Forwarding Cost</button>' : '') + '</span></div><div class="box-body">' +
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th width="5%">#</th><th width="15%">Tipe</th><th width="20%">Value Cost (Rp/Kg)</th><th>Remark</th><th width="20%">Last Update</th><th width="15%">Aksi</th></tr></thead><tbody>' +
+      (list.length ? list.map(function (r, i) {
+        return '<tr><td align="center">' + (i + 1) + '</td><td>' + badge(r.tipe) + '</td><td><b>' + rp(r.value_cost) + '</b></td><td>' + esc(r.remark || '-') + '</td>' +
+          '<td><b>' + esc(r.create_by) + '</b><br><small>🕒 ' + dt(r.update_date || r.create_date) + '</small></td><td class="act" align="center">' +
+          (M.perm.Manage ? '<button class="btn btn-sm btn-warning" data-e="' + r.id + '">✎ Edit</button> ' : '') + (M.perm.Delete ? '<button class="btn btn-sm btn-danger" data-d="' + r.id + '">🗑 Hapus</button>' : '') + '</td></tr>';
+      }).join('') : '<tr><td colspan="6" class="empty">ⓘ Belum ada data Forwarding Cost. Silakan tambah data.</td></tr>') + '</tbody></table></div></div></div>';
+    var a = M.$('#add'); if (a) a.onclick = function () { form(); };
+    page.querySelectorAll('[data-e]').forEach(function (b) { b.onclick = function () { form(all.filter(function (r) { return r.id === +b.dataset.e; })[0]); }; });
+    page.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () {
+      var r = all.filter(function (x) { return x.id === +b.dataset.d; })[0];
+      M.delFlow('Forwarding Cost ' + (r.tipe === 'lokal' ? 'Lokal' : 'Import') + ' akan dihapus.', 'Hapus Forwarding Cost berhasil', function () { r.is_delete = '1'; r.update_date = now(); draw(); });
+    }; });
+  }
+
+  function form(r) {
+    var edit = !!r, has = rows().map(function (x) { return x.tipe; });
+    var b = M.modal(edit ? '✎ Edit Forwarding Cost' : '⊕ Tambah Forwarding Cost',
+      '<form novalidate>' +
+      M.fg('Tipe Forwarding Cost <span class="req">*</span>', '<select name="tipe"' + (edit ? ' disabled' : '') + '><option value="import"' + ((edit ? r.tipe : (has.indexOf('lokal') < 0 ? 'lokal' : 'import')) === 'import' ? ' selected' : '') + '>Import</option><option value="lokal"' + ((edit ? r.tipe : (has.indexOf('lokal') < 0 ? 'lokal' : 'import')) === 'lokal' ? ' selected' : '') + '>Lokal</option></select>', 'Pilih jenis pengiriman: Import atau Lokal') +
+      M.fg('Value Cost (Rp/Kg) <span class="req">*</span>', '<div class="ig"><span class="ad">Rp</span><input type="text" name="value_cost" placeholder="Masukkan tarif forwarding cost" autocomplete="off" value="' + (edit ? Number(r.value_cost).toLocaleString('id-ID') : '') + '"></div>') +
+      M.fg('Remark / Keterangan', '<textarea name="remark" rows="3" style="width:100%" placeholder="Masukkan remark jika ada">' + esc(edit ? r.remark || '' : '') + '</textarea>') +
+      '<div class="form-actions"><button type="button" class="btn btn-default" id="batal">✕ Batal</button><button class="btn btn-primary" type="submit">💾 Simpan</button></div></form>', {size:'sm'});
+    var f = b.querySelector('form');
+    b.querySelector('#batal').onclick = M.close;
+    f.value_cost.onkeyup = function () { var v = f.value_cost.value.replace(/\./g, ''); if (v !== '' && !isNaN(v)) f.value_cost.value = Number(v).toLocaleString('id-ID'); };
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var tipe = edit ? r.tipe : f.tipe.value, v = parseFloat(f.value_cost.value.replace(/\./g, '')) || 0;
+      if (!v || v <= 0) return M.swal({title:'Validasi Gagal', text:'Value Cost harus diisi dengan angka yang valid (lebih dari 0)!', type:'error'});
+      if (rows().some(function (x) { return x.tipe === tipe && (!edit || x.id !== r.id); })) return M.swal({title:'Gagal', text:'Tarif Forwarding Cost untuk tipe ' + tipe.toUpperCase() + ' sudah ada! Silakan edit data yang sudah ada.', type:'error'});
+      var label = tipe === 'lokal' ? 'Lokal' : 'Import';
+      M.saveFlow({text:'Data Forwarding Cost ' + label + ' akan disimpan.', done:(edit ? 'Update' : 'Tambah') + ' Forwarding Cost ' + label + ' berhasil',
+        save: function () {
+          if (edit) { r.value_cost = v; r.remark = f.remark.value.trim(); r.update_by = 'Admin'; r.update_date = now(); }
+          else all.push({id:all.reduce(function (m, x) { return Math.max(m, x.id); }, 0) + 1, tipe:tipe, value_cost:v, remark:f.remark.value.trim(), create_by:'Admin', create_date:now(), update_date:now(), is_delete:'0'});
+          draw();
+        }});
+    };
+  }
+  draw(); M.onPerm(draw);
+})();
+</script>
+</body>
+</html>

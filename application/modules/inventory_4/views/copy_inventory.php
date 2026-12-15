@@ -93,6 +93,11 @@ foreach ($results['inven'] as $inven){
 					<input type="text" class="form-control" id="hd1[1][hardness]" required name="hd1[1][hardness]" value='<?= $inven->hardness ?>' placeholder="Hardness">
 									    </div>
 										</div>
+										<?php $this->load->view('inventory_4/hs_alias_fields', array('hsf' => array(
+											'alias_name' => 'hd1[1][nm_alias]', 'hs_name' => 'hd1[1][hscode]',
+											'alias' => isset($inven->nm_alias) ? $inven->nm_alias : '', 'hs' => isset($inven->hscode) ? $inven->hscode : '',
+											'list' => isset($results['list_hscode']) ? $results['list_hscode'] : array(), 'layout' => 'row',
+										))); ?>
 									<div class="col-sm-12">
 									<div class="col-md-4">
 									    <label for="customer">Komposisi Material</label>

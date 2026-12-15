@@ -22,7 +22,7 @@
 (function () {
   var M = Mock, P = M.pc, U = M.pcui, esc = M.esc, st = P.st;
   var page = U.head('price_reference_purchase', 'Price Reference Purchase', 'Harga acuan pembelian (PG-04 · UC-N05)', 'Price Reference');
-  page.innerHTML = '<div class="note">Kurs terbaru: <b>' + M.fmt(P.kursNow(), 0) + '</b>. Daftar <b>dikelompokkan berdasarkan Level 2</b> (Ferrous dan Non Ferrous) dan memuat <b>seluruh material</b>; harga diperbarui <b>per material</b> lewat tombol <b>Update</b>. Roll dicatat <b>per Maker</b>, Sheet <b>tanpa Maker</b>. Harga selalu Rp/Kg (USD × kurs). ' +
+  page.innerHTML = '<div class="note">Kurs terbaru: <b>' + M.fmt(P.kursNow(), 0) + '</b>. Daftar <b>dikelompokkan berdasarkan Level 2</b> (Ferrous dan Non Ferrous) dan memuat <b>seluruh material dari Master Material (Level 4)</b>, termasuk material yang baru ditambahkan di Master Material; nama, bentuk, maker, dan tipe mengikuti master; harga diperbarui <b>per material</b> lewat tombol <b>Update</b>. Roll dicatat <b>per Maker</b>, Sheet <b>tanpa Maker</b>. Harga selalu Rp/Kg (USD × kurs). ' +
     '<b>Last Purchase</b> diambil otomatis dari <b>History Pembelian terakhir</b> (PO yang sudah incoming) dan disimpan sebagai snapshot; <b>Costing Price</b> diinput dan <b>harus lebih besar dari Last Purchase</b>. ' +
     '<b>Masa berlaku bersifat global per tipe</b> (satu untuk Ferrous, satu untuk Non Ferrous): Berlaku s/d = tanggal update harga terbaru + masa berlaku tipenya. Setiap simpan harga menambah baris riwayat dan <b>otomatis menurunkan Price Reference Costing</b> dari Costing Price.</div>' +
     '<div id="tabhost"></div>';
@@ -44,8 +44,8 @@
   function renderTipe(el, tipe) {
     el.innerHTML = '<div class="box primary"><div class="box-header grp-h"><h3 class="box-title" style="margin:0">' + esc(P.tipeLabel(tipe)) + '</h3><span class="mb" id="mb_' + tipe + '"></span></div><div class="box-body" id="tbl_' + tipe + '"></div></div>';
     mbCtl(tipe);
-    tables[tipe] = M.table(M.$('#tbl_' + tipe), {rows:function () { return st.mats.filter(function (m) { return m.tipe === tipe; }).map(function (m) { return {id:m.id, nama:m.nama, maker:m.bentuk === 'ROLL' ? m.maker : '(tanpa maker)', bentuk:m.bentuk, d:last(m.id)}; }); }, cols:[
-      {key:'nama', label:'Material'}, {key:'bentuk', label:'Bentuk'}, {key:'maker', label:'Maker'},
+    tables[tipe] = M.table(M.$('#tbl_' + tipe), {rows:function () { return st.mats.filter(function (m) { return m.tipe === tipe && m.aktif !== false; }).map(function (m) { return {id:m.id, idm:m.idm || "", nama:m.nama, maker:m.bentuk === 'ROLL' ? m.maker : '(tanpa maker)', bentuk:m.bentuk, d:last(m.id)}; }); }, cols:[
+      {label:"ID Material (Level 4)", html:function (r) { return r.idm ? "<a href=\"inventory_4.html\" title=\"Master Material Level 4\">" + esc(r.idm) + "</a>" : "-"; }, text:function (r) { return r.idm; }}, {key:'nama', label:'Material'}, {key:'bentuk', label:'Bentuk'}, {key:'maker', label:'Maker'},
       {label:'Last Purchase (USD)', html:function (r) { return r.d && r.d.lp != null ? num(r.d.lp, 2) : '<span class="num" style="display:block" title="Belum ada riwayat PO incoming">kosong</span>'; }, text:function (r) { return r.d && r.d.lp != null ? r.d.lp : ''; }},
       {label:'Costing Price (USD)', html:function (r) { return num(r.d && r.d.cp, 2); }, text:function (r) { return r.d ? r.d.cp : ''; }},
       {label:'Costing Price (Rp/Kg)', html:function (r) { return num(r.d && r.d.cp_rp, 0); }, text:function (r) { return r.d ? r.d.cp_rp : ''; }},

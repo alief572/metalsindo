@@ -143,6 +143,7 @@ class Purchase_order extends Admin_Controller
 		$matauang = $this->db->get_where('matauang')->result();
 		$data = [
 			'head' => $head,
+			'pr_asal' => $this->Pr_model->get_pr_asal($id),
 			'comp' => $comp,
 			'detail' => $detail,
 			'supplier' => $supplier,
@@ -176,6 +177,7 @@ class Purchase_order extends Admin_Controller
 		$matauang = $this->db->get_where('matauang')->result();
 		$data = [
 			'head' => $head,
+			'pr_asal' => $this->Pr_model->get_pr_asal($id),
 			'comp' => $comp,
 			'detail' => $detail,
 			'supplier' => $supplier,
@@ -221,6 +223,7 @@ class Purchase_order extends Admin_Controller
 		$matauang = $this->db->get_where('matauang')->result();
 		$data = [
 			'head' => $head,
+			'pr_asal' => $this->Pr_model->get_pr_asal($id),
 			'comp' => $comp,
 			'detail' => $detail,
 			'supplier' => $supplier,

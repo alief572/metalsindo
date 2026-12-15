@@ -63,7 +63,7 @@
         <tr class="row-inc" data-src="mat" data-supp="<?= $item['id_suplier'] ?>">
             <td><?= $no++ ?></td>
             <td><?= htmlspecialchars($item['id_incoming']) ?></td>
-            <td><span class="src-badge src-mat">MATERIAL</span></td>
+            <td><span class="src-badge src-mat">MATERIAL</span><?= !empty($item['no_ros']) ? '<br><small>Import, ROS ' . htmlspecialchars($item['no_ros']) . '</small>' : '' ?></td>
             <td><?= htmlspecialchars($item['sj_supplier'] ?: '-') ?></td>
             <td data-order="<?= date('Y-m-d', strtotime($item['tanggal'])) ?>"><?= date('d-m-Y', strtotime($item['tanggal'])) ?></td>
             <td><?= htmlspecialchars($item['nm_supplier']) ?></td>

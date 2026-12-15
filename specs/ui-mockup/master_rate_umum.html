@@ -15,27 +15,46 @@
 <script>
 (function () {
   var M = Mock, P = M.pc, U = M.pcui, esc = M.esc, st = P.st;
-  var page = U.head('master_rate_umum', 'Master Rate Umum', 'Rate untuk semua produk (PG-07 · UC-N08)', 'Rate');
+  var page = U.head('master_rate_umum', 'Master Rate Umum', 'Rate per tipe material: Non Ferrous dan Ferrous (PG-07 · UC-N08)', 'Rate');
   var root = document.createElement('div'); page.appendChild(root);
+  /* Rate dipecah per tipe material: Non Ferrous dan Ferrous (input client: Rate Prod. Costing Metalsindo.jpeg). Waste sementara Rp/Kg. */
   var EL = [['manpower', '2.1 Man Power', 'Rp/Kg', 'Rate Rp/Kg (diinput langsung; tidak bergantung Cycletime)'], ['machine', '2.2 Machine', 'Rp/Kg', 'Rate Rp/Kg'], ['consumable', '2.3 Consumable', 'Rp/Kg', 'Rate Rp/Kg (Biaya Consumable ÷ total Kg tahun lalu)'], ['foh', '3 FOH', 'Rp/Kg', 'Rate Rp/Kg (Biaya Kepala 5 ÷ total Kg tahun lalu, termasuk logistik)'],
-    ['waste', '4 Waste', '%', 'Rate % × Biaya Material'], ['admin', '5 Biaya Admin', 'Rp/Kg', 'Rate Rp/Kg (Biaya Kepala 6 ÷ total Kg tahun lalu)'], ['profit', '6 Profit', '%', 'Rate % × Cost of Sales'],
-    ['na', '7 Negotiation Allowance', '%', 'Rate % × Sales Price'], ['komisi', '8 Commission Fee', 'Rp/Kg', 'Rate Rp/Kg']];
-
+    ['waste', '4 Waste', 'Rp/Kg', 'Rate Rp/Kg (sementara; sebelumnya % × Biaya Material)'], ['admin', '5 Biaya Admin', 'Rp/Kg', 'Rate Rp/Kg (Biaya Kepala 6 ÷ total Kg tahun lalu)'], ['profit', '6 Profit', '%', 'Rate % × Cost of Sales'],
+    ['na', '7 Negotiation Allowance', '%', 'Rate % × Bottom Price'], ['komisi', '8 Commission Fee', 'Rp/Kg', 'Rate Rp/Kg']];
+  var TP = [['NONFERROUS', 'Non Ferrous'], ['FERROUS', 'Ferrous']];
+  function val(v, t, k) { return (v[t] || {})[k]; }
+  function show(x, sat) { return !x ? '-' : M.fmt(x, sat === '%' ? 2 : 0) + (sat === '%' ? ' %' : ''); }
+  function total(v, t) { return EL.reduce(function (a, e) { return a + (e[2] === 'Rp/Kg' ? +val(v, t, e[0]) || 0 : 0); }, 0); }
+  function rateTable(v) {
+    return '<div class="tbl-wrap"><table class="tbl" style="max-width:900px"><thead><tr><th rowspan="2">Element Costing</th><th rowspan="2">Satuan</th><th rowspan="2">Formula</th>' + TP.map(function (t) { return '<th style="text-align:center">' + esc(t[1]) + '</th>'; }).join('') + '</tr><tr>' + TP.map(function () { return '<th style="text-align:center">Rate Costing</th>'; }).join('') + '</tr></thead><tbody>' +
+      EL.map(function (e) { return '<tr><td>' + esc(e[1]) + '</td><td>' + esc(e[2]) + '</td><td><small>' + esc(e[3]) + '</small></td>' + TP.map(function (t) { return '<td class="num"><b>' + show(val(v, t[0], e[0]), e[2]) + '</b></td>'; }).join('') + '</tr>'; }).join('') +
+      '</tbody><tfoot><tr><td colspan="3" style="text-align:right"><b>TOTAL</b> <small>(elemen Rp/Kg)</small></td>' + TP.map(function (t) { return '<td class="num"><b>' + M.fmt(total(v, t[0]), 0) + '</b></td>'; }).join('') + '</tr></tfoot></table></div>';
+  }
   function list() {
     var a = P.active(st.rate);
     root.innerHTML = '<div class="box primary"><div class="box-header"><span id="addw"></span><span class="pull-right">Versi aktif: <b>v' + a.ver + '</b> · Last update ' + M.dstr(a.tgl) + ' oleh ' + esc(a.by) + '</span></div><div class="box-body">' +
-      M.stable([{label:'Element Costing', html:function (e) { return esc(e[1]); }}, {label:'Formula', html:function (e) { return esc(e[3]); }}, {label:'Rate', cls:'num', html:function (e) { return '<b>' + M.fmt(a.v[e[0]], e[2] === '%' ? 2 : 0) + '</b> ' + esc(e[2]); }}], EL) +
-      '<div class="sect">Riwayat Versi</div><div id="hist"></div></div></div>' +
-      '<div class="note">Setiap simpan menghasilkan <b>versi baru</b> (riwayat dipertahankan, versi terbaru aktif). Nilai rate diinput; perhitungan asalnya dilakukan di luar sistem. Rate Machine memakai Rp/Kg. Logistic Cost tidak termasuk.</div>';
+      rateTable(a.v) + '<div class="sect">Riwayat Versi</div><div id="hist"></div></div></div>' +
+      '<div class="note">Rate dipecah per tipe material: costing material <b>Non Ferrous</b> memakai kolom Non Ferrous, material <b>Ferrous</b> memakai kolom Ferrous (tipe dari master material). ' +
+      'Setiap simpan menghasilkan <b>versi baru</b> untuk kedua kolom (riwayat dipertahankan, versi terbaru aktif). Nilai rate diinput; perhitungan asalnya dilakukan di luar sistem. Rate kosong (-) = 0, belum ditentukan. ' +
+      'Setelah rate berubah, klik <b>Update Costing</b> di <a href="product_costing.html">Product Costing</a> untuk menghitung ulang. Logistic Cost tidak termasuk.</div>';
     function addBtn() { M.$('#addw').innerHTML = M.perm.Manage ? '<button class="btn btn-success btn-sm" id="edit">✎ Ubah (versi baru)</button>' : ''; if (M.perm.Manage) M.$('#edit').onclick = function () { edit(a); }; }
     addBtn(); M.onPerm(addBtn);
-    M.$('#hist').innerHTML = M.stable([{label:'Versi', html:function (v) { return 'v' + v.ver + (v.aktif ? ' ' + M.pill('Aktif', 'ok') : ''); }}, {label:'Tanggal', html:function (v) { return M.dstr(v.tgl); }}, {label:'Update By', html:function (v) { return esc(v.by); }}].concat(EL.map(function (e) { return {label:e[1].replace(/^[\d.]+ /, ''), cls:'num', html:function (v) { return M.fmt(v.v[e[0]], e[2] === '%' ? 2 : 0); }}; })), st.rate.slice().reverse());
+    M.$('#hist').innerHTML = M.stable([{label:'Versi', html:function (v) { return 'v' + v.ver + (v.aktif ? ' ' + M.pill('Aktif', 'ok') : ''); }}, {label:'Tanggal', html:function (v) { return M.dstr(v.tgl); }}, {label:'Update By', html:function (v) { return esc(v.by); }}]
+      .concat(TP.map(function (t) { return {label:'Total ' + t[1] + ' (Rp/Kg)', cls:'num', html:function (v) { return M.fmt(total(v.v, t[0]), 0); }}; }))
+      .concat([{label:'Aksi', html:function (v) { return '<button class="btn btn-sm btn-warning" data-ver="' + v.ver + '" title="Lihat rate versi ini">👁</button>'; }}]), st.rate.slice().reverse());
+    M.$('#hist').querySelectorAll('[data-ver]').forEach(function (bt) { bt.onclick = function () { var v = st.rate.filter(function (x) { return x.ver === +bt.dataset.ver; })[0]; M.modal('Master Rate Umum v' + v.ver + ' (' + M.dstr(v.tgl) + ')', rateTable(v.v), {size:'xl'}); }; });
   }
   function edit(a) {
-    var b = M.modal('Ubah Master Rate Umum (versi v' + (a.ver + 1) + ')', '<form novalidate>' + EL.map(function (e) { return M.fg(e[1] + ' (' + e[2] + ')', '<input type="number" step="any" name="' + e[0] + '" required value="' + a.v[e[0]] + '">', e[3]); }).join('') +
-      '<div class="form-actions"><button class="btn btn-primary" type="submit">💾 Save (versi baru)</button></div></form>', {size:'sm'});
-    var f = b.querySelector('form'); f.onsubmit = function (e) { e.preventDefault(); if (!M.validate(f)) return;
-      M.saveFlow({text:'Master Rate Umum akan disimpan sebagai versi baru.', done:'Versi baru Master Rate Umum aktif.', save:function () { var v = {}; EL.forEach(function (x) { v[x[0]] = +f[x[0]].value; }); st.rate.forEach(function (x) { x.aktif = false; }); st.rate.push({ver:a.ver + 1, tgl:P.TODAY, by:'admin', aktif:true, v:v}); P.save(); }, after:list}); };
+    var b = M.modal('Ubah Master Rate Umum (versi v' + (a.ver + 1) + ')', '<form novalidate><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Element Costing</th><th>Satuan</th>' + TP.map(function (t) { return '<th>' + esc(t[1]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      EL.map(function (e) { return '<tr><td>' + esc(e[1]) + '</td><td>' + esc(e[2]) + '</td>' + TP.map(function (t) { return '<td><input type="number" step="any" min="0" name="' + t[0] + '_' + e[0] + '" value="' + (val(a.v, t[0], e[0]) || 0) + '" style="text-align:right;width:130px" required></td>'; }).join('') + '</tr>'; }).join('') +
+      '</tbody><tfoot><tr><td colspan="2" style="text-align:right"><b>TOTAL</b> <small>(Rp/Kg)</small></td>' + TP.map(function (t) { return '<td class="num"><b id="t_' + t[0] + '"></b></td>'; }).join('') + '</tr></tfoot></table></div>' +
+      '<div class="hint">Isi 0 untuk rate yang belum ditentukan.</div><div class="form-actions"><button class="btn btn-primary" type="submit">💾 Save (versi baru)</button></div></form>', {size:'xl'});
+    var f = b.querySelector('form');
+    function read() { var v = {}; TP.forEach(function (t) { v[t[0]] = {}; EL.forEach(function (e) { v[t[0]][e[0]] = +f[t[0] + '_' + e[0]].value || 0; }); }); return v; }
+    function tot() { var v = read(); TP.forEach(function (t) { b.querySelector('#t_' + t[0]).textContent = M.fmt(total(v, t[0]), 0); }); }
+    f.oninput = tot; tot();
+    f.onsubmit = function (e) { e.preventDefault(); if (!M.validate(f)) return;
+      M.saveFlow({text:'Master Rate Umum (Non Ferrous dan Ferrous) akan disimpan sebagai versi baru.', done:'Versi baru Master Rate Umum aktif. Klik Update Costing di Product Costing untuk menghitung ulang.', save:function () { var v = read(); st.rate.forEach(function (x) { x.aktif = false; }); st.rate.push({ver:a.ver + 1, tgl:P.TODAY, by:'admin', aktif:true, v:v}); P.save(); }, after:list}); };
   }
   list();
 })();

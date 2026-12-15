@@ -67,7 +67,7 @@
                         </td>";
                         echo "<td>" . strtoupper($dept) . "</td>";
                         echo "<td>" . strtoupper($valx['namamaterial']) . "</td>";
-                        echo "<td align='center'>" . number_format($valx['qty']) . "</td>";
+                        echo "<td align='center'>" . rtrim(rtrim(number_format($valx['qty'], 2), '0'), '.') . "</td>";
                         echo "<td align='center'>" . strtoupper($satuan) . "</td>";
                         echo "	<td>
                                 <select name='addInMat[$No][status]' class='form-control input-md chosen_select'>

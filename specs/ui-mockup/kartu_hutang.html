@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Finalize Incoming</title>
+<title>kartu_hutang</title>
 <link rel="stylesheet" href="assets/mock.css">
 </head>
 <body>
@@ -12,10 +12,10 @@
 <script src="assets/seed_sales.js"></script>
 <script src="assets/seed_po.js"></script>
 <script src="assets/seed_proc.js"></script>
-<script src="assets/ros.js"></script>
-<script>
-var page = Mock.shell({key:'finalize_incoming', title:'Finalize Incoming', sub:'Proses stok, jurnal, dan close ROS', module:'finalize_incoming', crumb:'Penerimaan & Hutang'});
-Mock.ros.finalize(page);
-</script>
+<script src="assets/proc.js"></script>
+<script src="assets/proc_pr.js"></script>
+<script src="assets/proc_po.js"></script>
+<script src="assets/proc_fin.js"></script>
+<script>Mock.proc.page('kartu_hutang');</script>
 </body>
 </html>

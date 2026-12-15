@@ -26,7 +26,7 @@
       '<div class="note">Kolom <b>Machine</b> dipilih dari master Asset berkategori <b>Machine</b> (' + machines.length + ' mesin pada data contoh). <b>Cycletime dalam menit/Kg.</b> Flow Process tidak diberi versi (hanya waktu update terakhir). Cycletime dan Jumlah Man Power disimpan sebagai informasi dan tidak ikut menghitung costing; Biaya Man Power diambil langsung dari Rate Man Power (Rp/Kg) di Master Rate Umum.</div>';
     function addBtn() { M.$('#addw').innerHTML = M.perm.Add ? '<button class="btn btn-success btn-sm" id="add">＋ Add Cycletime</button>' : ''; if (M.perm.Add) M.$('#add').onclick = function () { choose(); }; }
     addBtn(); M.onPerm(addBtn);
-    var t = M.table(M.$('#tbl'), {rows:function () { return st.mats.map(function (m) { var f = st.flow[m.id]; return {id:m.id, nama:m.nama, bentuk:m.bentuk, f:f, ct:P.flowCT(m.id)}; }); }, cols:[
+    var t = M.table(M.$('#tbl'), {rows:function () { return st.mats.filter(function (m) { return m.aktif !== false; }).map(function (m) { var f = st.flow[m.id]; return {id:m.id, nama:m.nama, bentuk:m.bentuk, f:f, ct:P.flowCT(m.id)}; }); }, cols:[
       {key:'nama', label:'Product / Material'}, {key:'bentuk', label:'Bentuk'},
       {label:'Total Cycletime (mnt/Kg)', html:function (r) { return r.ct == null ? M.pill('Belum ada flow', 'gray') : '<span class="num" style="display:block">' + M.fmt(r.ct, 4) + '</span>'; }, text:function (r) { return r.ct == null ? '' : r.ct; }},
       {label:'Jumlah Proses', html:function (r) { return r.f ? r.f.rows.length : '-'; }, text:function (r) { return r.f ? r.f.rows.length : 0; }},
@@ -36,7 +36,7 @@
   function view(id) { var f = st.flow[id]; M.modal('Flow Process - ' + U.mname(id), f ? M.stable([{label:'No', html:function (r) { return r.no; }}, {label:'Cost Centre/Area', html:function (r) { return esc(r.cc); }}, {label:'Nama Proses', html:function (r) { return esc(r.proses); }}, {label:'Cycletime (mnt/Kg)', cls:'num', html:function (r) { return M.fmt(r.ct, 4); }},
     {label:'Man Power', cls:'num', html:function (r) { return r.mp; }}, {label:'Machine', html:function (r) { return esc(mname(r.asset)); }}], f.rows, '<tfoot><tr><td colspan="3" class="num">Total Cycletime</td><td class="num">' + M.fmt(P.flowCT(id), 4) + '</td><td colspan="2"></td></tr></tfoot>') : '<div class="note">Material ini belum memiliki Flow Process.</div>', {size:'xl'}); }
   function choose() {
-    var without = st.mats.filter(function (m) { return !st.flow[m.id]; });
+    var without = st.mats.filter(function (m) { return m.aktif !== false && !st.flow[m.id]; });
     var b = M.modal('Tambah Cycletime', '<form novalidate>' + M.fg('Product / Material', '<select name="mid" required>' + M.opts(without.map(function (m) { return {v:m.id, t:m.nama}; }), '', 'v', 't', '-- Pilih Product --') + '</select>', 'Material yang belum memiliki flow') + '<div class="form-actions"><button class="btn btn-primary" type="submit">Lanjut</button></div></form>', {size:'sm'});
     var f = b.querySelector('form'); f.onsubmit = function (e) { e.preventDefault(); if (!M.validate(f)) return; M.close(); edit(f.mid.value); };
   }

@@ -1,6 +1,6 @@
 <!-- Form Receive Invoice Progress — dirender di dalam modal -->
 <input type="hidden" name="tipe_req"    value="pro">
-<input type="hidden" name="src"         value="nm">
+<input type="hidden" name="src"         value="<?= (isset($src) && $src === 'mat') ? 'mat' : 'nm' ?>">
 <input type="hidden" name="id_supplier" value="<?= $get_supplier['id_suplier'] ?>">
 <input type="hidden" name="nm_supplier" value="<?= htmlspecialchars($get_supplier['name_suplier']) ?>">
 <input type="hidden" name="id_top"      value="<?= $id_top ?>">
@@ -44,12 +44,12 @@
             <input type="hidden" name="nilai_net" value="<?= $nilai_top ?>">
         </div>
         <div class="form-group">
-            <label>DPP <small>(Nilai × 11/12)</small></label>
+            <label>DPP <small><?= !empty($imp) ? '(Import: tanpa PPN)' : '(Nilai × 11/12)' ?></small></label>
             <input type="text" class="form-control input-sm text-right" readonly
                 value="<?= number_format($dpp, 2, ',', '.') ?>">
         </div>
         <div class="form-group">
-            <label>PPn <small>(12% × DPP)</small></label>
+            <label>PPn <small><?= !empty($imp) ? '(PPN impor dibayar lewat PIB)' : '(12% × DPP)' ?></small></label>
             <input type="text" class="form-control input-sm text-right" readonly
                 value="<?= number_format($ppn, 2, ',', '.') ?>">
         </div>
@@ -79,8 +79,8 @@
             <input type="text" name="nomor_invoice" class="form-control input-sm" required>
         </div>
         <div class="form-group">
-            <label>Nomor Faktur Pajak *</label>
-            <input type="text" name="nomor_faktur_pajak" class="form-control input-sm" required>
+            <label>Nomor Faktur Pajak<?= empty($imp) ? ' *' : '' ?></label>
+            <input type="text" name="nomor_faktur_pajak" class="form-control input-sm"<?= empty($imp) ? ' required' : '' ?>>
         </div>
         <div class="form-group">
             <label>Tanggal Faktur Pajak</label>

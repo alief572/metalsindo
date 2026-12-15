@@ -62,7 +62,7 @@
   /* Pricelist Roundup (K42): Pricelist Rp/Kg dibulatkan KE ATAS ke kelipatan Rp100; hanya dihitung di Penawaran */
   function roundup(v) { return Math.ceil(Math.round(v * 100) / 10000) * 100; }
   function itemNilai(d) { return d.nilai != null ? d.nilai : hargaCust(d) * (d.forecast || 0); }
-  /* item baru (dari pricelist) di bawah Bottom Price ditandai dan ikut Approval Direktur (K42, K43) */
+  /* item baru (dari pricelist) di bawah Pricelist ditandai dan ikut Approval Direktur (K42, K43) */
   function below(d) { return !!d.id_dt_pricelist && d.bottom != null && hargaCust(d) < d.bottom; }
   function totalQ(r) { return r.det.reduce(function (a, d) { return a + itemNilai(d); }, 0); }
   /* Diskon per penawaran, persen ATAU Rp yang saling terkonversi terhadap Total Quotation (K43) */
@@ -73,7 +73,7 @@
     return {tot:tot, pct:pct, rp:rp, net:tot - rp};
   }
   function belowN(r) { return r.det.filter(below).length; }
-  /* Approval Direktur diperlukan bila Diskon > 5% atau ada item di bawah Bottom Price (K43) */
+  /* Approval Direktur diperlukan bila Diskon > 5% atau ada item di bawah Pricelist (K43) */
   function needApv(r) { return dstate(r).pct > 5 || belowN(r) > 0; }
   var PK = 'metalsindo_pen_disc_v1';
   function pload() { try { return JSON.parse(localStorage.getItem(PK)) || null; } catch (e) { return null; } }
@@ -106,7 +106,7 @@
         {label:'Status', html:statBadge, text:function (r) { return r.spk || r.status === 'Y' ? 'Closed' : 'Open'; }}, {label:'Revisi', html:function (r) { return revBadge(r.rev); }, text:function (r) { return ['Tidak Ada Revisi', 'Menunggu Approval Revisi', 'Revisi Disetujui', 'Revisi Ditolak'][r.rev]; }},
         {label:'Ket Closing', html:function (r) { return esc(ketText(r)) || '-'; }, text:ketText}, {label:'Approval Diskon', html:apvBadge, text:apvText},
         {label:'Action', html:function (r) { return actions(r); }, text:function () { return ''; }}], onAction:function (a, id) { var r = rows.filter(function (x) { return x.no === id; })[0]; act(a, r, t); }});
-      if (cfg.apvDiskon) page.insertAdjacentHTML('beforeend', '<div class="note">Antrean <b>Approval Diskon Penawaran oleh Direktur</b>: penawaran dengan <b>Diskon lebih dari 5%</b> atau item yang <b>Price Quotation-nya di bawah Bottom Price</b>. Jika disetujui, diskon berlaku; jika ditolak, penawaran <b>dikembalikan ke halaman Penawaran untuk direvisi</b> Sales.</div>');
+      if (cfg.apvDiskon) page.insertAdjacentHTML('beforeend', '<div class="note">Antrean <b>Approval Diskon Penawaran oleh Direktur</b>: penawaran dengan <b>Diskon lebih dari 5%</b> atau item yang <b>Price Quotation-nya di bawah Pricelist</b>. Jika disetujui, diskon berlaku; jika ditolak, penawaran <b>dikembalikan ke halaman Penawaran untuk direvisi</b> Sales.</div>');
       if (cfg.approval) page.insertAdjacentHTML('beforeend', '<div class="note">Hanya penawaran dengan status revisi "Menunggu Approval Revisi". Setelah disetujui, penawaran dapat direvisi dari halaman Penawaran; jika ditolak, revisi tidak diizinkan.</div>');
     }
     function btn(cls, a, id, ic, ttl) { return ' <button class="btn btn-sm ' + cls + '" data-a="' + a + '" data-id="' + esc(id) + '" title="' + ttl + '">' + ic + '</button>'; }
@@ -140,7 +140,7 @@
         {label:'Total Quotation (Rp)', html:function (r) { return '<span class="num" style="display:block">' + M.fmt(q(r).tot || 0, 0) + '</span>'; }, text:function (r) { return q(r).tot || 0; }},
         {label:'Diskon (%)', html:function (r) { return '<span class="num" style="display:block">' + M.fmt(q(r).pct || 0, 2) + '</span>'; }, text:function (r) { return q(r).pct || 0; }},
         {label:'Diskon (Rp)', html:function (r) { return '<span class="num" style="display:block">' + M.fmt(q(r).rp || 0, 0) + '</span>'; }, text:function (r) { return q(r).rp || 0; }},
-        {label:'Item di bawah Bottom Price', html:function (r) { return '<span class="num" style="display:block">' + (q(r).below || 0) + '</span>'; }, text:function (r) { return q(r).below || 0; }},
+        {label:'Item di bawah Pricelist', html:function (r) { return '<span class="num" style="display:block">' + (q(r).below || 0) + '</span>'; }, text:function (r) { return q(r).below || 0; }},
         {label:'Diajukan', html:function (r) { return M.dstr(q(r).tgl) + ' oleh ' + esc(q(r).oleh || 'Sales'); }, text:function (r) { return q(r).tgl || ''; }},
         {label:'Action', html:function (r) { return actions(r); }, text:function () { return ''; }}];
     }
@@ -148,7 +148,7 @@
     function apvd(r, t) {
       var a = r.apv || {}, bl = r.det.filter(below);
       var b = M.modal('Approval Diskon Penawaran', '<dl class="dl"><dt>No.Penawaran</dt><dd>' + esc(r.surat) + '</dd><dt>Customer</dt><dd>' + esc(r.cust) + '</dd><dt>Total Quotation</dt><dd>' + M.idr(a.tot || 0) + '</dd><dt>Diskon</dt><dd><b>' + M.fmt(a.pct || 0, 2) + '%</b> (' + M.idr(a.rp || 0) + ')</dd><dt>Total setelah Diskon</dt><dd><b>' + M.idr((a.tot || 0) - (a.rp || 0)) + '</b></dd></dl>' +
-        (bl.length ? '<div class="sect">Item di bawah Bottom Price</div>' + M.stable([{key:'material', label:'Material'}, {label:'Bottom Price (Rp/Kg)', cls:'num', html:function (d) { return M.fmt(d.bottom, 0); }}, {label:'Price Quotation (Rp/Kg)', cls:'num', html:function (d) { return M.fmt(hargaCust(d), 0); }}], bl) : (a.below ? '<div class="note">' + a.below + ' item di bawah Bottom Price (rincian pada halaman Penawaran).</div>' : '')) +
+        (bl.length ? '<div class="sect">Item di bawah Pricelist</div>' + M.stable([{key:'material', label:'Material'}, {label:'Pricelist (Rp/Kg)', cls:'num', html:function (d) { return M.fmt(d.bottom, 0); }}, {label:'Price Quotation (Rp/Kg)', cls:'num', html:function (d) { return M.fmt(hargaCust(d), 0); }}], bl) : (a.below ? '<div class="note">' + a.below + ' item di bawah Pricelist (rincian pada halaman Penawaran).</div>' : '')) +
         '<form novalidate>' + M.fg('Catatan', '<textarea name="cat" placeholder="Wajib diisi bila ditolak"></textarea>') + '<div class="form-actions"><button type="button" class="btn btn-success" data-d="DISETUJUI">✓ Setujui</button><button type="button" class="btn btn-danger" data-d="DITOLAK">✕ Tolak</button></div></form>', {size:'sm'});
       var f = b.querySelector('form');
       b.querySelectorAll('[data-d]').forEach(function (x) { x.onclick = function () { var d = x.dataset.d;
@@ -208,10 +208,10 @@
       function addBtn() { M.$('#addw').innerHTML = M.perm.Add && open ? '<button class="btn btn-success btn-sm" id="add">＋ Add</button>' : ''; if (M.perm.Add && open) M.$('#add').onclick = function () { item(r, null, t); }; }
       addBtn(); M.onPerm(addBtn);
       var t = M.table(M.$('#items'), {rows:function () { return r.det; }, cols:[
-        {key:'material', label:'Nama Material'}, {label:'Pricelist Roundup (Rp/Kg)', html:function (d) { return '<span class="num" style="display:block">' + (d.roundup != null ? M.fmt(d.roundup, 0) : '-') + '</span>'; }, text:function (d) { return d.roundup || 0; }}, {label:'Price Quotation (Rp/Kg)', html:function (d) { return '<span class="num" style="display:block">' + M.fmt(hargaCust(d), 0) + '</span>' + (below(d) ? '<span class="lbl warn" title="Di bawah Bottom Price ' + M.fmt(d.bottom, 0) + '; ikut Approval Direktur">di bawah Bottom</span>' : ''); }, text:function (d) { return hargaCust(d); }}, {label:'Nilai Item', html:function (d) { return '<span class="num" style="display:block">' + (d.nilai != null ? M.fmt(d.nilai, 0) : '-') + '</span>'; }, text:function (d) { return d.nilai || 0; }}],
+        {key:'material', label:'Nama Material'}, {label:'Pricelist Roundup (Rp/Kg)', html:function (d) { return '<span class="num" style="display:block">' + (d.roundup != null ? M.fmt(d.roundup, 0) : '-') + '</span>'; }, text:function (d) { return d.roundup || 0; }}, {label:'Price Quotation (Rp/Kg)', html:function (d) { return '<span class="num" style="display:block">' + M.fmt(hargaCust(d), 0) + '</span>' + (below(d) ? '<span class="lbl warn" title="Di bawah Pricelist ' + M.fmt(d.bottom, 0) + '; ikut Approval Direktur">di bawah Bottom</span>' : ''); }, text:function (d) { return hargaCust(d); }}, {label:'Nilai Item', html:function (d) { return '<span class="num" style="display:block">' + (d.nilai != null ? M.fmt(d.nilai, 0) : '-') + '</span>'; }, text:function (d) { return d.nilai || 0; }}],
         actions:open ? {view:1, edit:1, del:1} : {view:1}, onAction:function (a, id) { var d = r.det.filter(function (x) { return String(x.id) === id; })[0];
           if (a === 'view') viewItem(d); else if (a === 'edit') item(r, d, t); else M.delFlow('Item penawaran akan dihapus.', 'Item berhasil dihapus.', function () { r.det.splice(r.det.indexOf(d), 1); t.refresh(); }); }});
-      M.$('#items').insertAdjacentHTML('beforeend', '<div class="note">' + (open ? 'Klik Add untuk menambah material. Pricelist (Bottom Price) diambil dari pricelist yang sudah dirilis Management (Rp/Kg, berlaku semua customer), dibulatkan ke atas ke kelipatan Rp100 menjadi <b>Pricelist Roundup</b>. <b>Price Quotation</b> default-nya Pricelist Roundup dan dapat diedit (boleh di bawah Bottom Price, ditandai dan ikut Approval Direktur). Nilai Roll = Price Quotation × Kg order; Sheet = Price Quotation × Berat/Sheet × Qty sheet. Pilihan Dasar Harga, Komisi, dan Profit % lama tidak lagi dipakai.' : 'Penawaran tidak berstatus Open sehingga item tidak dapat diubah.') + '</div>');
+      M.$('#items').insertAdjacentHTML('beforeend', '<div class="note">' + (open ? 'Klik Add untuk menambah material. Pricelist diambil dari pricelist yang sudah dirilis Management (Rp/Kg, berlaku semua customer), dibulatkan ke atas ke kelipatan Rp100 menjadi <b>Pricelist Roundup</b>. <b>Price Quotation</b> default-nya Pricelist Roundup dan dapat diedit (boleh di bawah Pricelist, ditandai dan ikut Approval Direktur). Nilai Roll = Price Quotation × Kg order; Sheet = Price Quotation × Berat/Sheet × Qty sheet. Pilihan Dasar Harga, Komisi, dan Profit % lama tidak lagi dipakai.' : 'Penawaran tidak berstatus Open sehingga item tidak dapat diubah.') + '</div>');
       var rf = t.refresh; t.refresh = function () { rf(); renderDisc(r, open); };
       renderDisc(r, open);
     }
@@ -221,10 +221,10 @@
       var s = dstate(r), bn = belowN(r), a = r.apv || null, st = a && a.status;
       if (st === 'DISETUJUI' && (a.tot !== s.tot || a.pct !== s.pct || a.below !== bn)) { r.apv = a = null; st = null; psave(r); M.toast('Item atau diskon berubah setelah disetujui; approval Direktur perlu diajukan ulang.'); }
       var lock = !open || st === 'MENUNGGU', need = needApv(r);
-      var info = need ? '<div class="warnbox">Memerlukan <b>Approval Direktur</b>: ' + [s.pct > 5 ? 'diskon ' + M.fmt(s.pct, 2) + '% (lebih dari 5%)' : '', bn ? bn + ' item di bawah Bottom Price' : ''].filter(Boolean).join(' dan ') + '.</div>' : '<div class="okbox">Tidak memerlukan approval (diskon sampai dengan 5% dan tidak ada item di bawah Bottom Price).</div>';
+      var info = need ? '<div class="warnbox">Memerlukan <b>Approval Direktur</b>: ' + [s.pct > 5 ? 'diskon ' + M.fmt(s.pct, 2) + '% (lebih dari 5%)' : '', bn ? bn + ' item di bawah Pricelist' : ''].filter(Boolean).join(' dan ') + '.</div>' : '<div class="okbox">Tidak memerlukan approval (diskon sampai dengan 5% dan tidak ada item di bawah Pricelist).</div>';
       el.innerHTML = '<div class="sect" style="text-align:center">DISKON PENAWARAN DAN APPROVAL (per penawaran)</div><div class="grid2">' +
         M.fg('Total Quotation (Rp)', '<input type="text" readonly value="' + M.fmt(s.tot, 0) + '">', 'Jumlah nilai seluruh item dari Price Quotation') +
-        M.fg('Item di bawah Bottom Price', '<input type="text" readonly value="' + bn + '">') +
+        M.fg('Item di bawah Pricelist', '<input type="text" readonly value="' + bn + '">') +
         M.fg('Diskon (%)', '<input type="number" step="any" min="0" max="100" name="dpct"' + (lock ? ' readonly' : '') + ' value="' + (s.pct || '') + '">', 'Input persen atau Rp; yang lain terhitung otomatis') +
         M.fg('Diskon (Rp)', '<input type="text" inputmode="decimal" autocomplete="off" name="drp"' + (lock ? ' readonly' : '') + ' value="' + (s.rp ? M.money.fmt(s.rp) : '') + '" placeholder="0">', 'Pemisah ribuan otomatis') +
         M.fg('Total setelah Diskon (Rp)', '<input type="text" readonly name="dnet" value="' + M.fmt(s.net, 0) + '">') +
@@ -246,13 +246,13 @@
     }
     function viewItem(d) {
       M.modal('Detail Penawaran', '<dl class="dl"><dt>Material</dt><dd>' + esc(d.material) + '</dd><dt>Maker</dt><dd>' + esc(d.maker || '-') + '</dd><dt>Bentuk</dt><dd>' + esc(d.bentuk) + '</dd><dt>Thickness / Density</dt><dd>' + d.thickness + ' / ' + esc(d.density) + '</dd><dt>Width x Length</dt><dd>' + esc(d.width) + ' x ' + esc(d.length) + '</dd>' +
-        '<dt>Forecast / Bulan</dt><dd>' + M.fmt(d.forecast, 0) + ' Kg</dd>' + (d.bentuk === 'SHEET' && d.qty_sheet ? '<dt>Qty (Sheet)</dt><dd>' + M.fmt(d.qty_sheet, 0) + '</dd><dt>Berat / Sheet</dt><dd>' + M.fmt(d.berat_sheet || 0, 3) + ' kg</dd>' : (d.qty_kg ? '<dt>Jumlah Order</dt><dd>' + M.fmt(d.qty_kg, 0) + ' Kg</dd>' : '')) +
-        '<dt>Sumber Harga</dt><dd>' + esc(d.dasar || '-') + (d.plNo ? ' (' + esc(d.plNo) + ')' : '') + '</dd><dt>Kurs Digunakan</dt><dd>' + esc(d.kurs) + '</dd><dt>Pricelist / Bottom Price (Rp/Kg)</dt><dd>' + M.idr(d.bottom) + '</dd>' + (d.roundup != null ? '<dt>Pricelist Roundup (Rp/Kg)</dt><dd>' + M.idr(d.roundup) + '</dd>' : '') + '<dt>Price Quotation (Rp/Kg)</dt><dd><b>' + M.idr(hargaCust(d)) + '</b> (USD ' + M.fmt(hargaCust(d) / kursVal(d.kurs), 2) + ')</dd>' +
+        '<dt>Forecast / Bulan</dt><dd>' + (d.forecast === '' || d.forecast == null ? '-' : M.fmt(d.forecast, 0) + ' Kg') + '</dd>' + (d.bentuk === 'SHEET' && d.qty_sheet ? '<dt>Qty (Sheet)</dt><dd>' + M.fmt(d.qty_sheet, 0) + '</dd><dt>Berat / Sheet</dt><dd>' + M.fmt(d.berat_sheet || 0, 3) + ' kg</dd>' : (d.qty_kg ? '<dt>Jumlah Order</dt><dd>' + M.fmt(d.qty_kg, 0) + ' Kg</dd>' : '')) +
+        '<dt>Sumber Harga</dt><dd>' + esc(d.dasar || '-') + (d.plNo ? ' (' + esc(d.plNo) + ')' : '') + '</dd><dt>Kurs Digunakan</dt><dd>' + esc(d.kurs) + '</dd><dt>Pricelist (Rp/Kg)</dt><dd>' + M.idr(d.bottom) + '</dd>' + (d.roundup != null ? '<dt>Pricelist Roundup (Rp/Kg)</dt><dd>' + M.idr(d.roundup) + '</dd>' : '') + '<dt>Price Quotation (Rp/Kg)</dt><dd><b>' + M.idr(hargaCust(d)) + '</b> (USD ' + M.fmt(hargaCust(d) / kursVal(d.kurs), 2) + ')</dd>' +
         (d.nilai != null ? '<dt>Nilai Item</dt><dd><b>' + M.idr(d.nilai) + '</b></dd>' : '') + '</dl>', {size:'sm'});
     }
 
     /* ===== form add/edit item. Poin 2 "Temuan Tambahan": 1) pilih Bentuk, 2) pilih Material berdasarkan bentuk.
-       Harga: Bottom Price diambil dari PRICELIST DIRILIS (K9, K17); satuan Rp/Kg. Roll: Rp/Kg x Kg order. Sheet: Rp/Kg x Berat/Sheet x Qty sheet (K24). ===== */
+       Harga: Pricelist diambil dari PRICELIST DIRILIS (K9, K17); satuan Rp/Kg. Roll: Rp/Kg x Kg order. Sheet: Rp/Kg x Berat/Sheet x Qty sheet (K24). ===== */
     function item(r, d, t) {
       var edit = !!d, P = M.pc;
       if (!P) { M.toast('Data pricelist tidak tersedia (costing.js belum dimuat).', 'err'); return; }
@@ -268,13 +268,13 @@
       var b = M.modal(edit ? 'Edit Penawaran' : 'Tambah Penawaran', '<form novalidate><div class="sect" style="text-align:center">PENAWARAN' + (isSlit ? ' SLITTING' : '') + '</div><div class="grid2">' +
         M.fg('Material', '<select name="material" required></select>', '<b>2.</b> Pilih material sesuai bentuk') + M.fg('Bentuk', '<select name="bentuk" required>' + M.opts(S.bentukList, d.bentuk, 'nama', 'nama', '-- Pilih Bentuk --') + '</select>', '<b>1.</b> Pilih bentuk material dahulu') + '</div>' +
         '<div class="grid2">' + M.fg('Thickness', '<input type="text" name="thickness" readonly value="' + esc(d.thickness) + '">') + M.fg('Density', '<input type="text" name="density" readonly value="' + esc(d.density) + '">') +
-        M.fg('Forecast/Month(Kg)', '<input type="number" name="forecast" required value="' + esc(d.forecast) + '">') + M.fg('Width', '<input type="text" name="width" value="' + esc(d.width) + '">', '<span class="whint"></span>') +
+        M.fg('Forecast/Month(Kg)', '<input type="number" name="forecast" min="0" step="any" placeholder="Opsional" value="' + esc(d.forecast) + '">', 'Tidak wajib diisi') + M.fg('Width', '<input type="text" name="width" value="' + esc(d.width) + '">', '<span class="whint"></span>') +
         M.fg('Length', '<input type="text" name="length" readonly value="' + esc(d.length) + '">', 'Muncul untuk bentuk Sheet (dari master material)') + M.fg('Part Number', '<input type="text" name="lotno" value="' + esc(d.lotno || '') + '">') +
         M.fg('Dimensi', '<input type="text" name="dimtxt" readonly>') + M.fg('Berat / Sheet (Kg)', '<input type="text" name="wsheet" readonly>', 'Thickness (mm) × Width (mm) × Length (mm) × Berat jenis (g/cm³) ÷ 1.000.000') +
         M.fg('Jumlah Order (Kg)', '<input type="number" name="qty_kg" value="' + esc(d.qty_kg == null ? '' : d.qty_kg) + '">', 'Diinput untuk bentuk Roll') + M.fg('Qty (Sheet)', '<input type="number" name="qty_sheet" value="' + esc(d.qty_sheet == null ? '' : d.qty_sheet) + '">', 'Diinput untuk bentuk Sheet') +
         M.fg('Kurs Digunakan', '<select name="kurs">' + KURS.map(function (k) { return '<option value="' + k[0] + '">' + k[1] + '</option>'; }).join('') + '</select>', 'Hanya untuk tampilan harga USD') + '</div>' +
                 '<div class="sect" style="text-align:center">HARGA PENAWARAN (dari Pricelist dirilis)</div><div class="plinfo"></div><div class="grid2">' +
-        M.fg('Pricelist / Bottom Price (Rp/Kg)', '<input type="text" name="bottom" readonly>', 'Dari pricelist dirilis') + M.fg('Pricelist Roundup (Rp/Kg)', '<input type="text" name="roundup" readonly>', 'Dibulatkan ke atas, kelipatan Rp100 (hanya dihitung di Penawaran)') +
+        M.fg('Pricelist (Rp/Kg)', '<input type="text" name="bottom" readonly>', 'Dari pricelist dirilis') + M.fg('Pricelist Roundup (Rp/Kg)', '<input type="text" name="roundup" readonly>', 'Dibulatkan ke atas, kelipatan Rp100 (hanya dihitung di Penawaran)') +
         M.fg('Price Quotation (Rp/Kg)', '<input type="text" inputmode="decimal" autocomplete="off" name="harga" required>', 'Default dari Pricelist Roundup, dapat diedit. Harga USD: <b class="usd">-</b><span class="qwarn"></span>') +
         M.fg('Harga / Sheet (Rp)', '<input type="text" name="price_sheet" readonly>', 'Price Quotation × Berat/Sheet (hanya Sheet)') + M.fg('Nilai Item (Rp)', '<input type="text" name="nilai" readonly>', '<span class="nhint"></span>') + '</div>' +
         M.fg('Keterangan', '<input type="text" name="ket" value="' + esc(d.ket || '') + '">') + '<div class="form-actions"><button class="btn btn-primary" type="submit">💾 Simpan</button></div></form>', {size:'xl'});
@@ -304,7 +304,7 @@
         if (cur && (mode === 'mat' || mode === 'bentuk' || !qDirty)) { f.harga.value = M.money.fmt(ru); qDirty = false; } else if (!cur) f.harga.value = '';
         var q = M.money.val(f.harga);
         b.querySelector('.usd').textContent = cur ? M.fmt(q / k, 2) + ' (kurs ' + M.fmt(k, 0) + ')' : '-';
-        b.querySelector('.qwarn').innerHTML = cur && q && q < bottom ? '<div class="warnbox" style="margin-top:6px">Price Quotation di bawah Bottom Price (Rp ' + M.fmt(bottom, 0) + '): item ditandai dan ikut Approval Direktur.</div>' : '';
+        b.querySelector('.qwarn').innerHTML = cur && q && q < bottom ? '<div class="warnbox" style="margin-top:6px">Price Quotation di bawah Pricelist (Rp ' + M.fmt(bottom, 0) + '): item ditandai dan ikut Approval Direktur.</div>' : '';
         var ws = 0; if (bt === 'SHEET' && +f.thickness.value && +f.width.value && +f.length.value && +f.density.value) ws = f.thickness.value * f.width.value * f.length.value * f.density.value / 1e6;
         f.wsheet.value = ws ? M.fmt(ws, 3) : '-'; f.price_sheet.value = cur && ws ? M.fmt(q * ws, 2) : '-';
         var nilai = null, hint = '';
@@ -324,7 +324,7 @@
         if (!cur) { M.swal({title:'Pricelist belum tersedia', text:'Belum ada pricelist dirilis untuk material ini, item tidak dapat disimpan.', type:'error'}); return; }
         M.saveFlow({text:'Data penawaran akan disimpan.', done:'Data penawaran berhasil disimpan.', save:function () {
           var m = mat(f.bentuk.value, f.material.value) || {}; var bt = f.bentuk.value;
-          var o = {material:f.material.value, spek:m.spek || '', maker:m.maker || '', bentuk:bt, thickness:+f.thickness.value, density:f.density.value, width:f.width.value, length:f.length.value, lotno:f.lotno.value, forecast:+f.forecast.value,
+          var o = {material:f.material.value, spek:m.spek || '', maker:m.maker || '', bentuk:bt, thickness:+f.thickness.value, density:f.density.value, width:f.width.value, length:f.length.value, lotno:f.lotno.value, forecast:f.forecast.value === '' ? '' : +f.forecast.value,
             bottom:Math.round(cur.bottom * 100) / 100, roundup:roundup(cur.bottom), komisi:0, profit:0, harga:Math.round(M.money.val(f.harga)), harga_cust:Math.round(M.money.val(f.harga)), kurs:f.kurs.value, dasar:'Pricelist dirilis', plNo:cur.pl.no, id_dt_pricelist:cur.line.id, ket:f.ket.value,
             qty_kg:bt === 'ROLL' ? +f.qty_kg.value : null, qty_sheet:bt === 'SHEET' ? +f.qty_sheet.value : null, berat_sheet:f._ws || null, price_sheet:f._ws ? M.money.val(f.harga) * f._ws : 0, nilai:f._nilai};
           if (edit) Object.assign(d, o); else { o.id = 'n' + Date.now() % 100000; r.det.push(o); } t.refresh(); }}); };

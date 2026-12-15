@@ -597,4 +597,39 @@ class Inventory_4_model extends BF_Model
 		}
 		return array('list' => $out, 'total' => $total);
 	}
+
+	/*
+	 * HS Code untuk field material (dipakai ROS). bm_persen = BM baris pertama dari Origin pertama
+	 * (sama dengan Hscode_model::get_bm_persen); NULL bila HS Code belum punya BM With SKA.
+	 * $keep_id: HS Code material sekarang tetap ikut walau sudah Non Aktif.
+	 */
+	public function list_hscode($keep_id = '')
+	{
+		if (!$this->db->table_exists('hscode')) {
+			return array();
+		}
+		$keep = $this->db->escape((string) $keep_id);
+		return $this->db->query("
+			SELECT h.id, h.local_code, h.description, h.status,
+				(SELECT b.bm_value FROM hscode_origin o JOIN hscode_bm_origin b ON b.hscode_origin_id = o.id
+				 WHERE o.hscode_id = h.id ORDER BY o.id ASC, b.id ASC LIMIT 1) AS bm_persen
+			FROM hscode h
+			WHERE h.status = '1' OR h.id = $keep
+			ORDER BY h.local_code ASC
+		")->result();
+	}
+
+	/** Info HS Code satu material untuk halaman View; NULL bila belum dipilih. */
+	public function hscode_info($hscode_id)
+	{
+		if (empty($hscode_id) || !$this->db->table_exists('hscode')) {
+			return null;
+		}
+		foreach ($this->list_hscode($hscode_id) as $h) {
+			if ((string) $h->id === (string) $hscode_id) {
+				return $h;
+			}
+		}
+		return null;
+	}
 }

@@ -119,6 +119,18 @@ foreach ($results['head'] as $head) {
                         </div>
 
                         <div class="col-sm-12">
+							<div class="col-sm-6">
+								<div class="form-group row">
+									<div class="col-md-4">
+										<label>Nomor PR Asal</label>
+									</div>
+									<div class="col-md-8">
+										<input type="text" class="form-control" value="<?= htmlspecialchars($results['pr_asal']) ?>" readonly>
+									</div>
+								</div>
+							</div>
+						</div>
+						<div class="col-sm-12">
                             <div class="col-sm-6">
                                 <div class="form-group row">
                                     <div class="col-md-4">

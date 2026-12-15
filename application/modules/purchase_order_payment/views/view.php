@@ -42,7 +42,7 @@ $st = $status_map[$status] ?? ['label' => $status, 'cls' => 'default'];
 <h5>Rincian Nilai</h5>
 <table class="table table-bordered table-condensed">
     <tr><th width="40%">Nilai (sebelum PPN)</th><td class="text-right"><?= number_format($inv['total_pembelian'], 2, ',', '.') ?></td></tr>
-    <tr><th>DPP <small>(Nilai × 11/12)</small></th><td class="text-right"><?= number_format($inv['dpp'], 2, ',', '.') ?></td></tr>
+    <tr><th>DPP <small><?= (float) $inv['ppn_amount'] == 0 ? '(tanpa PPN)' : '(Nilai × 11/12)' ?></small></th><td class="text-right"><?= number_format($inv['dpp'], 2, ',', '.') ?></td></tr>
     <tr><th>PPn <small>(12% × DPP)</small></th><td class="text-right"><?= number_format($inv['ppn_amount'], 2, ',', '.') ?></td></tr>
     <tr><th><b>Nilai Invoice</b></th><td class="text-right"><b><?= $inv['curr'] ?> <?= number_format($inv['total_invoice'], 2, ',', '.') ?></b></td></tr>
     <?php if ($inv['curr'] !== 'IDR' && $inv['kurs'] > 1): ?>

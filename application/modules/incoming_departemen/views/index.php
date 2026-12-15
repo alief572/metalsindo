@@ -114,7 +114,7 @@
 						echo '<td class="text-center">' . (!empty($item['no_jurnal']) ? html_escape($item['no_jurnal']) : '-') . '</td>';
 						echo '<td class="text-center">' . date('d F Y', strtotime($item['incoming_date'])) . '</td>';
 						echo '<td class="text-center">' . $item['no_po'] . '</td>';
-						echo '<td class="text-center">' . number_format($item['sum_qty']) . '</td>';
+						echo '<td class="text-center">' . rtrim(rtrim(number_format($item['sum_qty'], 2), '0'), '.') . '</td>';
 						echo '<td class="text-center">' . ucfirst($item['pic']) . '</td>';
 						echo '<td class="text-center">' . $item['receiver'] . '</td>';
 						echo '<td class="text-center">' . $list_arr_supplier[$item['id_supplier']]['nama'] . '</td>';
@@ -279,29 +279,24 @@
 
 	$(document).on('click', '#saveINMaterial', function() {
 
-		var sts_qty = 1;
+		var sts_qty = 0;
 		var sts_not_exc = 1;
 		$('.qtyDiterima').each(function() {
 			var id = $(this).data('id');
-			var value = $(this).val();
-			var max = $('.max_qty_' + id).val();
-			if (sts_qty == 1) {
-				if (value == '' && value == null && max > 0) {
-					sts_qty = 0;
-				}
+			var value = parseFloat(String($(this).val()).split(',').join('')) || 0;
+			var max = parseFloat($('.max_qty_' + id).val()) || 0;
+			if (value > 0) {
+				sts_qty = 1;
 			}
-
-			if(sts_not_exc == 1) {
-				if(value > max) {
-					sts_not_exc = 0;
-				}
+			if (value > max + 0.000001) {
+				sts_not_exc = 0;
 			}
 		});
 
 		if (sts_qty !== 1) {
 			swal({
 				title: 'Error !',
-				text: 'Please make sure all qty form is filled!',
+				text: 'Isi Qty Diterima minimal satu barang!',
 				type: 'error'
 			});
 

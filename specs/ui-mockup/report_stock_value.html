@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report Stock Value</title>
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+  .sv-bar{display:flex;gap:8px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+  .sv-bar label{display:block;font-size:12px;font-weight:600;margin-bottom:3px}
+  .sv-bar input,.sv-bar select{height:30px;border:1px solid #d2d6de;padding:3px 8px}
+  .tbl tfoot td{font-weight:700;background:#f4f8fb}
+  .sv-gt{text-align:right;margin-bottom:6px;font-size:13px}
+  .sv-gt b{font-size:15px;margin-left:6px}
+  .hist-in{color:#2e8b57;font-weight:700}
+  .linkbtn{background:none;border:0;color:#2a7ab0;cursor:pointer;text-decoration:underline;font:inherit;padding:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/mock.js"></script>
+<script src="assets/seed_sales.js"></script>
+<script src="assets/seed_po.js"></script>
+<script src="assets/seed_proc.js"></script>
+<script src="assets/ros.js"></script>
+<script src="assets/stock.js"></script>
+<script>
+(function () {
+  /* Referensi tampilan: application/modules/warehouse2/views/stock_value.php (+ Warehouse_model get_json_stock_value).
+     Tab gudang disesuaikan dengan Metalsindo: Gudang Raw Material dan Gudang Finish Good (bukan Production / Slitting), plus History Per Days (as of date)
+     dan History Periode (range Dari - Sampai Tanggal: Saldo Awal, Masuk, Keluar, Saldo Akhir). Download Excel mengunduh tabel yang tampil (.xls).
+     Per material per gudang: Roll (jumlah coil/lot, klik untuk Detail Roll), Qty Stock (Kg), Purchase Price (Avg) = Total Value / Qty, Total Value.
+     Tombol History: mutasi per transaksi dengan harga rata-rata bergerak (Harga Lama -> Harga Baru), klik No. Transaksi untuk detail coil transaksi.
+     Sumber data: assets/stock.js (stok Raw Material dan Finish Good yang sama dengan halaman Stock). */
+  var M = Mock, esc = M.esc;
+  var page = M.shell({key:'report_stock_value', title:'Stock Value', sub:'Report', module:'(usulan, referensi warehouse2/stock_value)', crumb:'Gudang'});
+  var today = new Date().toISOString().slice(0, 10);
+  var ALL = M.stock.raw().concat(M.stock.fg());
+  function n(v, d) { return Number(v || 0).toLocaleString('id-ID', {minimumFractionDigits:d || 0, maximumFractionDigits:d || 0}); }
+  function kg(v) { return n(v, 2); }
+  function rp(v) { return n(Math.round(v || 0)); }
+  function dmy(s) { var p = String(s || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : '-'; }
+
+  /* Agregasi per material per gudang (meniru warehouse_stock: code_lv4 + id_gudang) */
+  function agg(list) {
+    var by = {}, out = [];
+    list.forEach(function (x) {
+      var k = x.gudang + '|' + x.idm + '|' + x.bentuk;
+      if (!by[k]) { by[k] = {key:k, gudang:x.gudang, idm:x.idm, nm:x.nm, bentuk:x.bentuk, roll:0, qty:0, value:0, items:[]}; out.push(by[k]); }
+      var g = by[k]; g.roll += 1; g.qty += x.total; g.value += x.nilai; g.items.push(x);
+    });
+    out.forEach(function (g) { g.avg = g.qty ? g.value / g.qty : 0; });
+    return out.sort(function (a, b) { return a.nm < b.nm ? -1 : 1; });
+  }
+  function match(g, q) { q = (q || '').toLowerCase(); return !q || (g.idm + ' ' + g.nm).toLowerCase().indexOf(q) > -1; }
+
+  page.innerHTML = '<div class="note">Usulan report dengan referensi <code>warehouse2</code> (Stock Value). Tab gudang mengikuti mockup Metalsindo: <a href="gudang_raw_material.html">Gudang Raw Material</a> dan <a href="gudang_finish_good.html">Gudang Finish Good</a>. ' +
+    'Nilai = berat × harga per kg (cost book dari ROS untuk stok Incoming; baris <span class="src-ctoh">contoh</span> memakai harga contoh). Purchase Price (Avg) = Total Value ÷ Qty Stock.</div>' +
+    '<div class="box primary"><div class="box-body">' +
+    '<div class="sv-bar" id="live"><div><input type="text" id="fm" placeholder="Search code / material name..." style="width:320px"></div>' +
+    '<div><button class="btn btn-sm btn-primary" id="bf">🔍 Filter</button> <button class="btn btn-sm btn-default" id="br">↺ Reset</button> <button class="btn btn-sm btn-success" id="bx">⬇ Download Excel</button></div></div>' +
+    '<div id="tabs"></div></div></div>';
+  var q = '', tabIdx = 0;
+
+  function liveTable(gd, label) {
+    var l = agg(ALL.filter(function (x) { return x.gudang === gd; })).filter(function (g) { return match(g, q); }), gt = l.reduce(function (s, g) { return s + g.value; }, 0);
+    return '<div class="tbl-wrap"><table class="tbl"><thead><tr><th width="4%">No</th><th>Material Code</th><th>Material Name</th>' + (gd === 'FG' ? '<th>Bentuk</th>' : '') + '<th>Roll</th><th class="num">Qty Stock (Kg)</th><th class="num">Purchase Price (Avg)</th><th class="num">Total Value</th><th width="8%">Action</th></tr></thead><tbody>' +
+      (l.length ? l.map(function (g, i) {
+        return '<tr><td align="center">' + (i + 1) + '</td><td>' + esc(g.idm) + '</td><td>' + esc(g.nm) + '</td>' + (gd === 'FG' ? '<td align="center">' + esc(g.bentuk) + '</td>' : '') +
+          '<td align="center"><button class="btn btn-sm btn-warning" data-roll="' + esc(g.key) + '">' + g.roll + ' ' + (gd === 'FG' ? 'lot' : (g.bentuk === 'SHEET' ? 'palet' : 'roll')) + '</button>' + (g.items.some(function (x) { return x.sheet; }) ? '<br><small>' + M.fmt(g.items.reduce(function (a, x) { return a + (x.sheet || 0); }, 0)) + ' lembar</small>' : '') + '</td><td class="num">' + kg(g.qty) + '</td><td class="num">' + rp(g.avg) + '</td><td class="num"><b>' + rp(g.value) + '</b></td>' +
+          '<td align="center"><button class="btn btn-sm btn-info" data-hist="' + esc(g.key) + '">🕘 History</button></td></tr>';
+      }).join('') : '<tr><td class="empty" colspan="' + (gd === 'FG' ? 9 : 8) + '">Belum ada stok di ' + esc(label) + '.</td></tr>') +
+      '</tbody><tfoot><tr><td colspan="' + (gd === 'FG' ? 7 : 6) + '" style="text-align:right">GRAND TOTAL ' + esc(label.toUpperCase()) + '</td><td class="num">' + rp(gt) + '</td><td></td></tr></tfoot></table></div>';
+  }
+  function findG(key) { return agg(ALL).filter(function (g) { return g.key === key; })[0]; }
+  function wire(el) {
+    el.querySelectorAll('[data-roll]').forEach(function (b) { b.onclick = function () { detailRoll(findG(b.dataset.roll)); }; });
+    el.querySelectorAll('[data-hist]').forEach(function (b) { b.onclick = function () { history(findG(b.dataset.hist)); }; });
+  }
+  function coilTable(items, pack) {
+    return '<div class="tbl-wrap"><table class="tbl"><thead><tr><th width="5%">No</th>' + (pack ? '<th>Pack</th>' : '') + '<th>No. Coil / Lot</th><th>Internal Code</th><th class="num">Net Weight (Kg)</th><th class="num">Gross Weight (Kg)</th><th class="num">Length (M)</th></tr></thead><tbody>' +
+      items.map(function (x, i) { return '<tr><td align="center">' + (i + 1) + '</td>' + (pack ? '<td>' + esc(x.pack || '-') + '</td>' : '') + '<td>' + esc(x.lot) + (x.coil ? '<br><small>Coil: ' + esc(x.coil) + (x.sheet ? ', ' + M.fmt(x.sheet) + ' lembar' : '') + '</small>' : '') + (x.qc === 'NG' ? ' <span class="qc-ng">NG</span>' : '') + (x.src === 'contoh' ? ' <span class="src-ctoh">contoh</span>' : '') + '</td><td>' + esc(x.bpm || '-') + '</td><td class="num">' + kg(x.total) + '</td><td class="num">' + (x.gw ? kg(x.gw) : '-') + '</td><td class="num">' + (x.len ? kg(x.len) : '-') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+  function detailRoll(g) { M.modal('Detail Roll — ' + g.nm + ' (' + M.stock.NAMA[g.gudang] + ')', coilTable(g.items, true), {size:'lg'}); }
+  /* History: per transaksi (no referensi) urut tanggal, harga rata-rata bergerak */
+  function history(g) {
+    var tx = {}, list = [];
+    g.items.forEach(function (x) { var k = x.ref + '|' + x.tgl; if (!tx[k]) { tx[k] = {tgl:x.tgl, ref:x.ref, items:[], qty:0, val:0}; list.push(tx[k]); } tx[k].items.push(x); tx[k].qty += x.total; tx[k].val += x.nilai; });
+    list.sort(function (a, b) { return a.tgl < b.tgl ? -1 : 1; });
+    var qa = 0, sa = 0, rows = list.map(function (t) { var r = {t:t, qa:qa, sa:sa, hl:qa ? sa / qa : 0}; qa += t.qty; sa += t.val; r.qk = qa; r.sk = sa; r.hb = qa ? sa / qa : 0; return r; });
+    var b = M.modal('History Stok — ' + g.nm + ' (' + M.stock.NAMA[g.gudang] + ')',
+      '<div class="tbl-wrap" style="max-height:70vh;overflow:auto"><table class="tbl"><thead><tr><th>No</th><th>Date</th><th>No. Transaksi</th><th>Status</th><th>Coil Count</th><th class="num">Qty Awal (Kg)</th><th class="num">Qty Transaksi (Kg)</th><th class="num">Qty Akhir (Kg)</th><th class="num">Total Harga</th><th class="num">Saldo Awal</th><th class="num">Saldo Akhir</th><th class="num">Harga Lama</th><th class="num">Harga Baru (Avg)</th></tr></thead><tbody>' +
+      rows.map(function (r, i) { return '<tr><td align="center">' + (i + 1) + '</td><td>' + dmy(r.t.tgl) + '</td><td><button class="linkbtn" data-tx="' + i + '">' + esc(r.t.ref) + '</button></td><td align="center"><span class="hist-in">IN</span></td><td align="center">' + r.t.items.length + '</td>' +
+        '<td class="num">' + kg(r.qa) + '</td><td class="num">' + kg(r.t.qty) + '</td><td class="num">' + kg(r.qk) + '</td><td class="num">' + rp(r.t.val) + '</td><td class="num">' + rp(r.sa) + '</td><td class="num">' + rp(r.sk) + '</td><td class="num">' + rp(r.hl) + '</td><td class="num"><b>' + rp(r.hb) + '</b></td></tr>'; }).join('') +
+      '</tbody></table></div><div class="hint">Mockup baru memuat transaksi masuk (Incoming / hasil produksi). Transaksi keluar (pemakaian produksi, delivery) akan menurunkan Qty dan Saldo dengan harga rata-rata yang berlaku.</div>', {size:'xl'});
+    b.querySelectorAll('[data-tx]').forEach(function (x) { x.onclick = function () { var t = rows[+x.dataset.tx].t; var m = M.modal('Detail Coil Transaksi — ' + t.ref, coilTable(t.items, false) + '<p><button class="btn btn-default btn-sm" id="bk">← Kembali ke History</button></p>', {size:'lg'}); m.querySelector('#bk').onclick = function () { history(g); }; }; });
+  }
+
+  function histTab(el) {
+    el.innerHTML = '<div class="sv-bar"><div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><div><label>🔍 Search Material</label><input type="text" id="hq" placeholder="Code / material name..." style="width:240px"></div>' +
+      '<div><label>📅 As of Date</label><input type="date" id="hd" max="' + today + '"></div><div><label>Gudang</label><select id="hg"><option value="">-- All --</option><option value="RAW">Gudang Raw Material</option><option value="FG">Gudang Finish Good</option></select></div></div>' +
+      '<div><button class="btn btn-primary btn-sm" id="hs">🔍 Show</button> <button class="btn btn-default btn-sm" id="hr">↺ Reset</button> <button class="btn btn-success btn-sm" id="hx" style="display:none">⬇ Download Excel</button></div></div>' +
+      '<div class="sv-gt">Grand Total:<b id="hgt">—</b></div><div id="ht"></div>';
+    var shown = null;
+    function draw() {
+      if (!shown) { el.querySelector('#ht').innerHTML = '<div class="tbl-wrap"><table class="tbl"><tbody><tr><td class="empty">ⓘ Select a date then click <b>Show</b></td></tr></tbody></table></div>'; el.querySelector('#hgt').textContent = '—'; el.querySelector('#hx').style.display = 'none'; return; }
+      var gsel = el.querySelector('#hg').value, hq = el.querySelector('#hq').value;
+      var l = agg(ALL.filter(function (x) { return x.tgl <= shown && (!gsel || x.gudang === gsel); })).filter(function (g) { return match(g, hq); });
+      el.querySelector('#hgt').textContent = 'Rp ' + rp(l.reduce(function (s, g) { return s + g.value; }, 0)); el.querySelector('#hx').style.display = '';
+      el.querySelector('#ht').innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th width="4%">No</th><th>Material Code</th><th>Material Name</th><th>Warehouse</th><th>Date</th><th>Coil Count</th><th class="num">Qty Stock (Kg)</th><th class="num">Purchase Price (Avg)</th><th class="num">Total Value</th><th width="8%">Action</th></tr></thead><tbody>' +
+        (l.length ? l.map(function (g, i) { return '<tr><td align="center">' + (i + 1) + '</td><td>' + esc(g.idm) + '</td><td>' + esc(g.nm) + (g.gudang === 'FG' ? ' <small>(' + esc(g.bentuk) + ')</small>' : '') + '</td><td align="center">' + esc(M.stock.NAMA[g.gudang]) + '</td><td align="center">' + dmy(shown) + '</td>' +
+          '<td align="center"><button class="btn btn-sm btn-warning" data-hroll="' + i + '">' + g.roll + '</button></td><td class="num">' + kg(g.qty) + '</td><td class="num">' + rp(g.avg) + '</td><td class="num"><b>' + rp(g.value) + '</b></td><td align="center"><button class="btn btn-sm btn-info" data-hh="' + i + '">🕘 History</button></td></tr>'; }).join('')
+          : '<tr><td class="empty" colspan="10">Tidak ada stok pada ' + dmy(shown) + '.</td></tr>') + '</tbody></table></div>';
+      el.querySelectorAll('[data-hroll]').forEach(function (b) { b.onclick = function () { detailRoll(l[+b.dataset.hroll]); }; });
+      el.querySelectorAll('[data-hh]').forEach(function (b) { b.onclick = function () { history(l[+b.dataset.hh]); }; });
+    }
+    el.querySelector('#hs').onclick = function () { var d = el.querySelector('#hd').value; if (!d) return M.swal({title:'Peringatan !', text:'Pilih tanggal terlebih dahulu.', type:'warning'}); shown = d; draw(); };
+    el.querySelector('#hr').onclick = function () { shown = null; el.querySelector('#hd').value = ''; el.querySelector('#hq').value = ''; el.querySelector('#hg').value = ''; draw(); };
+    el.querySelector('#hx').onclick = function () { xls('Stock Value per ' + shown, el.querySelector('#ht')); };
+    draw();
+  }
+
+  /* Download Excel: tabel yang sedang tampil disimpan sebagai file .xls (HTML table, terbaca Excel) */
+  function xls(name, host) {
+    var t = host && host.querySelector('table'); if (!t) return M.swal({title:'Peringatan !', text:'Tidak ada data untuk diunduh.', type:'warning'});
+    var c = t.cloneNode(true); c.querySelectorAll('button').forEach(function (b) { b.replaceWith(document.createTextNode(b.textContent.replace(/🕘|📄/g, '').trim())); });
+    var html = '<html><head><meta charset="utf-8"></head><body><h3>' + esc(name) + '</h3>' + c.outerHTML + '</body></html>';
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + html], {type:'application/vnd.ms-excel'}));
+    a.download = name.replace(/[^\w\-]+/g, '_') + '.xls'; document.body.appendChild(a); a.click(); a.remove();
+    M.toast('File ' + a.download + ' diunduh.', 'ok');
+  }
+
+  /* Tab History Periode (range tanggal): mutasi per material per gudang.
+     Saldo Awal = stok sebelum Dari Tanggal; Masuk / Keluar = transaksi dalam periode; Saldo Akhir = Awal + Masuk - Keluar.
+     Mockup baru punya transaksi masuk (Incoming, contoh hasil produksi); kolom Keluar disiapkan untuk pemakaian produksi / delivery. */
+  function rangeTab(el) {
+    var d1 = today.slice(0, 8) + '01';
+    el.innerHTML = '<div class="sv-bar"><div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><div><label>🔍 Search Material</label><input type="text" id="rq" placeholder="Code / material name..." style="width:220px"></div>' +
+      '<div><label>📅 Dari Tanggal</label><input type="date" id="rf" value="' + d1 + '" max="' + today + '"></div><div><label>📅 Sampai Tanggal</label><input type="date" id="rt" value="' + today + '" max="' + today + '"></div>' +
+      '<div><label>Gudang</label><select id="rg"><option value="">-- All --</option><option value="RAW">Gudang Raw Material</option><option value="FG">Gudang Finish Good</option></select></div></div>' +
+      '<div><button class="btn btn-primary btn-sm" id="rs">🔍 Show</button> <button class="btn btn-default btn-sm" id="rr">↺ Reset</button> <button class="btn btn-success btn-sm" id="rx" style="display:none">⬇ Download Excel</button></div></div>' +
+      '<div class="sv-gt" id="rgt">Pilih periode lalu klik <b>Show</b></div><div id="rtb"></div>';
+    var per = null, rows = [];
+    function draw() {
+      if (!per) { el.querySelector('#rtb').innerHTML = '<div class="tbl-wrap"><table class="tbl"><tbody><tr><td class="empty">ⓘ Pilih Dari Tanggal dan Sampai Tanggal lalu klik <b>Show</b></td></tr></tbody></table></div>'; el.querySelector('#rgt').innerHTML = 'Pilih periode lalu klik <b>Show</b>'; el.querySelector('#rx').style.display = 'none'; return; }
+      var gsel = el.querySelector('#rg').value, rq = el.querySelector('#rq').value;
+      rows = agg(ALL.filter(function (x) { return x.tgl <= per.to && (!gsel || x.gudang === gsel); })).filter(function (g) { return match(g, rq); }).map(function (g) {
+        var r = {g:g, aq:0, av:0, mq:0, mv:0, kq:0, kv:0, tx:[]};
+        g.items.forEach(function (x) { if (x.tgl < per.from) { r.aq += x.total; r.av += x.nilai; } else { r.mq += x.total; r.mv += x.nilai; r.tx.push(x); } });
+        r.zq = r.aq + r.mq - r.kq; r.zv = r.av + r.mv - r.kv; r.avg = r.zq ? r.zv / r.zq : 0; return r;
+      });
+      var sum = function (k) { return rows.reduce(function (s, r) { return s + r[k]; }, 0); };
+      el.querySelector('#rgt').innerHTML = 'Periode ' + dmy(per.from) + ' s/d ' + dmy(per.to) + ' &nbsp; | &nbsp; Saldo Akhir:<b>Rp ' + rp(sum('zv')) + '</b>';
+      el.querySelector('#rx').style.display = '';
+      el.querySelector('#rtb').innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th rowspan="2">No</th><th rowspan="2">Material Code</th><th rowspan="2">Material Name</th><th rowspan="2">Warehouse</th>' +
+        '<th colspan="2" style="text-align:center">Saldo Awal (' + dmy(per.from) + ')</th><th colspan="2" style="text-align:center">Masuk</th><th colspan="2" style="text-align:center">Keluar</th><th colspan="2" style="text-align:center">Saldo Akhir (' + dmy(per.to) + ')</th><th rowspan="2" class="num">Price (Avg)</th><th rowspan="2">Action</th></tr>' +
+        '<tr>' + [1, 2, 3, 4].map(function () { return '<th class="num">Qty (Kg)</th><th class="num">Value</th>'; }).join('') + '</tr></thead><tbody>' +
+        (rows.length ? rows.map(function (r, i) { var g = r.g;
+          return '<tr><td align="center">' + (i + 1) + '</td><td>' + esc(g.idm) + '</td><td>' + esc(g.nm) + (g.gudang === 'FG' ? ' <small>(' + esc(g.bentuk) + ')</small>' : '') + '</td><td>' + esc(M.stock.NAMA[g.gudang]) + '</td>' +
+            '<td class="num">' + kg(r.aq) + '</td><td class="num">' + rp(r.av) + '</td><td class="num">' + kg(r.mq) + '</td><td class="num">' + rp(r.mv) + '</td><td class="num">' + kg(r.kq) + '</td><td class="num">' + rp(r.kv) + '</td>' +
+            '<td class="num"><b>' + kg(r.zq) + '</b></td><td class="num"><b>' + rp(r.zv) + '</b></td><td class="num">' + rp(r.avg) + '</td>' +
+            '<td align="center"><button class="btn btn-sm btn-info" data-rd="' + i + '">📄 Detail</button></td></tr>'; }).join('')
+          : '<tr><td class="empty" colspan="14">Tidak ada stok pada periode ini.</td></tr>') +
+        '</tbody><tfoot><tr><td colspan="4" style="text-align:right">GRAND TOTAL</td><td class="num">' + kg(sum('aq')) + '</td><td class="num">' + rp(sum('av')) + '</td><td class="num">' + kg(sum('mq')) + '</td><td class="num">' + rp(sum('mv')) + '</td><td class="num">' + kg(sum('kq')) + '</td><td class="num">' + rp(sum('kv')) + '</td><td class="num">' + kg(sum('zq')) + '</td><td class="num">' + rp(sum('zv')) + '</td><td colspan="2"></td></tr></tfoot></table></div>' +
+        '<div class="hint">Transaksi keluar (pemakaian produksi, delivery) belum ada di mockup; kolom Keluar disiapkan dan akan mengurangi Saldo Akhir dengan harga rata-rata yang berlaku.</div>';
+      el.querySelectorAll('[data-rd]').forEach(function (b) { b.onclick = function () { detailRange(rows[+b.dataset.rd]); }; });
+    }
+    function detailRange(r) {
+      var q = r.aq, v = r.av, tx = {}, list = [];
+      r.tx.forEach(function (x) { var k = x.ref + '|' + x.tgl; if (!tx[k]) { tx[k] = {tgl:x.tgl, ref:x.ref, n:0, qty:0, val:0}; list.push(tx[k]); } tx[k].n++; tx[k].qty += x.total; tx[k].val += x.nilai; });
+      list.sort(function (a, b) { return a.tgl < b.tgl ? -1 : 1; });
+      var body = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>No</th><th>Date</th><th>No. Transaksi</th><th>Status</th><th>Coil / Lot</th><th class="num">Qty Masuk (Kg)</th><th class="num">Qty Keluar (Kg)</th><th class="num">Saldo Qty (Kg)</th><th class="num">Value Transaksi</th><th class="num">Saldo Value</th></tr></thead><tbody>' +
+        '<tr><td></td><td>' + dmy(per.from) + '</td><td colspan="5"><b>Saldo Awal</b></td><td class="num">' + kg(q) + '</td><td></td><td class="num">' + rp(v) + '</td></tr>' +
+        list.map(function (t, i) { q += t.qty; v += t.val; return '<tr><td align="center">' + (i + 1) + '</td><td>' + dmy(t.tgl) + '</td><td>' + esc(t.ref) + '</td><td align="center"><span class="hist-in">IN</span></td><td align="center">' + t.n + '</td><td class="num">' + kg(t.qty) + '</td><td class="num">0,00</td><td class="num">' + kg(q) + '</td><td class="num">' + rp(t.val) + '</td><td class="num">' + rp(v) + '</td></tr>'; }).join('') +
+        '<tr><td></td><td>' + dmy(per.to) + '</td><td colspan="5"><b>Saldo Akhir</b></td><td class="num"><b>' + kg(q) + '</b></td><td></td><td class="num"><b>' + rp(v) + '</b></td></tr></tbody></table></div>' +
+        '<p><button class="btn btn-success btn-sm" id="dx">⬇ Download Excel</button></p>';
+      var m = M.modal('Mutasi ' + r.g.nm + ' (' + M.stock.NAMA[r.g.gudang] + ') ' + dmy(per.from) + ' s/d ' + dmy(per.to), body, {size:'xl'});
+      m.querySelector('#dx').onclick = function () { xls('Mutasi Stock Value ' + r.g.idm + ' ' + per.from + ' sd ' + per.to, m); };
+    }
+    el.querySelector('#rs').onclick = function () {
+      var f = el.querySelector('#rf').value, t = el.querySelector('#rt').value;
+      if (!f || !t) return M.swal({title:'Peringatan !', text:'Dari Tanggal dan Sampai Tanggal wajib diisi.', type:'warning'});
+      if (f > t) return M.swal({title:'Peringatan !', text:'Dari Tanggal tidak boleh melebihi Sampai Tanggal.', type:'warning'});
+      if (t > today) return M.swal({title:'Peringatan !', text:'Sampai Tanggal tidak boleh melebihi hari ini.', type:'warning'});
+      per = {from:f, to:t}; draw();
+    };
+    el.querySelector('#rr').onclick = function () { per = null; el.querySelector('#rf').value = d1; el.querySelector('#rt').value = today; el.querySelector('#rq').value = ''; el.querySelector('#rg').value = ''; draw(); };
+    el.querySelector('#rx').onclick = function () { xls('Stock Value Periode ' + per.from + ' sd ' + per.to, el.querySelector('#rtb')); };
+    draw();
+  }
+
+  function render() {
+    var keep = tabIdx; M.$('#live').style.display = keep >= 2 ? 'none' : '';
+    var tb = M.tabs(M.$('#tabs'), [
+      {label:'🏭 Gudang Raw Material', render: function (el) { tabIdx = 0; M.$('#live').style.display = ''; el.innerHTML = liveTable('RAW', 'Raw Material'); wire(el); }},
+      {label:'🏬 Gudang Finish Good', render: function (el) { tabIdx = 1; M.$('#live').style.display = ''; el.innerHTML = liveTable('FG', 'Finish Good'); wire(el); }},
+      {label:'🕘 History Per Days', render: function (el) { tabIdx = 2; M.$('#live').style.display = 'none'; histTab(el); }},
+      {label:'📆 History Periode (Range)', render: function (el) { tabIdx = 3; M.$('#live').style.display = 'none'; rangeTab(el); }}
+    ]);
+    if (keep) tb.go(keep);
+  }
+  M.$('#bf').onclick = function () { q = M.$('#fm').value; render(); };
+  M.$('#fm').onkeydown = function (e) { if (e.key === 'Enter') M.$('#bf').click(); };
+  M.$('#br').onclick = function () { M.$('#fm').value = ''; q = ''; render(); };
+  M.$('#bx').onclick = function () { xls('Stock Value ' + (tabIdx ? 'Finish Good' : 'Raw Material') + ' ' + today, M.$('#tabs .tab-pane')); };
+  render();
+})();
+</script>
+</body>
+</html>

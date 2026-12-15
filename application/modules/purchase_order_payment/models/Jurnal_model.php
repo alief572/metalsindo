@@ -30,7 +30,7 @@ class Jurnal_model extends CI_Model
     /**
      * Jurnal otomatis Receive Invoice DP, dipanggil saat Save.
      * - Mata uang USD: template JV005. Parameter: 1 = total invoice (D Advance Purchase USD), 2 = total invoice (K AP USD).
-     * - Mata uang lain: template JV009. Parameter: 1 = DPP, 2 = PPN, 3 = total invoice (DPP + PPN).
+     * - Mata uang lain: template JV009. Parameter: 1 = nilai sebelum PPN, 2 = PPN, 3 = total invoice (nilai + PPN).
      * Nilai dalam rupiah (x kurs). Invoice non IDR juga mengisi nilai_valas_debet/kredit (nilai mata uang asli) dan kurs_transaksi.
      * Tabel acc_javh/acc_jurnal MyISAM (tanpa transaksi): bila gagal, baris yang sudah masuk dihapus lagi.
      *
@@ -60,11 +60,13 @@ class Jurnal_model extends CI_Model
         }
 
         $kurs = ($curr === 'IDR' || (float) $invoice['kurs'] <= 0) ? 1.0 : (float) $invoice['kurs']; // IDR selalu kurs 1
-        $dpp  = (int) round($invoice['dpp'] * $kurs);
+        // nilai sebelum PPN = total invoice - PPN (kolom dpp hanya dasar pajak 11/12)
+        $nilai_brg = round($invoice['total_invoice'] - $invoice['ppn_amount'], 2);
+        $dpp  = (int) round($nilai_brg * $kurs);
         $ppn  = (int) round($invoice['ppn_amount'] * $kurs);
-        $dpp_valas   = round($invoice['dpp'], 2);
+        $dpp_valas   = $nilai_brg;
         $ppn_valas   = round($invoice['ppn_amount'], 2);
-        $total_valas = round($invoice['dpp'] + $invoice['ppn_amount'], 2);
+        $total_valas = round($invoice['total_invoice'], 2);
         if ($curr === 'USD') {
             // JV005 tanpa akun PPN: debet dan kredit sama-sama total invoice (= nilai Request Payment)
             $nilai       = [1 => $dpp + $ppn, 2 => $dpp + $ppn];
@@ -120,7 +122,7 @@ class Jurnal_model extends CI_Model
 
     /**
      * Jurnal otomatis Receive Invoice Incoming, dipanggil saat Save.
-     * - IDR (JV011): 1 = DPP (D Unbilled Purchase), 2 = PPN (D Prepaid VAT), 3 = total invoice (K AP IDR).
+     * - IDR (JV011): 1 = nilai sebelum PPN (D Unbilled Purchase), 2 = PPN (D Prepaid VAT), 3 = total invoice (K AP IDR).
      * - USD (JV008): 1 = total invoice x kurs PO (D Unbilled Purchase IDR, nilai saat barang diterima),
      *                2 = total invoice x kurs invoice (K AP USD),
      *                3 = selisih kurs (K Gain/Loss FX bila untung; pindah ke Debet bila rugi).
@@ -151,7 +153,7 @@ class Jurnal_model extends CI_Model
 
         $kurs        = ($curr === 'IDR' || (float) $invoice['kurs'] <= 0) ? 1.0 : (float) $invoice['kurs']; // IDR selalu kurs 1
         $kurs_po     = (float) $kurs_po > 0 ? (float) $kurs_po : $kurs;
-        $total_valas = round($invoice['dpp'] + $invoice['ppn_amount'], 2);
+        $total_valas = round($invoice['total_invoice'], 2);
         // kurs per parameter (kolom kurs_transaksi); parameter 3 JV008 (selisih kurs) tidak punya nilai valas
         $kurs_p = [1 => $kurs, 2 => $kurs, 3 => $kurs];
         $valas_p = [];
@@ -169,10 +171,11 @@ class Jurnal_model extends CI_Model
             $kurs_p[1] = $kurs_po;
             $posisi[3] = $selisih >= 0 ? 'K' : 'D';
         } else {
-            $dpp      = (int) round($invoice['dpp'] * $kurs);
+            $nilai_brg = round($invoice['total_invoice'] - $invoice['ppn_amount'], 2);
+            $dpp      = (int) round($nilai_brg * $kurs);
             $ppn      = (int) round($invoice['ppn_amount'] * $kurs);
             $nilai    = [1 => $dpp, 2 => $ppn, 3 => $dpp + $ppn];
-            $valas_p  = [1 => round($invoice['dpp'], 2), 2 => round($invoice['ppn_amount'], 2), 3 => $total_valas];
+            $valas_p  = [1 => $nilai_brg, 2 => round($invoice['ppn_amount'], 2), 3 => $total_valas];
         }
         $valas = $curr !== 'IDR';
 

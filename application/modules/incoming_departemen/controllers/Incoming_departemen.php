@@ -285,6 +285,9 @@ class Incoming_departemen extends Admin_Controller
 			foreach ($addInMat as $val => $valx) {
 				$qtyOrder 	= str_replace(',', '', $valx['qty_rev']);
 $qtyIN 		= (float) str_replace(',', '', $valx['qty_in']);
+				if ($qtyIN <= 0) {
+					continue; // barang tidak diterima pada incoming ini (parsial)
+				}
 
 				$SumMat 	+= $qtyIN;
 
@@ -348,6 +351,11 @@ $qtyIN 		= (float) str_replace(',', '', $valx['qty_in']);
 				// $ArrJurnal[$val]['no_po'] 			= $no_po;
 				// $ArrJurnal[$val]['nm_barang'] 		= strtolower($valx['nm_barang'] . ' - ' . $valx['spec']);
 				// $ArrJurnal[$val]['id_barang'] 		= (!empty($GET_UNITPRICE[0]->id_barang)) ? $GET_UNITPRICE[0]->id_barang : NULL;
+			}
+
+			if ($SumMat <= 0) {
+				echo json_encode(array('pesan' => 'Isi Qty Diterima minimal satu barang.', 'status' => 0));
+				return;
 			}
 
 			$file_name = NULL;

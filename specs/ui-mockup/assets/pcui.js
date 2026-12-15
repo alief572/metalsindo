@@ -21,8 +21,8 @@
     });
     var tot = function (l, v, b) { rows.push({lab:l, kg:v, bold:true, note:b || ''}); };
     tot('HPP', r.hpp); rows.push({lab:'Biaya Admin', rate:r.admin, sat:'Rp/Kg', kg:r.admin}); tot('Cost of Sales', r.cos);
-    rows.push({lab:'Profit', rate:r.profitPct, sat:'% × Cost of Sales', kg:r.profit}); tot('Sales Price', r.sales);
-    rows.push({lab:'Negotiation Allowance', rate:r.naPct, sat:'% × Sales Price', kg:r.na}); rows.push({lab:'Commission Fee', rate:r.komisi, sat:'Rp/Kg', kg:r.komisi}); tot('Bottom Price', r.bottom, 'Nilai yang muncul pada quotation');
+    rows.push({lab:'Profit', rate:r.profitPct, sat:'% × Cost of Sales', kg:r.profit}); tot('Bottom Price', r.sales);
+    rows.push({lab:'Negotiation Allowance', rate:r.naPct, sat:'% × Bottom Price', kg:r.na}); rows.push({lab:'Commission Fee', rate:r.komisi, sat:'Rp/Kg', kg:r.komisi}); tot('Pricelist', r.bottom, 'Nilai yang muncul pada quotation');
     var cols = [{label:'Elemen', html:function (x) { return x.bold ? '<b>' + esc(x.lab) + '</b>' : esc(x.lab); }}, {label:'Rate', cls:'num', html:function (x) { return x.rate == null ? '-' : fmt(x.rate, 2); }}, {label:'Satuan rate', html:function (x) { return esc(x.sat || ''); }},
       {label:'Rp/Kg', cls:'num', html:function (x) { return x.kg == null ? '-' : (x.bold ? '<b>' + fmt(x.kg, 2) + '</b>' : fmt(x.kg, 2)); }}];
     if (sheet) cols.push({label:'Rp/Sheet', cls:'num', html:function (x) { return x.kg == null ? '-' : (x.bold ? '<b>' + fmt(x.kg * m.berat, 2) + '</b>' : fmt(x.kg * m.berat, 2)); }});

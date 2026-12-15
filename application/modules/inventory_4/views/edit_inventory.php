@@ -123,6 +123,11 @@ if ($inven->spek != '') {
 								<input type="text" class="form-control nama" id="hd1[1][nama]" name="hd1[1][nama]" placeholder="Nama Material" value='<?= html_escape($inven->nama) ?>'>
 							</div>
 						</div>
+						<?php $this->load->view('inventory_4/hs_alias_fields', array('hsf' => array(
+							'alias_name' => 'hd1[1][nm_alias]', 'hs_name' => 'hd1[1][hscode]',
+							'alias' => isset($inven->nm_alias) ? $inven->nm_alias : '', 'hs' => isset($inven->hscode) ? $inven->hscode : '',
+							'list' => isset($results['list_hscode']) ? $results['list_hscode'] : array(), 'layout' => 'row',
+						))); ?>
 
 						<div class="col-sm-12">
 							<div class="col-md-4">

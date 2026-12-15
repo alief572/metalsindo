@@ -56,7 +56,7 @@
     pr('M05', '2026-09-30', 5.5, K, 'Masa berlaku Ferrous 1 bulan (sudah lewat)');
     pr('M06', '2026-10-20', 4.1, K);
     pr('M07', '2026-10-20', 1.2, K);
-    var rate = [{ver:1, tgl:'2026-10-01', by:'admin', aktif:true, v:{manpower:2442.81, machine:200, consumable:100, foh:150, waste:1.2, admin:2000, profit:10, na:5, komisi:250}}];
+    var rate = seedRate();
     var flow = {
       M01: {upd:'2026-10-05', by:'admin', rows:[[1, 'Slitting', 'Setting mesin dan unpack coil', 0.04, 2, 9], [2, 'Slitting', 'Proses Slitting', 0.003, 1, 9]]},
       M02: {upd:'2026-10-05', by:'admin', rows:[[1, 'Slitting', 'Setting mesin dan unpack coil', 0.04, 2, 9], [2, 'Slitting', 'Proses Slitting', 0.003, 1, 9]]},
@@ -64,13 +64,57 @@
       M06: {upd:'2026-10-07', by:'admin', rows:[[1, 'Slitting', 'Proses Slitting', 0.045, 2, 9]]}
     };
     Object.keys(flow).forEach(function (k) { flow[k].rows = flow[k].rows.map(function (r) { return {no:r[0], cc:r[1], proses:r[2], ct:r[3], mp:r[4], asset:r[5]}; }); });
-    return {v:5, mats:mats, mb:mb, po:po, prp:prp, prpd:prpd, prcd:prcd, rate:rate, flow:flow, cost:{}, pl:[], ntf:[], seq:100};
+    return {v:6, mats:mats, mb:mb, po:po, prp:prp, prpd:prpd, prcd:prcd, rate:rate, flow:flow, cost:{}, pl:[], ntf:[], seq:100};
   }
 
+  /* Master Rate Umum dipecah per tipe material (input client: Rate Prod. Costing Metalsindo.jpeg). Semua Rp/Kg kecuali Profit dan Negotiation Allowance (%).
+     Waste sementara Rp/Kg (keputusan user 2026-12-10). Rate yang kosong di tabel client = 0 (belum ditentukan client). */
+  function seedRate() {
+    return [{ver:1, tgl:'2026-10-01', by:'admin', aktif:true, v:{
+      NONFERROUS:{manpower:689, machine:0, consumable:130, foh:655, waste:4743, admin:2803, profit:0, na:0, komisi:0},
+      FERROUS:{manpower:9, machine:0, consumable:2, foh:6, waste:0, admin:83, profit:0, na:0, komisi:0}}}];
+  }
+  function rateOf(tipe) { var v = active(st.rate).v; return v[tipe] || v.NONFERROUS; }
+  /* Material costing tersambung ke Master Material (Level 4): idm = ID master, nama mengikuti nama di master */
+  var IDM = {M01:'I2690001', M02:'I2500979', M03:'I2000002', M04:'I2000003', M05:'I2000031', M06:'I2000072', M07:'I2601456', M08:'I2601454'};
+  /* Daftar material costing = SELURUH Master Material (Level 4) di inventory_4.html, termasuk material yang baru ditambahkan user
+     (tersimpan di localStorage mockup). Tipe = Level 2 (FERROUS / NON FERROUS) lewat Level 3 (cat2.id_cat1); bentuk dari master.
+     Material contoh lama (M01..M08) tetap memakai ID-nya agar riwayat harga, flow, costing, dan pricelist contoh tidak hilang. */
+  function infoMaster(mm) {
+    var sd = M.seed || {}, c2 = (sd.cat2 || []).filter(function (x) { return x.id === mm.id_cat2; })[0], c1 = c2 ? (sd.cat1 || []).filter(function (x) { return x.id === c2.id_cat1; })[0] : null;
+    var b = (sd.bentuk || []).filter(function (x) { return x.id === mm.id_bentuk; })[0], d = mm.dim || {}, n = function (v) { v = parseFloat(v); return isNaN(v) ? null : v; };
+    var o = {tipe:c1 && String(c1.nama).trim().toUpperCase() === 'FERROUS' ? 'FERROUS' : 'NONFERROUS', nama:masterNama(mm), bentuk:b ? b.nama : 'ROLL',
+      thickness:n(d.THICKNESS), width:n(d.WIDTH), length:n(d.LENGTH), density:n(mm.density), aktif:mm.aktif !== 'nonaktif'};
+    if (o.bentuk !== 'SHEET') o.maker = mm.maker || ''; else o.maker = '';
+    o.berat = o.bentuk === 'SHEET' && o.thickness && o.width && o.length && o.density ? o.thickness * o.width * o.length * o.density / 1e6 : null;
+    return o;
+  }
+  function syncMaster() {
+    var list = (M.seed && M.seed.material) || [], linked = {};
+    st.mats.forEach(function (m) {
+      m.idm = m.idm || IDM[m.id] || ''; linked[m.idm] = true;
+      var mm = list.filter(function (x) { return x.id === m.idm; })[0];
+      if (!mm) { if (m.dariMaster) m.aktif = false; return; } /* dihapus dari master: disembunyikan, riwayat harga tetap */
+      var o = infoMaster(mm);
+      m.nama = o.nama; m.tipe = o.tipe; m.bentuk = o.bentuk; m.aktif = o.aktif;
+      if (o.bentuk !== 'SHEET') m.maker = o.maker || m.maker;
+      if (m.dariMaster) { m.thickness = o.thickness; m.width = o.width; m.length = o.length; m.density = o.density; m.berat = o.berat; }
+    });
+    list.forEach(function (mm) {
+      if (linked[mm.id]) return;
+      st.mats.push(Object.assign({id:mm.id, idm:mm.id, dariMaster:true}, infoMaster(mm)));
+    });
+  }
+  /* Nama seperti yang tampil di list Master Material (inventory_4.html): Sheet = SPEK-TEBAL-LEBAR-PANJANG-TYPE ALLOY; Roll = nama material */
+  function masterNama(mm) {
+    if (mm.id_bentuk !== 'B2000002') return mm.nama;
+    var c2 = ((M.seed && M.seed.cat2) || []).filter(function (x) { return x.id === mm.id_cat2; })[0], d = mm.dim || {};
+    return [mm.spek, d.THICKNESS, d.WIDTH, d.LENGTH, c2 ? c2.nama : ''].filter(function (x) { return x !== '' && x != null; }).join('-');
+  }
   var st = null;
   function load() { try { var s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
-  function reset() { st = seed(); runUpdate(true); seedPricelist(); save(); }
+  function reset() { st = seed(); syncMaster(); runUpdate(true); seedPricelist(); save(); }
   function nid(p) { return p + (++st.seq); }
   function mat(id) { return st.mats.filter(function (m) { return m.id === id; })[0]; }
   function active(list) { return list.filter(function (x) { return x.aktif; })[0] || list[list.length - 1]; }
@@ -83,7 +127,7 @@
     var pr = priceRef(m.id);
     if (!pr) return {mid:m.id, state:'TANPA_PR'};
     if (expired(pr)) return {mid:m.id, state:'BLOKIR', sd:pr.sd};
-    var rate = active(st.rate).v;
+    var rate = rateOf(m.tipe);
     var el = [];
     var material = pr.cp_rp;
     el.push({k:'material', rate:pr.cp_rp, sat:'Rp/Kg', kg:material});
@@ -91,17 +135,18 @@
     el.push({k:'machine', rate:rate.machine, sat:'Rp/Kg', kg:rate.machine});
     el.push({k:'consumable', rate:rate.consumable, sat:'Rp/Kg', kg:rate.consumable});
     el.push({k:'foh', rate:rate.foh, sat:'Rp/Kg', kg:rate.foh});
-    el.push({k:'waste', rate:rate.waste, sat:'% × Material', kg:rate.waste / 100 * material});
+    el.push({k:'waste', rate:rate.waste, sat:'Rp/Kg', kg:rate.waste});
     var hpp = el.reduce(function (a, e) { return a + (e.kg || 0); }, 0);
     var cos = hpp + rate.admin, profit = cos * rate.profit / 100, sales = cos + profit, na = sales * rate.na / 100, bottom = sales + na + rate.komisi;
     var lengkap = el.every(function (e) { return e.kg != null; });
     return {mid:m.id, state:'OK', status:lengkap ? 'LENGKAP' : 'SEBAGIAN', tgl:TODAY, el:el, hpp:hpp, admin:rate.admin, cos:cos, profit:profit, profitPct:rate.profit, sales:sales, na:na, naPct:rate.na, komisi:rate.komisi, bottom:bottom,
       berat:m.berat || null, bottom_sheet:m.berat ? bottom * m.berat : null,
-      refs:{prc:pr.id, rate:'v' + active(st.rate).ver, flow:st.flow[m.id] ? st.flow[m.id].upd : null}};
+      refs:{prc:pr.id, rate:'v' + active(st.rate).ver + ' · ' + tipeLabel(m.tipe), tipe:m.tipe, flow:st.flow[m.id] ? st.flow[m.id].upd : null}};
   }
   function runUpdate(silent) { // tombol Update Costing: semua material
     var sum = {lengkap:0, sebagian:0, blokir:0, tanpa:0, ntf:0};
     st.mats.forEach(function (m) {
+      if (m.aktif === false) { delete st.cost[m.id]; return; } /* nonaktif / dihapus di Master Material */
       var r = calc(m);
       if (r.state === 'OK') { st.cost[m.id] = r; if (r.status === 'LENGKAP') sum.lengkap++; else sum.sebagian++; }
       else if (r.state === 'BLOKIR') {
@@ -177,8 +222,10 @@
   }
 
   st = load();
-  if (!st || st.v !== 5) { reset(); }
+  if (st && st.v === 5) { st.rate = seedRate(); st.v = 6; runUpdate(true); save(); } /* migrasi: data lain dipertahankan, rate diganti format per tipe lalu costing dihitung ulang */
+  if (!st || st.v !== 6) { reset(); }
+  syncMaster(); save();
 
-  M.pc = {TODAY:TODAY, OPSI:OPSI, ELEM:ELEM, get st() { return st; }, save:save, reset:reset, nid:nid, mat:mat, active:active, calc:calc, runUpdate:runUpdate, priceRef:priceRef, expired:expired,
+  M.pc = {TODAY:TODAY, OPSI:OPSI, ELEM:ELEM, get st() { return st; }, save:save, reset:reset, nid:nid, mat:mat, active:active, rateOf:rateOf, calc:calc, runUpdate:runUpdate, priceRef:priceRef, expired:expired,
     flowCT:flowCT, addPurchase:addPurchase, setMasaBerlakuTipe:setMasaBerlakuTipe, lastPO:lastPO, latestPrp:latestPrp, mbOf:mbOf, tipeLabel:tipeLabel, TIPE:TIPE, releasedLine:releasedLine, plStatus:plStatus, newPricelist:newPricelist, submitPricelist:submitPricelist, decide:decide, opsiLabel:opsiLabel, opsiMonths:opsiMonths, addMonths:addMonths, kursNow:kursNow};
 })(window.Mock);

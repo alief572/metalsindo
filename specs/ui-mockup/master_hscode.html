@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Master HS Code</title>
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+  .ig{display:flex;align-items:stretch}
+  .ig input{flex:1;min-width:0;text-align:right}
+  .ig select{width:90px;margin-left:4px}
+  .ig .ad{border:1px solid #d2d6de;border-left:0;background:#f4f4f4;padding:0 10px;display:flex;align-items:center;color:#555}
+  .hs-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee;padding-bottom:8px;margin-bottom:12px}
+  .hs-head h3{margin:0;font-size:17px}
+  .org td{vertical-align:top}
+  .org .sub{width:100%;border-collapse:collapse;margin-top:8px}
+  .org .sub td{border:0;padding:3px 4px}
+  .rqtabs{display:flex;border-bottom:1px solid var(--bd);margin-bottom:10px}
+  .rqtabs a{padding:8px 14px;color:#555;border:1px solid transparent;border-bottom:0;margin-bottom:-1px;cursor:pointer}
+  .rqtabs a.on{border-color:var(--bd);background:#fff;color:var(--blue-d);font-weight:600}
+  .kuota-new{display:flex;gap:8px;align-items:center;margin:4px 0 10px}
+  form.ro input, form.ro select, form.ro textarea{background:#f4f4f4;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/mock.js"></script>
+<script src="assets/seed_po.js"></script>
+<script>
+(function () {
+  /* Meniru modul application/modules/hscode (controller Hscode.php, view index.php dan add.php).
+     Daftar: hanya status Aktif (1). Add / Edit / View memakai satu form halaman penuh (add.php). Delete = Non Aktif (status 0). */
+  var M = Mock, S = M.seed, rows = S.hs, esc = M.esc;
+  var page = M.shell({key:'master_hscode', title:'Manage HS Code', sub:'', module:'hscode'});
+  function cty(id) { return S.countries.filter(function (c) { return c.id === +id; })[0]; }
+  function ctyTxt(id) { var c = cty(id); return c ? c.country_code + ' - ' + c.name : ''; }
+  function byId(id) { return rows.filter(function (r) { return r.id === id; })[0]; }
+  function usedBy(h) { return S.material.filter(function (m) { return M.hsOfMat(m) === h.id; }); }
+  function nextId() { var y = '26', max = 0; rows.forEach(function (r) { if (r.id.slice(3, 5) === y) max = Math.max(max, +r.id.slice(-5)); }); return 'HSC' + y + '-' + String(max + 1).padStart(5, '0'); }
+
+  /* ---------- Daftar (index.php) ---------- */
+  function list() {
+    page.innerHTML = '<div class="note">Sumber: modul <code>hscode</code>. Material di <a href="inventory_4.html">Level 4 - Material</a> memilih salah satu HS Code ini; ROS mengambil BM % dari <b>BM With SKA</b> baris pertama HS Code material tersebut (meniru <code>get_bm_persen</code>).</div>' +
+      '<div class="box primary"><div class="box-header"><span id="addwrap"></span></div><div class="box-body" id="tbl"></div></div>';
+    function addBtn() { M.$('#addwrap').innerHTML = M.perm.View ? '<a class="btn btn-success btn-sm" href="#add">＋ Add</a>' : ''; }
+    addBtn(); M.onPerm(addBtn);
+    var t = M.table(M.$('#tbl'), {
+      rows: function () { return rows.filter(function (r) { return r.status === '1'; }); },
+      cols: [{key:'local_code', label:'Local Code', width:'11%'}, {key:'description', label:'Description'}, {key:'origin_code', label:'Origin Code', width:'10%'},
+        {label:'Origin', text: function (r) { return r.origins.map(function (o) { return ctyTxt(o.origin_id); }).filter(Boolean).join(', ') || '-'; }},
+        {key:'brand', label:'Type', width:'15%'}],
+      actions: {view:1, edit:1, del:1},
+      onAction: function (a, id) {
+        if (a === 'view') location.hash = 'view/' + id;
+        else if (a === 'edit') location.hash = 'edit/' + id;
+        else {
+          var r = byId(id), n = usedBy(r).length;
+          M.delFlow('Data will be deleted!' + (n ? ' HS Code ini masih dipakai ' + n + ' material di Level 4; BM material tersebut di ROS menjadi 0%.' : ''), 'Delete data HS Codes.', function () { r.status = '0'; r.deleted_at = new Date().toISOString().slice(0, 19).replace('T', ' '); t.refresh(); });
+        }
+      }
+    });
+  }
+
+  /* ---------- Form (add.php) ---------- */
+  function pct(name, v, unit) {
+    return '<div class="ig"><input type="number" step="0.01" name="' + name + '" placeholder="0" value="' + esc(v == null ? '' : v) + '">' +
+      (unit ? '<select name="' + unit[0] + '">' + [['kg', 'Kg'], ['m', 'Meter'], ['rp', 'Rp'], ['percent', '%']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === unit[1] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' : '<span class="ad">%</span>') + '</div>';
+  }
+  function radio(name, v, opt) { return '<div class="radio-row">' + opt.map(function (o) { return '<label><input type="radio" name="' + name + '" value="' + o[0] + '"' + (String(v) === o[0] ? ' checked' : '') + '> ' + o[1] + '</label>'; }).join('') + '</div>'; }
+  function bmRow(d) {
+    return '<tr class="bmr"><td class="bm-no" width="30" align="center"></td><td width="200"><input type="text" name="bm_name" placeholder="Name" value="' + esc(d ? d.bm_name : '') + '"></td>' +
+      '<td width="150"><div class="ig"><input type="number" step="0.01" name="bm_value" placeholder="0" value="' + esc(d ? d.bm_value : '') + '"><span class="ad">%</span></div></td>' +
+      '<td><input type="text" name="bm_document" placeholder="Document" value="' + esc(d ? d.bm_document : '') + '"></td>' +
+      '<td width="44" align="center"><button type="button" class="btn btn-sm btn-danger del-bm">🗑</button></td></tr>';
+  }
+  function originRow(o) {
+    o = o || {origin_id:'', details:[{}]};
+    return '<tr class="orr"><td class="or-no" align="center" width="30"></td><td><select name="country_id" required><option value=""></option>' +
+      S.countries.map(function (c) { return '<option value="' + c.id + '"' + (c.id === +o.origin_id ? ' selected' : '') + '>' + esc(c.country_code + ' - ' + c.name) + '</option>'; }).join('') + '</select>' +
+      '<table class="sub"><tbody class="bms">' + (o.details.length ? o.details : [{}]).map(bmRow).join('') + '</tbody></table>' +
+      '<button type="button" class="btn btn-sm btn-success add-bm" style="margin-top:6px">＋ Add BM</button></td>' +
+      '<td width="50" align="center"><button type="button" class="btn btn-sm btn-danger del-origin">🗑</button></td></tr>';
+  }
+  function rqRow(q) { return '<tr class="rqr"><td class="rq-no" align="center" width="50"></td><td><input type="text" name="rq_name" placeholder="Requirement Name" value="' + esc(q ? q.name : '') + '"></td><td><textarea name="rq_desc" rows="1" placeholder="Description" style="width:100%">' + esc(q ? q.description : '') + '</textarea></td><td width="80" align="center"><button type="button" class="btn btn-sm btn-danger del-rq">🗑</button></td></tr>'; }
+  function rqTable(type, h) {
+    return '<div class="rqpane" data-type="' + type + '"' + (type === 'RQ2' ? ' style="display:none"' : '') + '><table class="mini"><thead><tr><th>No</th><th>Requirement Name</th><th>Description</th><th>Opsi</th></tr></thead><tbody>' +
+      h.req.filter(function (q) { return q.type === type; }).map(rqRow).join('') + '</tbody></table><button type="button" class="btn btn-sm btn-success add-rq" style="margin-top:6px">＋ Add</button></div>';
+  }
+  function renum(f) {
+    f.querySelectorAll('.orr').forEach(function (tr, i) { tr.querySelector('.or-no').textContent = i + 1; tr.querySelectorAll('.bmr').forEach(function (b, j) { b.querySelector('.bm-no').textContent = j + 1; }); });
+    f.querySelectorAll('.rqpane').forEach(function (p) { p.querySelectorAll('.rqr').forEach(function (r, i) { r.querySelector('.rq-no').textContent = i + 1; }); });
+  }
+
+  function form(mode, id) {
+    var h = id ? byId(id) : null, view = mode === 'view';
+    if (id && !h) { location.hash = ''; return; }
+    var v = h || {id:'', local_code:'', origin_code:'', brand:'', lartas:'', ls:'', description:'', bm_mfn:'', ppn:'', ppn_rate:0, ppn_bm:0, pph_api:0, pph_napi:0, cukai:'', unit_cukai:'kg', uom:'', kuota_internal:'',
+      bmad:0, unit_bmad:'kg', bmtp:'', unit_bmtp:'kg', bm_im:'', bk:'', dana_sawit:'', dhe_sda:'', status:'', origins:[], req:[]};
+    var used = h ? usedBy(h) : [];
+    page.innerHTML = '<div class="box primary"><div class="box-body"><form novalidate' + (view ? ' class="ro"' : '') + '>' +
+      '<div class="hs-head"><h3>Form HS Code' + (view ? ' (View)' : mode === 'edit' ? ' (Edit)' : '') + '</h3><span class="hint">(*) wajib diisi</span></div>' +
+      '<div class="grid2"><div>' + M.fg('ID HS Code', '<input type="text" name="id" readonly placeholder="ID HS Code" value="' + esc(v.id) + '">', v.id ? '' : 'Dibuat otomatis saat simpan (HSC + tahun + nomor urut).') + '</div><div></div></div>' +
+      '<div class="grid2"><div>' +
+        M.fg('Local Code <span class="req">*</span>', '<input type="text" name="local_code" required placeholder="Local Code" value="' + esc(v.local_code) + '">') +
+        M.fg('Origin Code <span class="req">*</span>', '<input type="text" name="origin_code" required placeholder="Origin Code" value="' + esc(v.origin_code) + '">') +
+        M.fg('Type', '<textarea name="brand" rows="3" placeholder="Type" style="width:100%">' + esc(v.brand) + '</textarea>') +
+      '</div><div>' +
+        M.fg('Lartas', '<input type="text" name="lartas" placeholder="-" value="' + esc(v.lartas) + '">') +
+        M.fg('LS <span class="req">*</span>', radio('ls', v.ls, [['Y', 'Aktif'], ['N', 'Non Aktif']])) +
+        M.fg('Description <span class="req">*</span>', '<textarea name="description" rows="3" required placeholder="Description" style="width:100%">' + esc(v.description) + '</textarea>') +
+      '</div></div><hr>' +
+      '<div class="grid2"><div>' +
+        M.fg('BM MFN', pct('bm_mfn', v.bm_mfn)) +
+        M.fg('PPn', radio('ppn', v.ppn, [['Y', 'Yes'], ['N', 'No']]) + '<div class="ig" style="margin-top:6px;max-width:200px"><input type="number" step="0.01" name="ppn_rate" value="' + esc(v.ppn_rate) + '"><span class="ad">%</span></div>') +
+        M.fg('PPn BM', pct('ppn_bm', v.ppn_bm)) + M.fg('PPH API', pct('pph_api', v.pph_api)) + M.fg('PPH (NON-API)', pct('pph_napi', v.pph_napi)) +
+        M.fg('Cukai', pct('cukai', v.cukai, ['unit_cukai', v.unit_cukai])) +
+        M.fg('UOM', '<input type="text" name="uom" placeholder="Ex: TNE | KGS ..." value="' + esc(v.uom) + '">') +
+        M.fg('Sisa Kuota', '<div style="display:flex;gap:6px"><input type="number" name="kuota_internal" id="kuota" style="text-align:right;flex:1" value="' + esc(v.kuota_internal) + '"' + (h ? ' readonly' : '') + '>' +
+          (h && !view ? '<button type="button" class="btn btn-default btn-sm" id="addk">＋ Add</button><button type="button" class="btn btn-danger btn-sm" id="cank" style="display:none">⊘</button>' : '') + '</div>') +
+      '</div><div>' +
+        M.fg('BMAD', pct('bmad', v.bmad, ['unit_bmad', v.unit_bmad])) + M.fg('BMTP', pct('bmtp', v.bmtp, ['unit_bmtp', v.unit_bmtp])) +
+        M.fg('BM IM', pct('bm_im', v.bm_im)) + M.fg('BK', pct('bk', v.bk)) + M.fg('Tarif Dana Sawit', pct('dana_sawit', v.dana_sawit)) + M.fg('Wajib Lapor DHE-SDA', pct('dhe_sda', v.dhe_sda)) +
+        M.fg('Status', radio('status', v.status, [['1', 'Aktif'], ['0', 'Non Aktif']])) +
+        '<div id="fk" class="kuota-new" hidden><label style="width:110px">Kuota Baru</label><input type="number" id="newk" style="text-align:right;width:140px"><button type="button" class="btn btn-success btn-sm" id="savek">💾 Simpan Kuota</button></div>' +
+      '</div></div><hr>' +
+      '<div class="hs-head" style="border:0;margin:0 0 6px"><h3>BM With SKA</h3>' + (view ? '' : '<button type="button" class="btn btn-success btn-sm" id="addo">＋ Add Item</button>') + '</div>' +
+      '<table class="mini org"><thead><tr><th>No</th><th>Origin</th><th>Opsi</th></tr></thead><tbody id="orgs">' + (v.origins.length ? v.origins : (h ? [] : [null])).map(originRow).join('') + '</tbody></table>' +
+      '<div class="hint">ROS memakai baris BM <b>pertama</b> dari Origin <b>pertama</b> sebagai BM % material (aplikasi tidak melihat negara asal supplier). Bila tidak ada baris BM With SKA, BM di ROS = 0% (BM MFN tidak dipakai).</div><hr>' +
+      '<h3 style="font-size:16px;margin:0 0 8px">Document Requirements</h3><div class="rqtabs"><a class="on" data-t="RQ1">Regulasi Impor Tataniaga Border (Lartas)</a><a data-t="RQ2">Regulasi Impor Tataniaga Post Boder</a></div>' +
+      rqTable('RQ1', v) + rqTable('RQ2', v) +
+      (h ? '<hr><h3 style="font-size:16px;margin:0 0 8px">Material yang memakai HS Code ini (' + used.length + ')</h3>' + (used.length ? '<table class="mini"><thead><tr><th>Id Material</th><th>Nama Material</th><th>Bentuk</th></tr></thead><tbody>' +
+        used.map(function (m) { return '<tr><td>' + esc(m.id) + '</td><td>' + esc(m.nama) + '</td><td>' + esc((S.bentuk.filter(function (b) { return b.id === m.id_bentuk; })[0] || {}).nama || '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="hint">Belum ada. HS Code dipilih di form Level 4 - Material.</div>') +
+        '<div class="hint">Tambahan mockup (usulan): di aplikasi daftar ini belum ada.</div>' : '') +
+      '<hr><div class="form-actions" style="justify-content:center"><a class="btn btn-default" href="#">◀ Kembali</a>' + (view ? '' : '<button class="btn btn-success" type="submit">💾 Simpan</button>') + '</div>' +
+      '</form></div></div>';
+    var f = page.querySelector('form'); renum(f);
+    if (view) { f.querySelectorAll('.del-bm,.del-origin,.add-bm,.add-rq,.del-rq').forEach(function (b) { b.style.display = 'none'; }); }
+    function ppnT() { var y = f.querySelector('[name=ppn]:checked'); f.ppn_rate.readOnly = !!(y && y.value === 'N'); if (y && y.value === 'N') f.ppn_rate.value = 0; }
+    f.querySelectorAll('[name=ppn]').forEach(function (x) { x.onchange = ppnT; }); ppnT();
+    f.querySelector('.rqtabs').onclick = function (e) { var a = e.target.closest('a'); if (!a) return; f.querySelectorAll('.rqtabs a').forEach(function (x) { x.classList.toggle('on', x === a); }); f.querySelectorAll('.rqpane').forEach(function (p) { p.style.display = p.dataset.type === a.dataset.t ? '' : 'none'; }); };
+    f.onclick = function (e) {
+      var b = e.target.closest('button'); if (!b || view) return;
+      if (b.id === 'addo') { M.$('#orgs').insertAdjacentHTML('beforeend', originRow()); }
+      else if (b.classList.contains('add-bm')) b.previousElementSibling.querySelector('.bms').insertAdjacentHTML('beforeend', bmRow());
+      else if (b.classList.contains('del-bm')) b.closest('tr').remove();
+      else if (b.classList.contains('del-origin')) { var tr = b.closest('tr'); return M.swal({title:'Confirm', text:'Are you sure to delete this Origin and related BM Origin data?', type:'warning', confirm:true, okText:'Yes', cancelText:'No'}, function (ok) { if (ok) { tr.remove(); renum(f); } }); }
+      else if (b.classList.contains('add-rq')) b.previousElementSibling.querySelector('tbody').insertAdjacentHTML('beforeend', rqRow());
+      else if (b.classList.contains('del-rq')) b.closest('tr').remove();
+      else if (b.id === 'addk') { M.$('#fk').hidden = false; M.$('#cank').style.display = ''; M.$('#newk').value = ''; M.$('#newk').focus(); }
+      else if (b.id === 'cank') { M.$('#fk').hidden = true; b.style.display = 'none'; }
+      else if (b.id === 'savek') {
+        var add = parseFloat(M.$('#newk').value) || 0;
+        if (add <= 0) return M.swal({title:'Warning', text:'Masukkan jumlah kuota baru yang valid!', type:'warning'});
+        return M.swal({title:'Konfirmasi', text:'Tambahkan kuota sebesar ' + add + '?', type:'warning', confirm:true, okText:'Ya', cancelText:'Batal'}, function (ok) {
+          if (!ok) return; h.kuota_internal = (parseFloat(h.kuota_internal) || 0) + add; M.persistSave(); M.$('#kuota').value = h.kuota_internal; M.$('#fk').hidden = true; M.$('#cank').style.display = 'none';
+          M.swal({title:'Sukses!', text:'Kuota berhasil ditambahkan', type:'success'});
+        });
+      } else return;
+      renum(f);
+    };
+    f.onsubmit = function (e) {
+      e.preventDefault(); if (view || !M.validate(f)) return;
+      if (!f.querySelector('[name=ls]:checked') || !f.querySelector('[name=status]:checked')) return M.swal({title:'Peringatan !', text:'LS dan Status wajib dipilih.', type:'warning'});
+      var origins = Array.prototype.map.call(f.querySelectorAll('.orr'), function (tr) {
+        return {origin_id:+tr.querySelector('[name=country_id]').value, details:Array.prototype.map.call(tr.querySelectorAll('.bmr'), function (b) {
+          return {bm_name:b.querySelector('[name=bm_name]').value.trim(), bm_value:b.querySelector('[name=bm_value]').value, bm_document:b.querySelector('[name=bm_document]').value.trim()}; })};
+      });
+      var req = []; f.querySelectorAll('.rqpane').forEach(function (p) { p.querySelectorAll('.rqr').forEach(function (r) { req.push({type:p.dataset.type, name:r.querySelector('[name=rq_name]').value.trim(), description:r.querySelector('[name=rq_desc]').value.trim()}); }); });
+      var num = function (n) { return f[n].value; };
+      var d = {local_code:f.local_code.value.trim(), origin_code:f.origin_code.value.trim(), brand:f.brand.value.trim(), lartas:f.lartas.value.trim() || null, ls:f.querySelector('[name=ls]:checked').value, description:f.description.value.trim(),
+        bm_mfn:num('bm_mfn'), ppn:(f.querySelector('[name=ppn]:checked') || {}).value || '', ppn_rate:num('ppn_rate'), ppn_bm:num('ppn_bm'), pph_api:num('pph_api'), pph_napi:num('pph_napi'), cukai:num('cukai'), unit_cukai:f.unit_cukai.value,
+        uom:f.uom.value.trim(), kuota_internal:h ? h.kuota_internal : num('kuota_internal'), bmad:num('bmad'), unit_bmad:f.unit_bmad.value, bmtp:num('bmtp'), unit_bmtp:f.unit_bmtp.value, bm_im:num('bm_im'), bk:num('bk'), dana_sawit:num('dana_sawit'), dhe_sda:num('dhe_sda'),
+        status:f.querySelector('[name=status]:checked').value, origins:origins, req:req, modified_at:new Date().toISOString().slice(0, 19).replace('T', ' ')};
+      M.saveFlow({text:'You will not be able to process again this data!', okText:'Yes', done:'Success Save data HS Code.',
+        save: function () { if (h) Object.assign(h, d); else rows.push(Object.assign({id:nextId()}, d)); },
+        after: function () { location.hash = ''; }});
+    };
+  }
+
+  function route() {
+    var p = location.hash.slice(1).split('/');
+    if (p[0] === 'add') form('add'); else if (p[0] === 'edit' || p[0] === 'view') form(p[0], p[1]); else list();
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', route); route();
+})();
+</script>
+</body>
+</html>

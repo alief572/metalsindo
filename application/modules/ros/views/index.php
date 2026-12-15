@@ -1,215 +1,186 @@
 <?php
-$ENABLE_ADD     = has_permission('ROS.Add');
-$ENABLE_MANAGE  = has_permission('ROS.Manage');
-$ENABLE_VIEW    = has_permission('ROS.View');
-$ENABLE_DELETE  = has_permission('ROS.Delete');
+$ENABLE_ADD = has_permission('ROS.Add');
 ?>
-<style type="text/css">
-    thead input {
-        width: 100%;
-    }
-</style>
-<div id='alert_edit' class="alert alert-success alert-dismissable" style="padding: 15px; display: none;"></div>
 <link rel="stylesheet" href="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.css') ?>">
+<style>
+    .ros-sum { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .ros-sum > div { flex: 1 1 190px; background: #fff; border: 1px solid #e3eaf0; border-top: 3px solid #3c8dbc; border-radius: 3px; padding: 8px 12px; }
+    .ros-sum small { display: block; color: #777; font-size: 12px; }
+    .ros-sum b { font-size: 18px; }
+    .ros-sum .g { border-top-color: #00a65a; }
+    .ros-sum .y { border-top-color: #f39c12; }
+</style>
 
-<div class="box">
-    <div class="box-header">
-        <?php if ($ENABLE_ADD) : ?>
-            <a class="btn btn-success btn-md" style='float:right;' href="<?= base_url('ros/add') ?>" title="Add"><i class="fa fa-plus"></i> Add</a>
-        <?php endif; ?>
-        <br>
+<?php if (!$db_siap) : ?>
+    <div class="alert alert-warning">
+        <b>Database ROS belum diperbarui.</b> Migrasi <code>ros/migrations/001_ros_import_tahap2.sql</code> belum dijalankan,
+        sehingga ROS baru belum bisa disimpan.
     </div>
-    <!-- /.box-header -->
+<?php endif; ?>
+<?php if ($this->session->flashdata('message')) : ?>
+    <div class="alert alert-info"><?= htmlspecialchars($this->session->flashdata('message')) ?></div>
+<?php endif; ?>
+
+<div class="ros-sum">
+    <div class="y"><small>ROS Draft</small><b><?= number_format($jumlah['draft']) ?></b></div>
+    <div class="g"><small>ROS Closed</small><b><?= number_format($jumlah['closed']) ?></b></div>
+</div>
+
+<div class="box box-primary">
+    <div class="box-header with-border">
+        <h3 class="box-title">ROS - Receive of Shipment (PO Material Import)</h3>
+        <?php if ($ENABLE_ADD) : ?>
+            <a class="btn btn-success btn-sm pull-right" href="<?= base_url('ros/add') ?>"><i class="fa fa-plus"></i> Add ROS</a>
+        <?php endif; ?>
+    </div>
     <div class="box-body">
-        <table id="example1" class="table table-bordered table-striped" width='100%'>
+        <ul class="nav nav-tabs" id="tabRos">
+            <li class="active"><a href="#" data-sts="0">Open (Draft)</a></li>
+            <li><a href="#" data-sts="1">Closed (<?= number_format($jumlah['closed']) ?>)</a></li>
+            <li><a href="#" data-sts="pay">Payment Process</a></li>
+        </ul>
+        <br>
+        <div id="wrapPay" style="display:none">
+            <div class="ros-sum" id="paySum"></div>
+            <div class="alert alert-info" style="padding:8px 12px">
+                Setiap komponen biaya PIB (BM / Pajak Impor, LS, Insurance, Other Cost) diajukan <b>sendiri-sendiri</b>.
+                <b>Ajukan</b> membuat pengajuan di menu <a href="<?= base_url('request_payment') ?>">Request Payment</a>,
+                lalu diproses Checker, Management, dan Payment seperti biasa. Status Lunas terbaca otomatis setelah dibayar.
+            </div>
+            <table id="tblPay" class="table table-bordered table-striped" width="100%">
+                <thead>
+                    <tr>
+                        <th class="text-center">ROS Number</th><th class="text-center">PO</th><th class="text-center">Supplier</th><th class="text-center">Jenis</th>
+                        <th class="text-center">Keterangan</th><th class="text-center">Nominal (Rp)</th><th class="text-center">Status</th><th class="text-center">Action</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <div id="wrapRos">
+        <table id="tblRos" class="table table-bordered table-striped" width="100%">
             <thead>
                 <tr>
-                    <th class="text-center">No</th>
-                    <th class="text-center">Nomor ROS</th>
-                    <th class="text-center">Nomor PO</th>
+                    <th class="text-center" width="40">No</th>
+                    <th class="text-center">ROS Number</th>
+                    <th class="text-center">PO Number</th>
                     <th class="text-center">Supplier</th>
-                    <th class="text-center">Nomor Pengajuan PIB</th>
-                    <th class="text-center">Nilai PIB</th>
+                    <th class="text-center">No. Pengajuan PIB</th>
+                    <th class="text-center">Coil</th>
+                    <th class="text-center">PIB Value (Rp)</th>
                     <th class="text-center">Status</th>
-                    <th class="text-center">Action</th>
+                    <th class="text-center" width="110">Action</th>
                 </tr>
             </thead>
             <tbody></tbody>
         </table>
+        </div>
     </div>
-    <!-- /.box-body -->
 </div>
 
-
-<div class="modal modal-default fade" id="dialog-popup" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg" style='width:90%; '>
+<div class="modal fade" id="mdlAjukan" tabindex="-1">
+    <div class="modal-dialog">
         <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
-                <h4 class="modal-title" id="myModalLabel">Default</h4>
+            <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h4 class="modal-title" id="ajTitle">Ajukan Payment</h4></div>
+            <div class="modal-body">
+                <div class="alert alert-info" id="ajInfo" style="padding:8px 12px"></div>
+                <div class="form-group"><label>Bank <span class="text-danger">*</span></label><input id="ajBank" class="form-control" placeholder="mis. BCA / MPN (Billing Bea Cukai)"></div>
+                <div class="form-group"><label>No. Rekening / No. Billing <span class="text-danger">*</span></label><input id="ajAcc" class="form-control"></div>
+                <div class="form-group"><label>Atas Nama <span class="text-danger">*</span></label><input id="ajNm" class="form-control"></div>
             </div>
-            <div class="modal-body" id="ModalView">
-                ...
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="btnAjukanGo">Ajukan</button>
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
             </div>
         </div>
     </div>
+</div>
 
-    <!-- DataTables -->
-    <script src="<?= base_url('assets/plugins/datatables/jquery.dataTables.min.js') ?>"></script>
-    <script src="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.min.js') ?>"></script>
-
-    <!-- page script -->
-    <script type="text/javascript">
-        $(document).ready(function() {
-            DataTables();
+<script src="<?= base_url('assets/plugins/datatables/jquery.dataTables.min.js') ?>"></script>
+<script src="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.min.js') ?>"></script>
+<script>
+    $(function () {
+        var stsAktif = '0';
+        var tabel = $('#tblRos').DataTable({
+            processing: true,
+            serverSide: true,
+            ordering: false,
+            stateSave: false,
+            ajax: {
+                url: siteurl + 'ros/data_side_ros',
+                type: 'POST',
+                data: function (d) { d.sts = stsAktif; }
+            },
+            columnDefs: [{ targets: [0, 8], orderable: false }],
+            lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]]
         });
 
-        $(document).on('click', '.del_ros', function() {
-            var no_ros = $(this).data('no_ros');
-
-            swal({
-                    title: "Warning !",
-                    text: "Data will be saved !",
-                    type: "warning",
-                    showCancelButton: true,
-                    confirmButtonColor: "#DD6B55",
-                    confirmButtonText: "Delete",
-                    cancelButtonText: "Cancel",
-                    closeOnConfirm: false,
-                    closeOnCancel: true
-                },
-                function(isConfirm) {
-                    if (isConfirm) {
-                        $.ajax({
-                            type: 'POST',
-                            url: siteurl + active_controller + '/del_ros',
-                            data: {
-                                'no_ros': no_ros
-                            },
-                            cache: false,
-                            dataType: 'json',
-                            success: function(result) {
-                                if (result.status == '1') {
-                                    swal({
-                                        title: 'Success !',
-                                        text: 'Data was successfully deleted !',
-                                        type: 'success',
-                                    });
-
-                                    location.reload();
-                                } else {
-                                    swal({
-                                        title: 'Failed !',
-                                        text: 'Data was not deleted !',
-                                        type: 'error'
-                                    });
-                                }
-                            },
-                            error: function(result) {
-                                swal({
-                                    title: 'Error !',
-                                    text: 'Please try again later !',
-                                    type: 'error'
-                                });
-                            }
-                        });
-                    }
-                });
-        });
-
-        $(document).on('click', '.req_payment', function() {
-            var no_ros = $(this).data('no_ros');
-
-            swal({
-                    title: "Warning !",
-                    text: "Data will be moved to Request Payment !",
-                    type: "warning",
-                    showCancelButton: true,
-                    confirmButtonColor: "#DD6B55",
-                    confirmButtonText: "Request Payment",
-                    cancelButtonText: "Cancel",
-                    closeOnConfirm: false,
-                    closeOnCancel: true
-                },
-                function(isConfirm) {
-                    if (isConfirm) {
-                        $.ajax({
-                            type: 'POST',
-                            url: siteurl + active_controller + '/req_payment_ros',
-                            data: {
-                                'no_ros': no_ros
-                            },
-                            cache: false,
-                            dataType: 'json',
-                            success: function(result) {
-                                if (result.status == '1') {
-                                    swal({
-                                        title: 'Success !',
-                                        text: 'Data was successfully moved to request payment !',
-                                        type: 'success',
-                                    });
-
-                                    location.reload();
-                                } else {
-                                    swal({
-                                        title: 'Failed !',
-                                        text: 'Data was not moved to request payment !',
-                                        type: 'error'
-                                    });
-                                }
-                            },
-                            error: function(result) {
-                                swal({
-                                    title: 'Error !',
-                                    text: 'Please try again later !',
-                                    type: 'error'
-                                });
-                            }
-                        });
-                    }
-                });
-        });
-
-        function DataTables(costcenter = null, product = null) {
-            var dataTable = $('#example1').DataTable({
-                // "scrollX": true,
-                // "scrollCollapse" : true,
-                // "scrollY": 500,
-                "processing": true,
-                "serverSide": true,
-                "stateSave": true,
-                "fixedHeader": true,
-                "autoWidth": false,
-                "destroy": true,
-                "searching": true,
-                "responsive": true,
-                "aaSorting": [
-                    [1, "desc"]
-                ],
-                "columnDefs": [{
-                    "targets": 'no-sort',
-                    "orderable": false,
-                }],
-                "sPaginationType": "simple_numbers",
-                "iDisplayLength": 10,
-                "aLengthMenu": [
-                    [10, 20, 50, 100, 150],
-                    [10, 20, 50, 100, 150]
-                ],
-                "ajax": {
-                    url: siteurl + active_controller + 'data_side_ros',
-                    type: "post",
-                    data: function(d) {
-                        d.costcenter = costcenter,
-                            d.product = product
-                    },
-                    cache: false,
-                    error: function() {
-                        $(".my-grid-error").html("");
-                        $("#my-grid").append('<tbody class="my-grid-error"><tr><th colspan="3">No data found in the server</th></tr></tbody>');
-                        $("#my-grid_processing").css("display", "none");
-                    }
-                }
+        var tabelPay = null;
+        function fmt(v) { return (Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }); }
+        function loadPay() {
+            $.getJSON(siteurl + 'ros/data_payment', function (res) {
+                var s = res.sum;
+                $('#paySum').html('<div class="y"><small>Belum diajukan</small><b>' + s.belum[0] + ' baris (Rp ' + fmt(s.belum[1]) + ')</b></div>' +
+                    '<div><small>Diajukan (Request Payment / Approval)</small><b>' + s.diajukan[0] + ' baris (Rp ' + fmt(s.diajukan[1]) + ')</b></div>' +
+                    '<div class="g"><small>Lunas</small><b>' + s.lunas[0] + ' baris (Rp ' + fmt(s.lunas[1]) + ')</b></div>');
+                if (tabelPay) { tabelPay.clear().rows.add(res.data).draw(); return; }
+                tabelPay = $('#tblPay').DataTable({ data: res.data, ordering: false, lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]] });
             });
         }
-    </script>
+
+        $('#tabRos a').on('click', function (e) {
+            e.preventDefault();
+            $('#tabRos li').removeClass('active');
+            $(this).parent().addClass('active');
+            stsAktif = String($(this).data('sts'));
+            if (stsAktif === 'pay') {
+                $('#wrapRos').hide(); $('#wrapPay').show(); loadPay();
+            } else {
+                $('#wrapPay').hide(); $('#wrapRos').show(); tabel.ajax.reload();
+            }
+        });
+
+        var aj = {};
+        $(document).on('click', '.btnAjukan', function () {
+            aj = { no_ros: $(this).data('ros'), kode: $(this).data('kode') };
+            $('#ajTitle').text('Ajukan Payment - ' + $(this).data('ket'));
+            $('#ajInfo').html('Nominal <b>Rp ' + fmt($(this).data('nominal')) + '</b> untuk ' + $('<div>').text(aj.no_ros).html());
+            var bm = aj.kode === 'BM';
+            $('#ajBank').val(bm ? 'MPN (Billing Bea Cukai)' : '');
+            $('#ajAcc').val(bm ? String($(this).data('billing') || '') : '');
+            $('#ajNm').val(bm ? 'Kas Negara' : '');
+            $('#mdlAjukan').modal('show');
+        });
+        $('#btnAjukanGo').on('click', function () {
+            var d = { no_ros: aj.no_ros, kode: aj.kode, bank_id: $.trim($('#ajBank').val()), accnumber: $.trim($('#ajAcc').val()), accname: $.trim($('#ajNm').val()) };
+            if (!d.bank_id || !d.accnumber || !d.accname) { swal({ title: 'Notice', text: 'Bank, No. Rekening / Billing, dan Atas Nama wajib diisi.', type: 'warning' }); return; }
+            var btn = $(this).prop('disabled', true);
+            $.post(siteurl + 'ros/ajukan_payment', d, function (res) {
+                if (res.status == 1) { $('#mdlAjukan').modal('hide'); loadPay(); }
+                swal({ title: res.status == 1 ? 'Sukses' : 'Gagal', text: res.msg, type: res.status == 1 ? 'success' : 'error' });
+            }, 'json').fail(function () { swal({ title: 'Error', text: 'Terjadi kesalahan saat mengajukan.', type: 'error' }); })
+                .always(function () { btn.prop('disabled', false); });
+        });
+
+        $(document).on('click', '.del_ros', function () {
+            var no_ros = $(this).data('no_ros');
+            swal({
+                title: 'Hapus ROS?',
+                text: 'ROS ' + no_ros + ' beserta material, biaya lain, dan data coil-nya akan dihapus.',
+                type: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                confirmButtonText: 'Ya, hapus',
+                cancelButtonText: 'Batal',
+                closeOnConfirm: false
+            }, function () {
+                $.post(siteurl + 'ros/del_ros', { no_ros: no_ros }, function (res) {
+                    swal({ title: res.status == 1 ? 'Berhasil' : 'Gagal', text: res.msg, type: res.status == 1 ? 'success' : 'error' });
+                    if (res.status == 1) { tabel.ajax.reload(null, false); }
+                }, 'json').fail(function () {
+                    swal({ title: 'Error', text: 'Terjadi kesalahan saat menghapus.', type: 'error' });
+                });
+            });
+        });
+    });
+</script>

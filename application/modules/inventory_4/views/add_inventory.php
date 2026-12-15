@@ -92,6 +92,10 @@
 								<input type="text" class="form-control nama" id="hd1[1][nama]" name="hd1[1][nama]" placeholder="Nama Material" readonly>
 							</div>
 						</div>
+						<?php $this->load->view('inventory_4/hs_alias_fields', array('hsf' => array(
+							'alias_name' => 'hd1[1][nm_alias]', 'hs_name' => 'hd1[1][hscode]', 'alias' => '', 'hs' => '',
+							'list' => isset($results['list_hscode']) ? $results['list_hscode'] : array(), 'layout' => 'row',
+						))); ?>
 
 
 						<div class="col-sm-12">

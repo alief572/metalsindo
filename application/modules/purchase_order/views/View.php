@@ -93,10 +93,10 @@ foreach ($results['head'] as $head) {
 							<div class="col-sm-6">
 								<div class="form-group row">
 									<div class="col-md-4">
-										<label for="id_customer">PR</label>
+										<label for="id_customer">Nomor PR Asal</label>
 									</div>
 									<div class="col-md-8">
-										<input type="text" class="form-control" id="no_pr" value="<?= $head->no_pr  ?>" required name="no_pr" readonly>
+										<input type="text" class="form-control" id="no_pr_asal" value="<?= htmlspecialchars($results['pr_asal']) ?>" readonly>
 									</div>
 								</div>
 							</div>

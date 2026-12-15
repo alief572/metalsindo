@@ -30,7 +30,7 @@
         <div class="form-group">
             <label>Sumber</label>
             <input type="text" class="form-control input-sm" readonly
-                value="<?= $src === 'mat' ? 'PO Material' : (($inc['category'] ?? '') === 'incoming asset' ? 'PO Non Material (Asset)' : 'PO Non Material') ?>">
+                value="<?= $src === 'mat' ? (!empty($ros) ? 'PO Material Import (ROS ' . htmlspecialchars($ros['id']) . ')' : 'PO Material') : (($inc['category'] ?? '') === 'incoming asset' ? 'PO Non Material (Asset)' : 'PO Non Material') ?>">
         </div>
         <?php $cur = strtoupper($cur ?? 'IDR'); $kurs_po = (float) ($kurs_po ?? 0); ?>
         <div class="form-group">
@@ -47,7 +47,7 @@
             <label>Kurs Invoice *</label>
             <input type="number" name="kurs" class="form-control input-sm text-right" required min="0.01" step="0.01"
                 value="<?= $kurs_po > 0 ? $kurs_po : '' ?>">
-            <small class="text-muted">Selisih dengan Kurs PO dicatat ke akun Gain/Loss Foreign Exchange (jurnal JV008).</small>
+            <small class="text-muted"><?= !empty($ros) ? 'Kurs PO di atas = kurs PIB ROS (dasar Unbilled saat Close ROS). ' : '' ?>Selisih dengan Kurs PO dicatat ke akun Gain/Loss Foreign Exchange (jurnal JV008).</small>
         </div>
         <?php endif; ?>
     </div>
@@ -71,12 +71,12 @@
             <input type="hidden" name="nilai_net" value="<?= $net ?>">
         </div>
         <div class="form-group">
-            <label>DPP <small>(Nilai × 11/12)</small></label>
+            <label>DPP <small><?= !empty($imp) ? '(Import: tanpa PPN)' : '(Nilai × 11/12)' ?></small></label>
             <input type="text" class="form-control input-sm text-right" readonly
                 value="<?= number_format($dpp, 2, ',', '.') ?>">
         </div>
         <div class="form-group">
-            <label>PPn <small>(12% × DPP)</small></label>
+            <label>PPn <small><?= !empty($imp) ? '(PPN impor dibayar lewat PIB)' : '(12% × DPP)' ?></small></label>
             <input type="text" class="form-control input-sm text-right" readonly
                 value="<?= number_format($ppn, 2, ',', '.') ?>">
         </div>
@@ -106,8 +106,8 @@
             <input type="text" name="nomor_invoice" class="form-control input-sm" required>
         </div>
         <div class="form-group">
-            <label>Nomor Faktur Pajak *</label>
-            <input type="text" name="nomor_faktur_pajak" class="form-control input-sm" required>
+            <label>Nomor Faktur Pajak<?= empty($imp) ? ' *' : '' ?></label>
+            <input type="text" name="nomor_faktur_pajak" class="form-control input-sm"<?= empty($imp) ? ' required' : '' ?>>
         </div>
         <div class="form-group">
             <label>Tanggal Faktur Pajak</label>

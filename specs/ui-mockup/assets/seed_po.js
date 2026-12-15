@@ -5,7 +5,7 @@ Mock.seedP = {"supplier":[{"id":"IS2000004","nama":"SIAM POONGSAN METAL CO.LTD",
   /* PO Import Approved tambahan (dari PR P2601056, supplier JEIL) untuk peragaan alur PO Import -> ROS -> Incoming */
   P.po.splice(1, 0, {no:'P2601062', det:[{id:'P2601062-1', idpr:'P2601056-1', idm:'I2400536', nm:'ROLL COPPER COPPER-C1100-1/2H-0.5-None 1/2H 0.5', desc:'', w:400, l:0, tw:3000, rate:'', alloy:14.2, fab:1.45, hs:15.65, disc:0, tax:0, jml:0, note:'', recv:0, inc:0}, {id:'P2601062-2', idpr:'P2601056-2', idm:'I2501043', nm:'ROLL COPPER COPPER-C1100-1/2H-0.80-None 1/2H 0.80', desc:'', w:400, l:0, tw:3000, rate:'', alloy:14.2, fab:1.45, hs:15.65, disc:0, tax:0, jml:0, note:'', recv:0, inc:0}]});
   P.po.splice(2, 0, {no:'P2601063', det:[{id:'P2601063-1', idpr:'P2601016-1', idm:'I2000003', nm:'ROLL COPPER COPPER-C1100-1/2H-0.50 1/2H 0.5', desc:'', w:400, l:0, tw:2000, rate:'', alloy:14.3, fab:1.5, hs:15.8, disc:0, tax:0, jml:0, note:'', recv:0, inc:0}]});
-  var NOREC = {P2600991: 1, P2601062: 1, P2601063: 1};
+  var NOREC = {P2600991: 1, P2601000: 1, P2601062: 1, P2601063: 1};
   var pad = function (n, l) { return String(n).padStart(l, '0'); };
   var addD = function (s, d) { var x = new Date(s + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + d); return x.toISOString().slice(0, 10); };
   var ROM = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -33,4 +33,8 @@ Mock.seedP = {"supplier":[{"id":"IS2000004","nama":"SIAM POONGSAN METAL CO.LTD",
     o.hargatotal = h; o.diskontotal = dsc; o.taxtotal = tx; o.subtotal = h - dsc + tx;
   });
 })(Mock.seedP);
+/* PR Roll contoh (approved, belum jadi PO) untuk uji PO ber-TOP dan pembayaran parsial */
+Mock.seedP.pr.push({"no":"P2601033","det":[{"id":"P2601033-1","idm":"I2500731","nm":"ROLL HOT ROLLED HOT ROLLED-JSH270C-0-1.60-None 0 1.60","bentuk":"ROLL","idb":"B2000001","idm_":200,"od":0,"tw":5000,"w":120,"l":0,"sup":"LS2000005","tgl":"2026-12-31","ket":"","qs":0,"ws":0}],"tanggal":"2026-10-20","no_surat":"PR202610-1033","requestor":"Rama","status":2},
+{"no":"P2601035","det":[{"id":"P2601035-1","idm":"I2500731","nm":"ROLL HOT ROLLED HOT ROLLED-JSH270C-0-1.60-None 0 1.60","bentuk":"ROLL","idb":"B2000001","idm_":200,"od":0,"tw":3000,"w":200,"l":0,"sup":"LS2000005","tgl":"2026-12-31","ket":"","qs":0,"ws":0}],"tanggal":"2026-10-20","no_surat":"PR202610-1035","requestor":"Rama","status":2},
+  {"no":"P2601034","det":[{"id":"P2601034-1","idm":"I2400536","nm":"ROLL COPPER COPPER-C1100-1/2H-0.5-None 1/2H 0.5","bentuk":"ROLL","idb":"B2000001","idm_":200,"od":0,"tw":2000,"w":400,"l":0,"sup":"IS2000005","tgl":"2026-12-31","ket":"","qs":0,"ws":0}],"tanggal":"2026-10-20","no_surat":"PR202610-1034","requestor":"Rama","status":2});
 Mock.persistRestore('seedP');

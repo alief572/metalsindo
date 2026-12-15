@@ -17,7 +17,7 @@
   var M = Mock, P = M.pc, U = M.pcui, esc = M.esc, st = P.st;
   var page = U.head('report_costing', 'Report Costing Detail', 'Rincian biaya per produk (PG-10 · UC-N11)', 'Product Costing');
   var withCost = st.mats.filter(function (m) { return st.cost[m.id]; });
-  page.innerHTML = '<div class="box primary"><div class="box-header"><label>Product / Material: <select id="sel" style="padding:6px;min-width:340px">' + M.opts(withCost.map(function (m) { return {v:m.id, t:m.nama}; }), '', 'v', 't', '-- Pilih produk --') + '</select></label><button class="btn btn-info btn-sm" id="prt">🖶 Print</button></div><div class="box-body" id="rep"><div class="note">Pilih produk untuk melihat rincian costing dari Material Cost sampai Bottom Price. Hanya material yang sudah dihitung yang tampil.</div></div></div>';
+  page.innerHTML = '<div class="box primary"><div class="box-header"><label>Product / Material: <select id="sel" style="padding:6px;min-width:340px">' + M.opts(withCost.map(function (m) { return {v:m.id, t:m.nama}; }), '', 'v', 't', '-- Pilih produk --') + '</select></label><button class="btn btn-info btn-sm" id="prt">🖶 Print</button></div><div class="box-body" id="rep"><div class="note">Pilih produk untuk melihat rincian costing dari Material Cost sampai Pricelist. Hanya material yang sudah dihitung yang tampil.</div></div></div>';
   M.$('#prt').onclick = function () { M.toast('Cetak Report Costing Detail (PDF, simulasi)'); };
   M.$('#sel').onchange = function () {
     var id = this.value; if (!id) return; var m = P.mat(id), c = st.cost[id];

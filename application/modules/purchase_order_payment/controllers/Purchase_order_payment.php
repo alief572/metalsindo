@@ -330,10 +330,19 @@ class Purchase_order_payment extends Admin_Controller
         $cur          = strtoupper($get_po['matauang'] ?: 'IDR');
         $kurs         = ($cur === 'IDR') ? 1 : (float) $get_po['nominal_kurs'];
 
-        // DPP & PPn otomatis
+        // DPP (dasar pajak) & PPn otomatis. Yang dibayar ke supplier = nilai + PPn, bukan DPP + PPn
         $dpp = round($nilai_top * 11 / 12, 2);
         $ppn = round($dpp * 0.12, 2);
-        $inv = round($dpp + $ppn, 2);
+        $inv = round($nilai_top + $ppn, 2);
+
+        // PO Material Import: tanpa PPN (PPN impor dibayar lewat PIB)
+        $imp = ($src === 'mat') && $this->Purchase_order_payment_model->po_import($no_surat);
+        if ($imp) {
+            $dpp = $nilai_top;
+            $ppn = 0;
+            $inv = $nilai_top;
+        }
+        $this->template->set('imp', $imp);
 
         // Ledger posisi tagihan PO ini
         $ledger = $this->Purchase_order_payment_model->get_po_ledger($no_surat, $src);
@@ -377,15 +386,25 @@ class Purchase_order_payment extends Admin_Controller
             $sql_dp = "SELECT COALESCE(SUM(persen_dp),0) AS persen_dp_paid
                        FROM tr_invoice_po
                        WHERE tipe='DP' AND src='mat'
-                         AND no_po LIKE " . $this->db->escape('%' . $no_po . '%') . "
-                         AND status != 'rejected'";
+                         AND no_po LIKE " . $this->db->escape('%' . $no_po . '%') . "";
             $pot_dp_pct = (float) ($this->db->query($sql_dp)->row_array()['persen_dp_paid'] ?? 0);
 
             $pot_dp   = round($nilai * $pot_dp_pct / 100, 2);
             $net      = round($nilai - $pot_dp, 2);
             $dpp      = round($net * 11 / 12, 2);
             $ppn      = round($dpp * 0.12, 2);
-            $inv      = round($dpp + $ppn, 2);
+            $inv      = round($net + $ppn, 2);
+
+            // PO Material Import: invoice supplier luar negeri tanpa PPN (PPN impor sudah lewat PIB)
+            $ros = $this->Purchase_order_payment_model->ros_by_incoming($id_incoming);
+            $imp = $ros || $this->Purchase_order_payment_model->incoming_po_import($id_incoming);
+            if ($imp) {
+                $dpp = $net;
+                $ppn = 0;
+                $inv = $net;
+            }
+            $this->template->set('ros',         $ros);
+            $this->template->set('imp',         $imp);
 
             $this->template->set('inc',         $get_inc);
             $this->template->set('nm_supplier', $get_supp['name_suplier'] ?? '');
@@ -426,14 +445,14 @@ class Purchase_order_payment extends Admin_Controller
             $sql_pot = "SELECT COALESCE(SUM(persen_dp),0) AS persen_dp_paid
                         FROM tr_invoice_po
                         WHERE no_po = " . $this->db->escape($get_po['no_surat'] ?? '') . "
-                          AND tipe='DP' AND src='nm' AND status != 'rejected'";
+                          AND tipe='DP' AND src='nm'";
             $pot_dp_pct = (float) ($this->db->query($sql_pot)->row_array()['persen_dp_paid'] ?? 0);
 
             $pot_dp = round($nilai * $pot_dp_pct / 100, 2);
             $net    = round($nilai - $pot_dp, 2);
             $dpp    = round($net * 11 / 12, 2);
             $ppn    = round($dpp * 0.12, 2);
-            $inv    = round($dpp + $ppn, 2);
+            $inv    = round($net + $ppn, 2);
 
             $this->template->set('inc',         $get_inc);
             $this->template->set('nm_supplier', $get_supp['name_suplier'] ?? '');
@@ -527,7 +546,17 @@ class Purchase_order_payment extends Admin_Controller
         $nilai = (float) str_replace(',', '', $post['nilai_net'] ?? 0);
         $dpp   = round($nilai * 11 / 12, 2);
         $ppn   = round($dpp * 0.12, 2);
-        $total = round($dpp + $ppn, 2);
+        $total = round($nilai + $ppn, 2);
+        // PO Material Import ditagih tanpa PPN (DP, Progress, Incoming)
+        $mdl = $this->Purchase_order_payment_model;
+        $imp = $src === 'mat' && ($tipe_req === 'inc'
+            ? ($mdl->ros_by_incoming($no_surat) || $mdl->incoming_po_import($no_surat))
+            : $mdl->po_import($no_surat));
+        if ($imp) {
+            $dpp   = round($nilai, 2);
+            $ppn   = 0;
+            $total = $dpp;
+        }
 
         // Dapatkan supplier
         $id_supplier  = $post['id_supplier'] ?? '';
@@ -662,7 +691,7 @@ class Purchase_order_payment extends Admin_Controller
         if ($inv['status'] === 'rejected') {
             $data_update['status'] = 'waiting_checker';
             $rp_update['status']   = 0;
-            $rp_update['sts_reject']        = null;
+            $rp_update['sts_reject']        = null; // diajukan ulang
             $rp_update['sts_reject_manage'] = null;
             $rp_update['reject_reason']     = null;
             $rp_update['app_checker']       = null;

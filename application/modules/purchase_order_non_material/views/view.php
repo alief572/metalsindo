@@ -303,7 +303,7 @@ $ENABLE_DELETE  = has_permission('Purchase_Request.Delete');
 												<td hidden><input type='hidden' class='form-control input-sm autoNumeric' name='dt[" . $key . "][width]' id='dt_width_" . $key . "'  value='" . $value->width . "'></td>
 												<td hidden><input type='hidden' class='form-control input-sm autoNumeric' name='dt[" . $key . "][length]' id='dt_length_" . $key . "'  value='" . $value->length . "'></td>
 												<td><input type='hidden' class='form-control input-sm autoNumeric' name='dt[" . $key . "][totalweight]' id='dt_totalweight_" . $key . "' value='" . $value->totalweight . "'  onkeyup='HitAmmount(" . $key . ")'>
-																	<input type='text' class='form-control input-sm' id='dt_qty_" . $key . "' name='dt[" . $key . "][qty]' value='" . number_format($value->qty) . "' onkeyup='HitAmmount(" . $key . ")'>
+																	<input type='text' class='form-control input-sm' id='dt_qty_" . $key . "' name='dt[" . $key . "][qty]' value='" . (float) $value->qty . "' onkeyup='HitAmmount(" . $key . ")'>
 															
 														</td>
 														<td class='text-center'>" . ucfirst($value->unit_measure) . "</td>

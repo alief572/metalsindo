@@ -68,6 +68,10 @@ $opt = function ($list, $sel, $idk = 'id', $placeholder = '-- Pilih --') {
 						<input type="text" name="nama" id="f_nama" maxlength="50" class="form-control" placeholder="Otomatis" value="<?= html_escape($v('nama')) ?>">
 						<span class="help-block">Terisi otomatis: Spesifikasi-Hardness-Thickness-Width-Length-Type Alloy (bagian kosong dilewati). Boleh diedit, maks 50 karakter.</span>
 					</div>
+					<?php $this->load->view('inventory_4/hs_alias_fields', array('hsf' => array(
+						'alias_name' => 'nm_alias', 'hs_name' => 'hscode', 'alias' => $v('nm_alias'), 'hs' => $v('hscode'),
+						'list' => isset($results['list_hscode']) ? $results['list_hscode'] : array(), 'layout' => 'stack',
+					))); ?>
 				</div>
 				<div class="col-md-6">
 					<h4 class="page-header" style="margin-top:0">Bentuk &amp; Dimensi</h4>

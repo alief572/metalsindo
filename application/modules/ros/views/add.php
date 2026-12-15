@@ -1,1015 +1,733 @@
 <?php
-$ENABLE_ADD     = has_permission('ROS.Add');
-$ENABLE_MANAGE  = has_permission('ROS.Manage');
-$ENABLE_VIEW    = has_permission('ROS.View');
-$ENABLE_DELETE  = has_permission('ROS.Delete');
+/*
+ * Form Add / Edit ROS - mengikuti mockup specs/ui-mockup/new_ros.html (5 langkah).
+ * Semua angka dihitung ulang di server saat simpan (Ros_model::hitung); hitungan di layar hanya pratinjau.
+ */
+$isNew = empty($ros);
+$v = function ($k) use ($ros) {
+    return htmlspecialchars((string) ($ros[$k] ?? ''));
+};
+$n = function ($k, $d = 2) use ($ros) {
+    return isset($ros[$k]) && $ros[$k] !== null && $ros[$k] !== '' ? number_format((float) $ros[$k], $d) : '';
+};
+$tgl = function ($k) use ($ros) {
+    return !empty($ros[$k]) && $ros[$k] !== '0000-00-00' ? htmlspecialchars($ros[$k]) : '';
+};
 
-$no_ros = (isset($header_ros)) ? $header_ros['id'] : 'new';
-$no_po = (isset($header_ros)) ? $header_ros['no_po'] : null;
-$nm_supplier = (isset($header_ros)) ? $header_ros['nm_supplier'] : null;
-$awb_bl_date = (isset($header_ros)) ? $header_ros['awb_bl_date'] : null;
-$awb_bl_number = (isset($header_ros)) ? $header_ros['awb_bl_number'] : null;
-$eta_warehouse = (isset($header_ros)) ? $header_ros['eta_warehouse'] : null;
-$kurs_pib = (isset($header_ros)) ? $header_ros['kurs_pib'] : 0;
-$cost_bm = (isset($header_ros)) ? $header_ros['cost_bm'] : 0;
-$cost_ppn = (isset($header_ros)) ? $header_ros['cost_ppn'] : 0;
-$cost_pph = (isset($header_ros)) ? $header_ros['cost_pph'] : 0;
-$freight_cost_persen = (isset($header_ros)) ? $header_ros['freight_cost'] : 0;
-$no_pengajuan_pib = (isset($header_ros)) ? $header_ros['no_pengajuan_pib'] : null;
-$no_billing = (isset($header_ros)) ? $header_ros['no_biling'] : null;
-$id_supplier = (isset($header_ros)) ? $header_ros['id_supplier'] : null;
-$standard_logic_cost = (isset($header_ros)) ? $header_ros['standard_logic_cost'] : 0.125;
-
-$edit = ($no_ros !== 'new') ? 1 : 0;
+$init = [
+    'no_ros'      => $isNew ? '' : $ros['id'],
+    'id_supplier' => $isNew ? '' : $ros['id_supplier'],
+    'no_po'       => $isNew ? '' : $ros['no_po'],
+    'details'     => array_map(function ($d) {
+        return ['id_po_detail' => (string) $d['id_po_detail'], 'kg' => (float) $d['qty_packing_list'], 'ls_yn' => $d['ls_yn'] ?? 'N'];
+    }, $details),
+    'others'      => array_map(function ($o) {
+        return ['no_ref' => $o['no_ref'] ?? '', 'ket' => $o['nm_item_pembiayaan'], 'nilai' => (float) $o['nilai_cost']];
+    }, $others),
+    'coils'       => array_map(function ($c) {
+        return [
+            'id_po_detail' => (string) $c['id_po_detail'], 'id_material' => $c['id_material'], 'coil_no' => $c['coil_no'],
+            'nm_alias' => $c['nm_alias'], 'original_name' => $c['original_name'], 'internal_code' => $c['internal_code'],
+            'net_weight' => (float) $c['net_weight'], 'gross_weight' => (float) $c['gross_weight'], 'length_m' => (float) $c['length_m'],
+            'bpm' => $c['bpm'], 'qty_roll' => (int) $c['qty_roll'], 'pack_no' => $c['pack_no'], 'is_baby' => (int) $c['is_baby'],
+            'parent_coil_no' => (string) $c['parent_coil_no'],
+        ];
+    }, $coils),
+];
 ?>
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-<style type="text/css">
-    thead input {
-        width: 100%;
-    }
+<style>
+    .ros-sum { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .ros-sum > div { flex: 1 1 170px; background: #fff; border: 1px solid #e3eaf0; border-top: 3px solid #3c8dbc; border-radius: 3px; padding: 8px 12px; }
+    .ros-sum small { display: block; color: #777; font-size: 12px; }
+    .ros-sum b { font-size: 17px; }
+    .ros-sum .g { border-top-color: #00a65a; } .ros-sum .y { border-top-color: #f39c12; } .ros-sum .p { border-top-color: #605ca8; }
+    .ros-step { border: 1px solid #e3eaf0; border-radius: 3px; margin: 14px 0; background: #fff; }
+    .ros-step-h { padding: 9px 14px; background: #f4f8fb; border-bottom: 1px solid #e3eaf0; font-weight: 700; color: #2a6496; font-size: 15px; }
+    .ros-step-h .n { display: inline-block; width: 24px; height: 24px; line-height: 24px; border-radius: 50%; background: #3c8dbc; color: #fff; text-align: center; font-size: 13px; margin-right: 8px; }
+    .ros-step-h small { font-weight: 400; color: #888; float: right; margin-top: 3px; }
+    .ros-step-b { padding: 12px 14px; }
+    .ros-form .r, .ros-form td.num, .ros-form th.num { text-align: right; }
+    .ros-form .nw { white-space: nowrap; }
+    .ros-mat { font-size: 12.5px; }
+    .ros-mat th { text-align: center; vertical-align: middle !important; }
+    .ros-mat tfoot td { background: #f4f8fb; font-weight: 700; }
+    .ros-g1 { background: #e6f0f7 !important; } .ros-g2 { background: #fdf3e1 !important; } .ros-g3 { background: #e6f6ec !important; }
+    .ros-bar { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #ddd; padding: 10px 14px; margin: 14px -10px -10px; z-index: 5; }
+    .ros-note { background: #f4f8fb; border-left: 3px solid #3c8dbc; padding: 8px 12px; font-size: 13px; color: #456; margin: 6px 0; }
+    .ros-warn { background: #fff8e5; border-left: 3px solid #f39c12; padding: 8px 12px; font-size: 13px; margin: 6px 0; }
+    .ros-ok { background: #e8f7ee; border-left: 3px solid #00a65a; padding: 8px 12px; font-size: 13px; margin: 6px 0; }
+    .ros-form td input.form-control, .ros-form td select.form-control { height: 28px; padding: 3px 6px; }
 </style>
-<div id='alert_edit' class="alert alert-success alert-dismissable" style="padding: 15px; display: none;"></div>
-<link rel="stylesheet" href="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.css') ?>">
 
-<input type="hidden" name="edit" class="edit" value="<?= $edit ?>">
+<?php if (!$db_siap) : ?>
+    <div class="alert alert-warning">
+        <b>Database ROS belum diperbarui.</b> Form bisa dilihat, tetapi belum bisa disimpan sampai migrasi
+        <code>ros/migrations/001_ros_import_tahap2.sql</code> dijalankan.
+    </div>
+<?php endif; ?>
 
-<div class="box">
+<div class="box box-primary">
+    <div class="box-header with-border">
+        <h3 class="box-title"><?= $isNew ? 'New' : 'Edit' ?> ROS &mdash; Import Material Cost Calculation</h3>
+    </div>
     <div class="box-body">
-        <form action="" method="post" id="frm-data" enctype="multipart/form-data">
-            <div class="row">
-                <div class="col-md-6">
-                    <div class="form-group">
-                        <label for="">Nomor PO</label>
-                        <?php
-                        if ($no_ros == 'new') {
-                        ?>
-                            <table id="myTable" class="table table-bordered">
-                                <thead>
-                                    <tr>
-                                        <th class="text-center">No. PO</th>
-                                        <th class="text-center">Tipe PO</th>
-                                        <th class="text-center">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="no_po">
-                                </tbody>
-                            </table>
-                        <?php
-                        } else {
-                            echo '<input type="text" name="no_po" class="form-control form-control-sm no_po" value="' . str_replace(',', ', ', $no_po) . '" readonly>';
-                        }
-                        ?>
-                    </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="form-group">
-                        <label for="">Supplier Name</label>
-                        <select name="supplier_name" id="" class="form-control form-control-sm select2 get_supplier">
-                            <?php
+        <form id="frmRos" class="ros-form" autocomplete="off" onsubmit="return false;">
+            <input type="hidden" name="id" value="<?= $v('id') ?>">
 
-                            if ($no_ros == 'new') {
-                                echo '<option value="">- Supplier Name -</option>';
-                            }
+            <div class="ros-sum" id="fsum"></div>
 
-                            foreach ($list_supplier as $item) {
-                                $selected = '';
-                                if ($item->id_suplier == $id_supplier) {
-                                    $selected = 'selected';
-                                }
-
-                                if ($no_ros !== 'new') {
-                                    if ($selected !== '') {
-                                        echo '<option value="' . $item->id_suplier . '" ' . $selected . '>' . $item->name_suplier . '</option>';
-                                    }
-                                } else {
-                                    echo '<option value="' . $item->id_suplier . '" ' . $selected . '>' . $item->name_suplier . '</option>';
-                                }
-                            }
-                            ?>
-                        </select>
+            <!-- ============ Supplier dan PO -->
+            <div class="ros-step">
+                <div class="ros-step-h">Supplier dan PO <small>sesuai packing list yang diterima</small></div>
+                <div class="ros-step-b">
+                    <div class="row">
+                        <div class="col-md-4 form-group">
+                            <label>No. ROS</label>
+                            <input class="form-control" readonly value="<?= $isNew ? '(otomatis saat simpan)' : $v('id') ?>">
+                        </div>
+                        <div class="col-md-4 form-group">
+                            <label>Supplier <span class="text-danger">*</span></label>
+                            <select name="id_supplier" id="sup" class="form-control select2" style="width:100%">
+                                <option value="">-- Pilih Supplier --</option>
+                                <?php foreach ($list_supplier as $s) : ?>
+                                    <option value="<?= htmlspecialchars($s->id_suplier) ?>" <?= (!$isNew && $s->id_suplier === $ros['id_supplier']) ? 'selected' : '' ?>><?= htmlspecialchars($s->name_suplier) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-4 form-group">
+                            <label>No. PO <span class="text-danger">*</span></label>
+                            <select name="no_po" id="po" class="form-control select2" style="width:100%">
+                                <option value="">-- Pilih PO --</option>
+                            </select>
+                        </div>
                     </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="form-group">
-                        <label for="">No. ROS</label>
-                        <input type="text" name="no_ros" id="" class="form-control form-control-sm no_ros" value="<?= $no_ros ?>" readonly>
+                    <div class="ros-note" style="margin-top:0">
+                        PO Material Import yang sudah Approved milik supplier. Item yang sudah <b>Close PO</b> tidak ditampilkan.
+                        Satu ROS untuk satu PO; satu PO boleh punya beberapa ROS (pengiriman bertahap). PO ber-DP wajib sudah dibayar DP-nya.
                     </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="form-group">
-                        <label for="">AWB / BL Date</label>
-                        <input type="date" name="awb_bl_date" id="" class="form-control form-control-sm" value="<?= $awb_bl_date ?>" required>
-                    </div>
-                </div>
-                <div class="col-md-6"></div>
-                <div class="col-md-6">
-                    <div class="form-group">
-                        <label for="">AWB / BL Number</label>
-                        <input type="text" name="awb_bl_number" id="" class="form-control form-control-sm" value="<?= $awb_bl_number ?>">
-                    </div>
-                </div>
-                <div class="col-md-6"></div>
-                <div class="col-md-6">
-                    <div class="form-group">
-                        <label for="">ETA Warehouse</label>
-                        <input type="date" name="eta_warehouse" id="" class="form-control form-control-sm" value="<?= $eta_warehouse ?>" required>
-                    </div>
-                </div>
-                <div class="col-md-6"></div>
-                <div class="col-md-6">
-                    <div class="form-group">
-                        <label for="">ATA POD</label>
-                        <input type="date" name="ata_pod" id="" class="form-control form-control-sm" value="<?= $eta_warehouse ?>" required>
-                    </div>
-                </div>
-                <div class="col-md-6"></div>
-                <div class="col-md-6">
-                    <label for="">Kurs PIB</label>
-                    <input type="text" name="kurs_pib" id="" class="form-control form-control-sm auto_num kurs_pib" value="<?= $kurs_pib ?>" <?= ($no_ros !== 'new') ? 'readonly' : '' ?>>
-                </div>
-                <div class="col-md-6"></div>
-                <div class="col-md-6">
-                    <label for="">Standard Logic Cost</label>
-                    <input type="number" name="standard_logic_cost" id="" class="form-control form-control-sm standard_logic_cost" step="0.000001" value="<?= $standard_logic_cost ?>" <?= ($no_ros !== 'new') ? 'readonly' : '' ?>>
+                    <div id="dpw"></div>
                 </div>
             </div>
 
-            <div class="row">
-                <div class="col-md-12" style="margin-top: 1vh;">
-                    <table class="table table-bordered">
+            <!-- ============ 1. PIB Data -->
+            <div class="ros-step">
+                <div class="ros-step-h"><span class="n">1</span>PIB Data <small>dokumen PIB, kurs, nilai PIB</small></div>
+                <div class="ros-step-b">
+                    <div class="row">
+                        <div class="col-md-3 form-group">
+                            <label>No. Submission (Pengajuan PIB)</label>
+                            <input name="no_pengajuan_pib" class="form-control" value="<?= $v('no_pengajuan_pib') ?>">
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>No. Billing</label>
+                            <input name="no_biling" class="form-control" value="<?= $v('no_biling') ?>">
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>Tgl. Billing</label>
+                            <input type="date" name="tgl_billing" class="form-control" value="<?= $tgl('tgl_billing') ?>">
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>Doc PIB</label>
+                            <input type="file" name="upload_pib" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.xls,.xlsx,.doc,.docx">
+                            <?php if (!$isNew && $ros['link_doc']) : ?>
+                                <small>Tersimpan: <a href="<?= base_url($ros['link_doc']) ?>" target="_blank">lihat dokumen</a></small>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3 form-group">
+                            <label>PIB Exchange Rate <span class="text-danger">*</span></label>
+                            <input name="kurs_pib" id="kurs" class="form-control r money" data-d="2" value="<?= $n('kurs_pib') ?>">
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>PO Value (<span class="cur">USD</span>) <small>CIF / C&amp;F</small></label>
+                            <input id="pousd" class="form-control r" readonly>
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>PO PIB Value (Rp)</label>
+                            <input id="pibrp" class="form-control r" readonly>
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>Total Gross KG PIB</label>
+                            <input name="gross_kg_pib" id="gw" class="form-control r money" data-d="2" value="<?= $n('gross_kg_pib') ?>">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3 form-group">
+                            <label>Total Net KG PIB <span class="text-danger">*</span></label>
+                            <input name="net_kg_pib" id="nw" class="form-control r money" data-d="2" value="<?= $n('net_kg_pib') ?>">
+                        </div>
+                    </div>
+
+                    <div id="bmw"></div>
+
+                    <h4 style="margin:14px 0 6px">F&amp;C Estimation</h4>
+                    <table class="table table-bordered table-condensed" style="max-width:640px">
                         <thead>
-                            <tr>
-                                <th class="text-center">No.</th>
-                                <th class="text-center">Nama Barang</th>
-                                <th class="text-center">Unit Packing</th>
-                                <th class="text-center">Currency</th>
-                                <th class="text-center">Price/Unit</th>
-                                <th class="text-center">Price/Unit (Rp)</th>
-                                <th class="text-center">Weight</th>
-                                <th class="text-center">In</th>
-                                <th class="text-center">Sisa</th>
-                                <th class="text-center">Weight Packing</th>
-                                <th class="text-center">Bea Masuk</th>
-                                <th class="text-center">Freight</th>
-                                <th class="text-center">Total Price (Rp)</th>
-                            </tr>
+                            <tr><th width="50">No</th><th>Cost Item</th><th width="230" class="num">Cost (Rp)</th></tr>
                         </thead>
-                        <tbody class="list_detail_po">
-                            <?php
-                            $ttl_price_detail = 0;
-                            $ttl_bm = 0;
-                            $ttl_freight = 0;
-                            if (isset($detail_ros)) {
-                                $no = 1;
-                                foreach ($detail_ros as $item) {
-                                    $nilai_pengurang = 0;
-                                    $this->db->select('IF(SUM(a.qty_packing_list) IS NULL, 0, SUM(a.qty_packing_list)) as nilai_pengurang');
-                                    $this->db->from('tr_ros_detail a');
-                                    $this->db->where('a.id_po_detail', $item['id_po_detail']);
-                                    $this->db->where('a.no_ros <>', $item['no_ros']);
-                                    $get_nilai_ros_used = $this->db->get()->row_array();
-                                    if (!empty($get_nilai_ros_used)) {
-                                        $nilai_pengurang += $get_nilai_ros_used['nilai_pengurang'];
-                                    }
-
-                                    echo '<tr>';
-                                    echo '<td class="text-center">' . $no . '</td>';
-                                    echo '<td class="text-center">' . $item['nm_barang'] . '</td>';
-                                    echo '<td class="text-center">' . ucfirst($item['unit_satuan']) . '</td>';
-                                    echo '<td class="text-center">' . strtoupper($item['currency']) . '</td>';
-                                    echo '<td class="text-right">' . number_format($item['price_unit'], 2) . '</td>';
-                                    echo '<td class="text-right">' . number_format($item['price_unit'] * $kurs_pib, 2) . '</td>';
-                                    echo '<td class="text-center">' . $item['qty_po'] . '</td>';
-                                    echo '<td class="text-center">';
-                                    echo number_format($item['in_qty'], 2);
-                                    echo '<input type="hidden" name="in_qty_' . $item['id_po_detail'] . '" value="' . $item['in_qty'] . '">';
-                                    echo '</td>';
-                                    echo '<td class="text-center">';
-                                    echo number_format($item['sisa_qty'], 2);
-                                    echo '<input type="hidden" name="sisa_qty_' . $item['id_po_detail'] . '" value="' . $item['sisa_qty'] . '">';
-                                    echo '</td>';
-                                    echo '<td class="text-center">';
-                                    echo '<input type="text" class="form-control form-control-sm text-right weight_packing auto_num" name="weight_packing_' . $item['id_po_detail'] . '" value="' . $item['qty_packing_list'] . '" data-id="' . $item['id_po_detail'] . '">';
-                                    echo '<input type="hidden" name="harga_satuan_' . $item['id_po_detail'] . '" value="' . ($item['price_unit']) . '">';
-                                    echo '<input type="hidden" class="grand_total grand_total_' . $item['id_po_detail'] . '" value="' . (($item['qty_packing_list'] * $item['price_unit']) * $kurs_pib) . '">';
-                                    echo '</td>';
-                                    echo '<td>';
-                                    echo '<input type="hidden" class="total_price" value="' . (($item['price_unit'] * $kurs_pib) * $item['qty_packing_list']) . '">';
-                                    echo '<input type="hidden" name="weight_' . $item['id_po_detail'] . '" class="weight_' . $no . '" value="' . $item['qty_packing_list'] . '">';
-                                    echo '<input type="text" class="form-control form-control-sm text-right auto_num nilai_bm" name="nilai_bm_' . $item['id_po_detail'] . '" value="' . $item['nilai_bm'] . '">';
-                                    echo '</td>';
-                                    echo '<td>';
-                                    echo '<input type="text" class="form-control form-control-sm text-right auto_num nilai_freight" name="nilai_freight_' . $item['id_po_detail'] . '" value="' . $item['nilai_freight'] . '" readonly>';
-                                    echo '</td>';
-                                    echo '<td class="text-right total_price_' . $item['id_po_detail'] . '">' . number_format(($item['price_unit'] * $kurs_pib) * $item['qty_packing_list'], 2) . '</td>';
-                                    echo '</tr>';
-
-                                    $ttl_price_detail += (($item['price_unit'] * $kurs_pib) * $item['qty_packing_list']);
-                                    $ttl_bm += $item['nilai_bm'];
-                                    $ttl_freight += $item['nilai_freight'];
-                                    $no++;
-                                }
-                            }
-                            ?>
+                        <tbody>
+                            <?php $i = 0;
+                            foreach ($fc_items as $k => $label) : $i++; ?>
+                                <tr>
+                                    <td><?= $i ?></td>
+                                    <td><?= $label ?></td>
+                                    <td><input name="fc[<?= $k ?>]" class="form-control r money fcc" data-d="0" value="<?= $n($k, 0) ?>"></td>
+                                </tr>
+                            <?php endforeach; ?>
                         </tbody>
                         <tfoot>
+                            <tr><td></td><td><b>Total F&amp;C</b></td><td class="num"><b id="fctot">0</b></td></tr>
+                        </tfoot>
+                    </table>
+                    <div class="ros-note" style="max-width:640px">
+                        F&amp;C Estimation adalah perkiraan pajak impor (dibayar terpisah). Tidak masuk ke nilai inventory;
+                        BM yang masuk inventory dihitung dari BM % HS Code per material.
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============ Material ROS -->
+            <div class="ros-step">
+                <div class="ros-step-h">Material PO yang Diterima <small>Kg Unit ROS sesuai packing list</small></div>
+                <div class="ros-step-b">
+                    <div id="matw"><div class="ros-note" style="margin:0">Pilih supplier dan PO untuk memuat material.</div></div>
+                </div>
+            </div>
+
+            <!-- ============ 2. LS -->
+            <div class="ros-step">
+                <div class="ros-step-h"><span class="n">2</span>LS Cost (Surveyor) <small>dan material yang dibebankan LS</small></div>
+                <div class="ros-step-b">
+                    <div class="row">
+                        <div class="col-md-3 form-group">
+                            <label>No. Invoice LS</label>
+                            <input name="no_invoice_ls" class="form-control" value="<?= $v('no_invoice_ls') ?>">
+                        </div>
+                        <div class="col-md-2 form-group">
+                            <label>LS Cost</label>
+                            <input name="cost_ls" id="ls" class="form-control r money" data-d="0" value="<?= $n('cost_ls', 0) ?>">
+                        </div>
+                        <div class="col-md-2 form-group">
+                            <label>PPN LS</label>
+                            <input name="ppn_ls" id="ppn_ls" class="form-control r money" data-d="0" value="<?= $n('ppn_ls', 0) ?>">
+                        </div>
+                        <div class="col-md-2 form-group">
+                            <label>PPH LS</label>
+                            <input name="pph_ls" id="pph_ls" class="form-control r money" data-d="0" value="<?= $n('pph_ls', 0) ?>">
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>Total Biaya LS <small>(LS + PPN - PPH)</small></label>
+                            <input id="lstot" class="form-control r" readonly>
+                        </div>
+                    </div>
+                    <div id="lsw"></div>
+                </div>
+            </div>
+
+            <!-- ============ 3. Insurance -->
+            <div class="ros-step">
+                <div class="ros-step-h"><span class="n">3</span>Insurance <small>jika ada; diprorata per Kg</small></div>
+                <div class="ros-step-b">
+                    <div class="row">
+                        <div class="col-md-3 form-group">
+                            <label>No. Insurance</label>
+                            <input name="no_insurance" class="form-control" value="<?= $v('no_insurance') ?>">
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>Insurance Value</label>
+                            <input name="cost_insurance" id="ins" class="form-control r money" data-d="0" value="<?= $n('cost_insurance', 0) ?>">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============ 4. Other Costs -->
+            <div class="ros-step">
+                <div class="ros-step-h"><span class="n">4</span>Other Costs <small>jika ada; diprorata per Kg ke material</small></div>
+                <div class="ros-step-b">
+                    <table class="table table-bordered table-condensed" style="max-width:900px">
+                        <thead>
+                            <tr><th width="40">No</th><th width="180">No. Ref</th><th>Description</th><th width="200" class="num">Amount (Rp)</th><th width="50"></th></tr>
+                        </thead>
+                        <tbody id="otb"></tbody>
+                        <tfoot>
                             <tr>
-                                <td colspan="10" align="right">
-                                    <b>Grand Total</b>
-                                </td>
-                                <td align="right" class="ttl_bm_col"><?= number_format($ttl_bm, 2) ?></td>
-                                <td align="right" class="ttl_freight_col"><?= number_format($ttl_freight, 2) ?></td>
-                                <td align="right" class="ttl_price_detail_col"><?= number_format($ttl_price_detail, 2) ?></td>
+                                <td colspan="3" class="text-right"><b>Total Other Costs</b></td>
+                                <td class="num"><b id="ottot">0</b></td>
+                                <td><button type="button" class="btn btn-xs btn-success" id="addOth" title="Tambah baris"><i class="fa fa-plus"></i></button></td>
                             </tr>
                         </tfoot>
                     </table>
-
-                    <input type="hidden" name="ttl_total_price" class="ttl_total_price" value="<?= $ttl_price_detail ?>">
-                    <input type="hidden" name="ttl_freight_cost" class="ttl_freight_cost" value="<?= $ttl_freight ?>">
                 </div>
             </div>
 
-            <div class="row">
-                <div class="col-md-5" style="margin-top: 2vh;">
-                    <h4>F&C Cost Estimation</h4>
-                    <br>
-                    <h4>Pemberitahuan Import Barang</h4>
-                    <table class="table table-bordered">
-                        <thead>
-                            <tr>
-                                <th class="text-center">No.</th>
-                                <th class="text-center">Item Pembiayaan</th>
-                                <th class="text-center">Cost</th>
-                                <th class="text-center"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td class="text-center">1</td>
-                                <td class="text-center">BM</td>
-                                <td class="">
-                                    <input type="text" name="cost_bm" id="" class="form-control form-control-sm input_bm text-right auto_num" value="<?= $cost_bm ?>" readonly>
-                                </td>
-                                <td></td>
-                            </tr>
-                            <tr>
-                                <td class="text-center">2</td>
-                                <td class="text-center">PPN</td>
-                                <td class="">
-                                    <input type="text" name="cost_ppn" id="" class="form-control form-control-sm input_ppn text-right auto_num" value="<?= $cost_ppn ?>">
-                                </td>
-                                <td></td>
-                            </tr>
-                            <tr>
-                                <td class="text-center">3</td>
-                                <td class="text-center">PPH</td>
-                                <td class="">
-                                    <input type="text" name="cost_pph" id="" class="form-control form-control-sm input_pph text-right auto_num" value="<?= $cost_pph ?>">
-                                </td>
-                                <td></td>
-                            </tr>
-                        </tbody>
-                        <tbody class="list_custom_pib">
-                            <?php
-                            $no = 4;
-                            $ttl_custom_pib = 0;
-                            foreach ($list_custom_pib as $item) {
-                                echo '<tr>';
-                                echo '<td class="text-center">' . $no . '</td>';
-                                echo '<td class="text-center">' . $item['nm_item_pembiayaan'] . '</td>';
-                                echo '<td class="text-center">
-                                        <input type="text" name="" id="" class="form-control form-control-sm text-right auto_num cost_pib_custom cost_pib_custom_' . $item['id'] . '" data-id="' . $item['id'] . '" value="' . $item['nilai_cost'] . '">
-                                    </td>';
-                                echo '<td class="text-center">
-                                        <button type="button" class="btn btn-sm btn-danger del_custom_pib" data-id="' . $item['id'] . '"><i class="fa fa-trash"></i></button>
-                                    </td>';
-                                echo '</tr>';
-
-                                $ttl_custom_pib += $item['nilai_cost'];
-
-                                $no++;
-                            }
-                            ?>
-                        </tbody>
-                        <tbody>
-                            <tr>
-                                <td class="text-center">
-
-                                </td>
-                                <td>
-                                    <input type="text" name="" id="" class="form-control form-control-sm biaya_name">
-                                </td>
-                                <td>
-                                    <input type="text" name="" id="" class="form-control form-control-sm auto_num text-right cost_biaya">
-                                </td>
-                                <td>
-                                    <button type="button" class="btn btn-sm btn-success add_custom_pembiayaan">
-                                        <i class="fa fa-plus"></i>
-                                    </button>
-                                </td>
-                            </tr>
-                        </tbody>
-                        <tbody>
-                            <tr>
-                                <td class="text-center" colspan="2">
-                                    <b>TOTAL</b>
-                                </td>
-                                <td class="text-right total_pib"><?= number_format($cost_bm + $cost_ppn + $cost_pph + $ttl_custom_pib) ?></td>
-                                <td></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <div class="col-md-4">
-                    <br><br><br>
-                    <table class="w-100" border="0">
-                        <tr>
-                            <th>Upload PIB</th>
-                            <th>
-                                <input type="file" name="upload_pib" id="" class="form-control form-control-sm">
-                            </th>
-                        </tr>
-                    </table>
-                </div>
-                <div class="col-md-7" style="margin-top: 2vh;">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="no_pengajuan_pib">Nomor Pengajuan PIB</label>
-                                <input type="text" name="no_pengajuan_pib" id="no_pengajuan_pib" class="form-control form-control-sm" value="<?= $no_pengajuan_pib ?>">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="no_billing">Nomor Billing</label>
-                                <input type="text" name="no_billing" id="no_billing" class="form-control form-control-sm" value="<?= $no_billing ?>">
-                            </div>
-                        </div>
-                        <div class="col-md-12">
-                            <div class="form-group">
-                                <label for="">Keterangan</label>
-                                <textarea name="keterangan" id="" cols="30" rows="5" class="form-control form-control-sm"><?= isset($header_ros) ? $header_ros['keterangan'] : null ?></textarea>
-                            </div>
-                        </div>
+            <!-- ============ Hasil -->
+            <div class="ros-step">
+                <div class="ros-step-h">Hasil Perhitungan Nilai Inventory <small>PO Data &amp; Inventory Value Calculation</small></div>
+                <div class="ros-step-b">
+                    <div style="margin-bottom:8px">
+                        <button type="button" class="btn btn-info btn-sm" id="btnRecalc"><i class="fa fa-refresh"></i> Recalculate</button>
+                        <button type="button" class="btn btn-default btn-sm btnTpl"><i class="fa fa-download"></i> Download Excel Template</button>
+                    </div>
+                    <div id="resw"><div class="ros-note" style="margin:0">Pilih supplier dan PO untuk memuat material.</div></div>
+                    <div class="ros-note">
+                        Forwarding = tarif <a href="<?= base_url('master_forwarding_cost') ?>" target="_blank">Master Forwarding Cost</a>
+                        (Import) &times; Kg: <b>Rp <span id="fwdrate">0</span>/Kg</b>.
+                        Insurance dan Other Costs diprorata per Kg ke semua material; LS hanya ke material LS = Yes.
                     </div>
                 </div>
-                <div class="col-md-10"></div>
+            </div>
 
-                <div class="col-md-12">
-                    <a href="<?= base_url('./ros') ?>" class="btn btn-sm btn-danger"><i class="fa fa-arrow-left"></i> Back</a>
-                    <button type="submit" class="btn btn-sm btn-success" name="save"><i class="fa fa-save"></i> Save</button>
+            <!-- ============ 5. Packing List -->
+            <div class="ros-step">
+                <div class="ros-step-h"><span class="n">5</span>Upload Packing List (Coil Data) <small>per coil via Excel</small></div>
+                <div class="ros-step-b">
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label>Packing List (.xlsx)</label>
+                            <div class="input-group">
+                                <input type="file" id="plf" class="form-control" accept=".xlsx,.xls">
+                                <span class="input-group-btn">
+                                    <button type="button" class="btn btn-primary" id="btnUpload"><i class="fa fa-upload"></i> Upload</button>
+                                    <button type="button" class="btn btn-default btnTpl"><i class="fa fa-download"></i> Template</button>
+                                </span>
+                            </div>
+                            <small class="text-muted">Pilih PO dahulu. Unduh template, isi per coil (COIL NO., N.W., G.W., LENGTH, BPM, Qty Roll, Pack), lalu upload.
+                                Hasil ditampilkan untuk review sebelum dipakai. Qty Roll &gt; 1 dipecah menjadi baby coil.
+                                Packing list boleh menyusul (ROS tetap bisa disimpan sebagai Draft).</small>
+                        </div>
+                    </div>
+                    <div id="coilw"></div>
                 </div>
+            </div>
+
+            <!-- ============ Dokumen pengiriman -->
+            <div class="ros-step">
+                <div class="ros-step-h">
+                    <a data-toggle="collapse" href="#docShip" style="color:inherit"><i class="fa fa-caret-down"></i> Dokumen Pengiriman (AWB / BL, ETA)</a>
+                    <small>opsional</small>
+                </div>
+                <div id="docShip" class="collapse <?= (!$isNew && ($ros['awb_bl_number'] || $ros['keterangan'])) ? 'in' : '' ?>">
+                    <div class="ros-step-b">
+                        <div class="row">
+                            <div class="col-md-3 form-group"><label>AWB / BL Date</label><input type="date" name="awb_bl_date" class="form-control" value="<?= $tgl('awb_bl_date') ?>"></div>
+                            <div class="col-md-3 form-group"><label>AWB / BL Number</label><input name="awb_bl_number" class="form-control" value="<?= $v('awb_bl_number') ?>"></div>
+                            <div class="col-md-3 form-group"><label>ETA Warehouse</label><input type="date" name="eta_warehouse" class="form-control" value="<?= $tgl('eta_warehouse') ?>"></div>
+                            <div class="col-md-3 form-group"><label>ATA POD</label><input type="date" name="ata_pod" class="form-control" value="<?= $tgl('ata_pod') ?>"></div>
+                        </div>
+                        <div class="form-group"><label>Keterangan</label><textarea name="keterangan" class="form-control" rows="2"><?= $v('keterangan') ?></textarea></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ros-bar">
+                <a class="btn btn-default" href="<?= base_url('ros') ?>"><i class="fa fa-arrow-left"></i> Back</a>
+                <button type="button" class="btn btn-success" id="btnSave" <?= $db_siap ? '' : 'disabled' ?>><i class="fa fa-save"></i> Save Draft</button>
             </div>
         </form>
     </div>
 </div>
 
-
-<div class="modal modal-default fade" id="dialog-popup" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg" style='width:90%; '>
+<!-- Modal jumlah coil untuk template -->
+<div class="modal fade" id="mdlTpl" tabindex="-1">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
-                <h4 class="modal-title" id="myModalLabel">Default</h4>
+            <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h4 class="modal-title">Coil Count per Material</h4></div>
+            <div class="modal-body">
+                <p class="text-muted">Tentukan jumlah baris coil per material yang disiapkan di template Excel.</p>
+                <table class="table table-bordered table-condensed">
+                    <thead><tr><th>Alias Name</th><th>Item Name</th><th width="120" class="text-center">Coil Count</th></tr></thead>
+                    <tbody id="tplBody"></tbody>
+                </table>
             </div>
-            <div class="modal-body" id="ModalView">
-                ...
+            <div class="modal-footer">
+                <button type="button" class="btn btn-success" id="btnTplGo"><i class="fa fa-download"></i> Download</button>
+                <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
             </div>
         </div>
     </div>
+</div>
 
-    <!-- DataTables -->
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-    <script src="<?= base_url('assets/plugins/datatables/jquery.dataTables.min.js') ?>"></script>
-    <script src="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.min.js') ?>"></script>
-    <script src="<?= base_url('assets/js/autoNumeric.js') ?>"></script>
+<!-- Modal review packing list -->
+<div class="modal fade" id="mdlRev" tabindex="-1">
+    <div class="modal-dialog modal-lg" style="width:95%;max-width:1200px">
+        <div class="modal-content">
+            <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h4 class="modal-title">Review Packing List Data</h4></div>
+            <div class="modal-body" id="revBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-success" id="btnRevOk"><i class="fa fa-check"></i> Confirm &amp; Pakai</button>
+                <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
 
-    <!-- page script -->
-    <script type="text/javascript">
+<script>
+    $(function () {
+        var INIT = <?= json_encode($init) ?>;
+        var S = { mats: [], coils: INIT.coils || [], others: INIT.others || [], fwd: 0, cur: 'USD', dp: null, poLoaded: '' };
+        var parsed = [];
+
+        /* ---------- angka: koma = ribuan, titik = desimal */
+        function num(v) { return parseFloat(String(v == null ? '' : v).replace(/,/g, '')) || 0; }
+        function fmt(v, d) {
+            d = d == null ? 0 : d;
+            return (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+        }
+        function esc(s) { return $('<div>').text(s == null ? '' : String(s)).html(); }
+        function msg(title, text, type) { swal({ title: title, text: text, type: type || 'warning' }); }
+
+        $(document).on('focus', '.money', function () { var x = num(this.value); this.value = x ? String(x) : ''; });
+        $(document).on('blur', '.money', function () { var x = num(this.value); this.value = this.value === '' ? '' : fmt(x, $(this).data('d') || 0); });
+        $(document).on('input', '.money, .fcc', function () { draw(); });
+
         $('.select2').select2();
-        $('.auto_num').autoNumeric('init');
 
-
-
-        $(document).on('click', '.no_po', function() {
-            var no_po = [];
-            $('.no_po').each(function() {
-                var val = $(this).val();
-                if ($(this).prop('checked')) {
-                    no_po.push(val);
-                }
-            });
-            var no_po = no_po.join(',');
-
-            var kurs_pib = $('.kurs_pib').val();
-            if (kurs_pib == '' || kurs_pib == null) {
-                kurs_pib = 0;
-            } else {
-                kurs_pib = kurs_pib.split(",").join("");
-                kurs_pib = parseFloat(kurs_pib);
-            }
-
-            get_list_detail_po(no_po, kurs_pib);
-            ttl_price();
-        });
-
-        $(document).on('change', '.qty_packing_list', function() {
-            var id = $(this).data('id');
-            var harga_satuan = $(this).data('harga_satuan');
-            var kurs_pib = $('.kurs_pib').val();
-            if (kurs_pib == '' || kurs_pib == null) {
-                kurs_pib = 1
-            } else {
-                kurs_pib = kurs_pib.split(',').join('');
-                kurs_pib = parseFloat(kurs_pib);
-            }
-
-            var nilai = $(this).val();
-            if (nilai == '' || nilai == null) {
-                nilai = 0;
-            } else {
-                nilai = nilai.split(",").join("");
-                nilai = parseFloat(nilai);
-            }
-
-            var total = ((harga_satuan * kurs_pib) * nilai);
-            var totala = total.toLocaleString('en-US', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            });
-
-            $('.total_price_' + id).html(totala);
-            ttl_price();
-        });
-
-        $(document).on('change', '.kurs_pib', function() {
-            var no_po = [];
-            $('.no_po').each(function() {
-                var val = $(this).val();
-                if ($(this).prop('checked')) {
-                    no_po.push(val);
-                }
-            });
-            var no_po = no_po.join(',');
-            var kurs_pib = $(this).val();
-            if (kurs_pib == '' || kurs_pib == null) {
-                kurs_pib = 1
-            } else {
-                kurs_pib = kurs_pib.split(',').join('');
-                kurs_pib = parseFloat(kurs_pib);
-            }
-
-            get_list_detail_po(no_po, kurs_pib);
-        });
-
-        $(document).on('change', '.input_bm', function() {
-            hitung_pib();
-        });
-        $(document).on('change', '.input_ppn', function() {
-            hitung_pib();
-        });
-        $(document).on('change', '.input_pph', function() {
-            hitung_pib();
-        });
-
-        $(document).on('click', '.add_custom_pembiayaan', function(e) {
-            e.preventDefault();
-
-            var no_ros = $('.no_ros').val();
-            var biaya_name = $('.biaya_name').val();
-            var cost_biaya = $('.cost_biaya').val();
-            if (cost_biaya == '' || cost_biaya == null) {
-                cost_biaya = 0
-            } else {
-                cost_biaya = cost_biaya.split(',').join('');
-                cost_biaya = parseFloat(cost_biaya);
-            }
-
-            $.ajax({
-                type: "POST",
-                url: siteurl + active_controller + '/add_custom_pembiayaan',
-                data: {
-                    'no_ros': no_ros,
-                    'biaya_name': biaya_name,
-                    'cost_biaya': cost_biaya
-                },
-                cache: false,
-                dataType: 'json',
-                beforeSend: function(result) {
-                    $('.add_custom_pembiayaan').html('<i class="fa fa-spinner fa-spin"></i>');
-                },
-                success: function(result) {
-                    // if (result.status == '1') {
-                    //     swal({
-                    //         title: 'Success !',
-                    //         text: 'Data has been saved !',
-                    //         type: 'success'
-                    //     });
-                    // } else {
-                    //     swal({
-                    //         title: 'Failed !',
-                    //         text: 'Data has not been saved !',
-                    //         type: 'error'
-                    //     });
-                    // }
-                    refresh_list_pib();
-                    hitung_pib();
-
-                    $('.add_custom_pembiayaan').html('<i class="fa fa-plus"></i>');
-                },
-                error: function(result) {
-                    swal({
-                        title: 'Error !',
-                        text: 'Please try again later !',
-                        type: 'error'
-                    });
-
-                    $('.add_custom_pembiayaan').html('<i class="fa fa-plus"></i>');
-                }
-            });
-        });
-
-        $(document).on('click', '.del_custom_pib', function() {
-            var id = $(this).data('id');
-            var no_ros = $('.no_ros').val();
-
-            $.ajax({
-                type: 'POST',
-                url: siteurl + active_controller + '/del_custom_pib',
-                data: {
-                    'id': id,
-                    'no_ros': no_ros
-                },
-                cache: false,
-                dataType: 'json',
-                success: function(result) {
-
-                    refresh_list_pib();
-                    hitung_pib();
-                },
-                error: function(result) {
-                    swal({
-                        title: 'Error !',
-                        text: 'Please try again later !',
-                        type: 'error'
-                    });
-                }
-            });
-        });
-
-        $(document).on('change', '.freight_cost_persen', function() {
-            var ttl_total_price = $('.ttl_total_price').val();
-            if (ttl_total_price == '' || ttl_total_price == null) {
-                ttl_total_price = 1;
-            } else {
-                ttl_total_price = ttl_total_price.split(',').join('');
-                ttl_total_price = parseFloat(ttl_total_price);
-            }
-
-            var persen = $(this).val();
-
-            var nilai_freight = 0;
-            if (persen > 0) {
-                var nilai_freight = (ttl_total_price * persen / 100);
-            }
-
-            $('.freight_cost').val(nilai_freight);
-            $('.freight_cost_val').html(nilai_freight.toLocaleString('en-US', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            }));
-        });
-
-        $(document).on('change', '.get_supplier', function() {
-            var supplier = $(this).val();
-
-            $.ajax({
-                type: 'POST',
-                url: siteurl + active_controller + 'get_po_by_supplier',
-                data: {
-                    'supplier': supplier
-                },
-                cache: false,
-                success: function(result) {
-                    $('.no_po').html(result);
-                    // $('.select2').select2();
-                },
-                error: function(result) {
-                    swal({
-                        title: 'Error !',
-                        text: 'Please try again later !',
-                        type: 'error'
-                    });
-                }
-            });
-        });
-
-        $(document).on('submit', '#frm-data', function(e) {
-            e.preventDefault();
-
-            var kurs_pib = $('.kurs_pib').val();
-            if (kurs_pib == '' || kurs_pib == null) {
-                kurs_pib = 0;
-            } else {
-                kurs_pib = kurs_pib.split(',').join('');
-                kurs_pib = parseFloat(kurs_pib);
-            }
-
-            var valid = 1;
-
-            // var test_bm = 0;
-            // $('.nilai_bm').each(function() {
-            //     var nilai = $(this).val();
-
-            //     if (nilai !== '') {
-            //         nilai = nilai.split(',').join();
-            //         nilai = parseFloat(nilai);
-            //     } else {
-            //         nilai = 0;
-            //     }
-
-            //     test_bm += nilai;
-            // });
-
-            // var test_freight = 0;
-            // $('.nilai_freight').each(function() {
-            //     var nilai = $(this).val();
-
-            //     if (nilai !== '') {
-            //         nilai = nilai.split(',').join();
-            //         nilai = parseFloat(nilai);
-            //     } else {
-            //         nilai = 0;
-            //     }
-
-            //     test_freight += nilai;
-            // });
-
-            // if (test_bm > 0 && test_freight > 0) {
-            //     valid = 1;
-            // }
-
-
-            if (valid <= 0) {
-                swal({
-                    title: 'Warning !',
-                    text: 'Please make sure all BM and Freight Cost has been inputed !',
-                    type: 'warning'
+        /* ---------- Supplier -> PO */
+        function loadPO(selectNo) {
+            var sup = $('#sup').val();
+            $('#po').html('<option value="">-- Pilih PO --</option>');
+            if (!sup) { $('#po').trigger('change.select2'); return; }
+            $.post(siteurl + 'ros/get_po_by_supplier', { id_supplier: sup, keep_no_po: INIT.no_po, no_ros: INIT.no_ros }, function (res) {
+                $.each(res.list || [], function (i, p) {
+                    $('#po').append($('<option>').val(p.no_surat).text(p.text));
                 });
-            } else {
-                swal({
-                        title: "Warning !",
-                        text: "Data will be saved !",
-                        type: "warning",
-                        showCancelButton: true,
-                        confirmButtonColor: "#DD6B55",
-                        confirmButtonText: "Save",
-                        cancelButtonText: "Cancel",
-                        closeOnConfirm: false,
-                        closeOnCancel: true
-                    },
-                    function(isConfirm) {
-                        if (isConfirm) {
-                            // $('#simpanpenerimaan').hide();
-                            var formdata = new FormData($('#frm-data')[0]);
-                            $.ajax({
-                                type: 'POST',
-                                url: siteurl + active_controller + '/save_ros',
-                                data: formdata,
-                                cache: false,
-                                dataType: 'json',
-                                processData: false,
-                                contentType: false,
-                                success: function(result) {
-                                    if (result.status == '1') {
-                                        swal({
-                                            title: 'Success !',
-                                            text: 'Success, ROS has been saved !',
-                                            type: 'success'
-                                        });
+                if (!(res.list || []).length) { $('#po').append('<option value="" disabled>(tidak ada PO Import Approved dengan sisa Kg)</option>'); }
+                if (selectNo) { $('#po').val(selectNo); }
+                $('#po').trigger('change.select2');
+                if (selectNo) { loadMats(true); }
+            }, 'json');
+        }
 
-                                        window.location.href = siteurl + active_controller;
-                                    } else {
-                                        swal({
-                                            title: 'Failed !',
-                                            text: result.msg,
-                                            type: 'error'
-                                        });
-                                    }
-                                },
-                                error: function(result) {
-                                    swal({
-                                        title: 'Error !',
-                                        text: 'Please try again later !',
-                                        type: 'error'
-                                    });
-                                }
-                            });
+        function loadMats(fromInit) {
+            var no = $('#po').val();
+            if (!fromInit && S.coils.length) {
+                S.coils = []; drawCoils();
+            }
+            S.mats = []; S.dp = null; S.poLoaded = '';
+            $('#dpw').html('');
+            if (!no) { draw(); return; }
+            $.post(siteurl + 'ros/get_po_materials', { no_po: no, no_ros: INIT.no_ros }, function (res) {
+                if (res.status != 1) { msg('Gagal', res.msg, 'error'); return; }
+                S.cur = res.currency || 'USD'; $('.cur').text(S.cur);
+                S.fwd = Number(res.fwd_rate) || 0; $('#fwdrate').text(fmt(S.fwd, 2));
+                S.dp = res.dp;
+                if (res.dp.ada_dp && !res.dp.dibayar) {
+                    $('#dpw').html('<div class="ros-warn"><b>PO ' + esc(no) + ' memiliki term DP ' + fmt(res.dp.persen, 2) + '% yang belum dibayar.</b> ' +
+                        'Proses pembayaran DP terlebih dahulu (Receive Invoice DP &rarr; Request Payment &rarr; Payment). Material PO belum dimuat.</div>');
+                    draw(); return;
+                }
+                $('#dpw').html('<div class="ros-ok"><b>' + esc(no) + '</b>: ' + (res.dp.ada_dp
+                    ? 'DP ' + fmt(res.dp.persen, 2) + '% sudah dibayar.'
+                    : 'tanpa termin DP.') + '</div>');
+                var lama = {};
+                $.each(INIT.details, function (i, d) { lama[d.id_po_detail] = d; });
+                S.mats = $.map(res.materials, function (m) {
+                    var d = fromInit ? lama[m.id_po_detail] : null;
+                    m.kg = fromInit && INIT.no_ros ? (d ? Number(d.kg) : 0) : Number(m.sisa_kg);
+                    m.ls_yn = d ? d.ls_yn : 'N';
+                    return m;
+                });
+                S.poLoaded = no;
+                syncKgFromCoils();
+                drawMats(); draw(); drawCoils();
+            }, 'json');
+        }
+
+        $('#sup').on('change', function () {
+            if (S.coils.length) { S.coils = []; drawCoils(); }
+            INIT.no_po = ''; loadPO('');
+            S.mats = []; $('#dpw').html(''); draw();
+        });
+        $('#po').on('change', function () { loadMats(false); });
+
+        /* ---------- tabel material */
+        function hasCoil(id) { return S.coils.some(function (c) { return c.id_po_detail === id; }); }
+        function syncKgFromCoils() {
+            $.each(S.mats, function (i, m) {
+                if (!hasCoil(m.id_po_detail)) { return; }
+                var t = 0;
+                $.each(S.coils, function (j, c) { if (c.id_po_detail === m.id_po_detail) { t += Number(c.net_weight) || 0; } });
+                m.kg = Math.round(t * 10000) / 10000;
+            });
+        }
+
+        function drawMats() {
+            if (!S.mats.length) {
+                $('#matw').html('<div class="ros-note" style="margin:0">' + ($('#po').val() ? 'Material PO belum bisa dimuat.' : 'Pilih supplier dan PO untuk memuat material.') + '</div>');
+                $('#bmw').html('');
+                return;
+            }
+            var h = '<div class="table-responsive"><table class="table table-bordered table-condensed ros-mat"><thead><tr>' +
+                '<th>No</th><th>Material (PO)</th><th>HS Code</th><th>Qty PO (Kg)</th><th>Sudah ROS lain (Kg)</th><th>Sisa (Kg)</th>' +
+                '<th width="150">Kg Unit ROS</th><th>Unit Price (' + esc(S.cur) + ')</th><th>BM %</th></tr></thead><tbody>';
+            $.each(S.mats, function (i, m) {
+                var lock = hasCoil(m.id_po_detail);
+                h += '<tr><td>' + (i + 1) + '</td><td><b>' + esc(m.nm_alias || m.nm_barang) + '</b><br><small>' + esc(m.nm_barang) + '</small></td>' +
+                    '<td class="nw">' + (m.hs ? esc(m.hs) : '<span class="text-red">Belum ada</span>') + '</td>' +
+                    '<td class="num">' + fmt(m.po_kg, 2) + '</td><td class="num">' + fmt(m.used_kg, 2) + '</td><td class="num">' + fmt(m.sisa_kg, 2) + '</td>' +
+                    '<td><input class="form-control r kgin" data-id="' + esc(m.id_po_detail) + '" value="' + fmt(m.kg, 2) + '"' + (lock ? ' readonly title="Mengikuti total N.W. coil packing list"' : '') + '></td>' +
+                    '<td class="num">' + fmt(m.price_unit, 4) + '</td><td class="num">' + fmt(m.bm_persen, 2) + '%</td></tr>';
+            });
+            h += '</tbody></table></div><small class="text-muted">Kg Unit ROS = Kg yang datang di pengiriman ini (isi 0 bila material tidak ikut). ' +
+                'Setelah packing list di-upload, Kg mengikuti total N.W. coil dan tidak bisa diubah manual.</small>';
+            $('#matw').html(h);
+
+            var b = '<h4 style="margin:14px 0 6px">Bea Masuk (BM) per Material</h4><table class="table table-bordered table-condensed" style="max-width:760px"><thead><tr>' +
+                '<th width="40">No</th><th>Material (PO)</th><th>HS Code</th><th>Sumber BM</th><th width="100" class="num">BM %</th></tr></thead><tbody>';
+            $.each(S.mats, function (i, m) {
+                b += '<tr><td>' + (i + 1) + '</td><td>' + esc(m.nm_alias || m.nm_barang) + '</td><td>' +
+                    (m.hs ? esc(m.hs) + '<br><small>' + esc(m.hs_desc) + '</small>' : '<span class="text-red">Belum ada HS Code</span><br><small>pilih di Master Material</small>') +
+                    '</td><td><small>' + esc(m.bm_sumber) + '</small></td><td class="num"><b>' + fmt(m.bm_persen, 2) + '%</b></td></tr>';
+            });
+            b += '</tbody></table><div class="ros-note" style="max-width:760px">BM % diambil otomatis dari HS Code material di ' +
+                '<a href="' + siteurl + 'inventory_4" target="_blank">Master Material</a> (BM pertama pada Origin pertama di ' +
+                '<a href="' + siteurl + 'hscode" target="_blank">Master HS Code</a>) dan tidak bisa diubah di ROS.</div>';
+            $('#bmw').html(b);
+        }
+
+        $(document).on('input', '.kgin', function () {
+            var id = String($(this).data('id'));
+            $.each(S.mats, function (i, m) { if (m.id_po_detail === id) { m.kg = num($('.kgin[data-id="' + id + '"]').val()); } });
+            draw();
+        });
+        $(document).on('blur', '.kgin', function () { this.value = fmt(num(this.value), 2); });
+        $(document).on('focus', '.kgin:not([readonly])', function () { var x = num(this.value); this.value = x ? String(x) : ''; });
+
+        /* ---------- Other costs */
+        function drawOth() {
+            var h = '';
+            $.each(S.others, function (i, o) {
+                h += '<tr><td>' + (i + 1) + '</td>' +
+                    '<td><input class="form-control oth" data-i="' + i + '" data-k="no_ref" value="' + esc(o.no_ref) + '"></td>' +
+                    '<td><input class="form-control oth" data-i="' + i + '" data-k="ket" value="' + esc(o.ket) + '"></td>' +
+                    '<td><input class="form-control r oth money" data-d="0" data-i="' + i + '" data-k="nilai" value="' + fmt(o.nilai, 0) + '"></td>' +
+                    '<td><button type="button" class="btn btn-xs btn-danger delOth" data-i="' + i + '"><i class="fa fa-trash"></i></button></td></tr>';
+            });
+            $('#otb').html(h || '<tr><td colspan="5" class="text-muted text-center">Tidak ada biaya lain.</td></tr>');
+        }
+        $('#addOth').on('click', function () { S.others.push({ no_ref: '', ket: '', nilai: 0 }); drawOth(); draw(); });
+        $(document).on('click', '.delOth', function () { S.others.splice(+$(this).data('i'), 1); drawOth(); draw(); });
+        $(document).on('input', '.oth', function () {
+            var k = $(this).data('k');
+            S.others[+$(this).data('i')][k] = k === 'nilai' ? num(this.value) : this.value;
+            draw();
+        });
+
+        /* ---------- hitung (sama dengan Ros_model::hitung) */
+        function calc() {
+            var kurs = num($('#kurs').val()), kgTot = 0, kgLs = 0;
+            $.each(S.mats, function (i, m) { kgTot += m.kg; if (m.ls_yn === 'Y') { kgLs += m.kg; } });
+            var lsTot = num($('#ls').val()) + num($('#ppn_ls').val()) - num($('#pph_ls').val());
+            var ins = num($('#ins').val()), oth = 0;
+            $.each(S.others, function (i, o) { oth += num(o.nilai); });
+            var T = { kg: 0, usd: 0, rp: 0, bm: 0, ls: 0, fwd: 0, ins: 0, oth: 0, inv: 0 };
+            $.each(S.mats, function (i, m) {
+                var kg = m.kg, usd = kg * m.price_unit, rp = usd * kurs, bm = rp * m.bm_persen / 100;
+                var pls = (kgLs > 0 && m.ls_yn === 'Y') ? lsTot * kg / kgLs : 0;
+                var fwd = S.fwd * kg, pin = kgTot > 0 ? ins * kg / kgTot : 0, pot = kgTot > 0 ? oth * kg / kgTot : 0;
+                var inv = rp + bm + pls + fwd + pin + pot;
+                m.c = { usd: usd, rp: rp, bm: bm, pls: pls, fwd: fwd, pin: pin, pot: pot, inv: inv, cb: kg > 0 ? inv / kg : 0 };
+                T.kg += kg; T.usd += usd; T.rp += rp; T.bm += bm; T.ls += pls; T.fwd += fwd; T.ins += pin; T.oth += pot; T.inv += inv;
+            });
+            var fc = 0;
+            $('.fcc').each(function () { fc += num(this.value); });
+            return { T: T, lsTot: lsTot, oth: oth, fc: fc };
+        }
+
+        function draw() {
+            var r = calc(), T = r.T;
+            $('#fctot').text(fmt(r.fc));
+            $('#lstot').val(fmt(r.lsTot));
+            $('#ottot').text(fmt(r.oth));
+            $('#pousd').val(fmt(T.usd, 2));
+            $('#pibrp').val(fmt(T.rp));
+            $('#fsum').html([
+                ['PIB Value (Rp)', fmt(T.rp), ''], ['F&C Estimation (Rp)', fmt(r.fc), ''], ['Total Biaya LS (Rp)', fmt(r.lsTot), 'y'],
+                ['Total Inventory Value (Rp)', fmt(T.inv), 'g'], ['Net Kg Material', fmt(T.kg, 2), 'p']
+            ].map(function (x) { return '<div class="' + x[2] + '"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>'; }).join(''));
+
+            var ada = S.mats.filter(function (m) { return m.kg > 0; });
+            if (!S.mats.length) {
+                $('#lsw').html('');
+                $('#resw').html('<div class="ros-note" style="margin:0">Pilih supplier dan PO untuk memuat material.</div>');
+                return;
+            }
+            var l = '<h4 style="margin:12px 0 6px">LS Prorate Calculation</h4><table class="table table-bordered table-condensed" style="max-width:760px"><thead><tr>' +
+                '<th>Material (PO)</th><th class="num">Net Weight (Kg)</th><th width="120">LS (Yes/No)</th><th class="num">Prorate LS (Rp)</th></tr></thead><tbody>';
+            $.each(ada, function (i, m) {
+                l += '<tr><td>' + esc(m.nm_alias || m.nm_barang) + '</td><td class="num">' + fmt(m.kg, 2) + '</td><td><select class="form-control lsy" data-id="' + esc(m.id_po_detail) + '">' +
+                    '<option value="Y"' + (m.ls_yn === 'Y' ? ' selected' : '') + '>Yes</option><option value="N"' + (m.ls_yn !== 'Y' ? ' selected' : '') + '>No</option></select></td>' +
+                    '<td class="num">' + fmt(m.c.pls) + '</td></tr>';
+            });
+            $('#lsw').html(l + '</tbody></table>');
+
+            var h = '<div class="table-responsive"><table class="table table-bordered table-condensed ros-mat"><thead>' +
+                '<tr><th rowspan="2">No</th><th rowspan="2">Material (PO)</th><th colspan="4" class="ros-g1">Nilai Barang</th><th colspan="5" class="ros-g2">Biaya Dibebankan (Rp)</th><th colspan="2" class="ros-g3">Hasil</th></tr>' +
+                '<tr><th class="ros-g1">Kg Unit</th><th class="ros-g1">Unit Price (' + esc(S.cur) + ')</th><th class="ros-g1">Total (' + esc(S.cur) + ')</th><th class="ros-g1">Total (Rp)</th>' +
+                '<th class="ros-g2">BM</th><th class="ros-g2">Prorate LS</th><th class="ros-g2">Forwarding</th><th class="ros-g2">Prorate Insurance</th><th class="ros-g2">Prorate Other</th>' +
+                '<th class="ros-g3">Total Inventory (Rp)</th><th class="ros-g3">Cost Book (Rp/Kg)</th></tr></thead><tbody>';
+            $.each(ada, function (i, m) {
+                var c = m.c;
+                h += '<tr><td>' + (i + 1) + '</td><td><b>' + esc(m.nm_alias || m.nm_barang) + '</b></td><td class="num">' + fmt(m.kg, 2) + '</td>' +
+                    '<td class="num">' + fmt(m.price_unit, 4) + '</td><td class="num">' + fmt(c.usd, 2) + '</td><td class="num">' + fmt(c.rp) + '</td>' +
+                    '<td class="num">' + fmt(c.bm) + '<br><small>' + fmt(m.bm_persen, 2) + '%</small></td><td class="num">' + fmt(c.pls) + '</td><td class="num">' + fmt(c.fwd) + '</td>' +
+                    '<td class="num">' + fmt(c.pin) + '</td><td class="num">' + fmt(c.pot) + '</td><td class="num"><b>' + fmt(c.inv) + '</b></td><td class="num">' + fmt(c.cb, 2) + '</td></tr>';
+            });
+            if (!ada.length) { h += '<tr><td colspan="13" class="text-center text-muted">Isi Kg Unit ROS minimal untuk satu material.</td></tr>'; }
+            h += '</tbody><tfoot><tr><td colspan="2">Total</td><td class="num">' + fmt(T.kg, 2) + '</td><td></td><td class="num">' + fmt(T.usd, 2) + '</td><td class="num">' + fmt(T.rp) + '</td>' +
+                '<td class="num">' + fmt(T.bm) + '</td><td class="num">' + fmt(T.ls) + '</td><td class="num">' + fmt(T.fwd) + '</td><td class="num">' + fmt(T.ins) + '</td><td class="num">' + fmt(T.oth) + '</td>' +
+                '<td class="num">' + fmt(T.inv) + '</td><td class="num">' + fmt(T.kg ? T.inv / T.kg : 0, 2) + '</td></tr></tfoot></table></div>';
+            $('#resw').html(h);
+        }
+        $(document).on('change', '.lsy', function () {
+            var id = String($(this).data('id')), val = this.value;
+            $.each(S.mats, function (i, m) { if (m.id_po_detail === id) { m.ls_yn = val; } });
+            draw();
+        });
+        $('#btnRecalc').on('click', function () { draw(); });
+
+        /* ---------- template packing list */
+        $('.btnTpl').on('click', function () {
+            if (!S.mats.length) { msg('Notice', 'Pilih PO terlebih dahulu untuk memuat material.'); return; }
+            var h = '';
+            $.each(S.mats, function (i, m) {
+                if (m.kg <= 0) { return; }
+                h += '<tr><td>' + esc(m.nm_alias || '-') + '</td><td>' + esc(m.nm_barang) + '</td>' +
+                    '<td><input type="number" class="form-control text-center ccin" data-id="' + esc(m.id_po_detail) + '" value="1" min="1" max="500"></td></tr>';
+            });
+            $('#tplBody').html(h || '<tr><td colspan="3" class="text-muted">Isi Kg Unit ROS dahulu.</td></tr>');
+            $('#mdlTpl').modal('show');
+        });
+        $('#btnTplGo').on('click', function () {
+            var q = 'no_po=' + encodeURIComponent($('#po').val()) + '&no_ros=' + encodeURIComponent(INIT.no_ros);
+            $('.ccin').each(function () { q += '&cc[' + encodeURIComponent($(this).data('id')) + ']=' + (parseInt(this.value, 10) || 1); });
+            window.location.href = siteurl + 'ros/download_template?' + q;
+            $('#mdlTpl').modal('hide');
+        });
+
+        /* ---------- upload & review packing list */
+        $('#btnUpload').on('click', function () {
+            var f = $('#plf')[0].files;
+            if (!S.mats.length) { msg('Notice', 'Pilih PO terlebih dahulu sebelum upload packing list.'); return; }
+            if (!f || !f.length) { msg('Notice', 'Pilih file Excel packing list.'); return; }
+            var fd = new FormData();
+            fd.append('packing_list', f[0]);
+            fd.append('no_po', $('#po').val());
+            fd.append('no_ros', INIT.no_ros);
+            fd.append('existing_coil_count', 0);
+            var btn = $(this).prop('disabled', true);
+            $.ajax({ url: siteurl + 'ros/parse_packing_list', type: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' })
+                .done(function (res) {
+                    if (res.status != 1) { msg('Gagal', res.msg, 'error'); return; }
+                    review(res.coils, res.file);
+                })
+                .fail(function () { msg('Error', 'Gagal membaca file.', 'error'); })
+                .always(function () { btn.prop('disabled', false); });
+        });
+
+        function review(coils, fname) {
+            parsed = coils;
+            var kgRos = 0, nw = 0, n = 0, ok = 0, rows = '';
+            $.each(S.mats, function (i, m) { kgRos += m.kg; });
+            $.each(coils, function (i, c) {
+                if (c.is_mother) { return; }
+                n++; nw += Number(c.net_weight) || 0;
+                if (c.id_po_detail) { ok++; }
+                rows += '<tr><td class="nw">' + esc(c.coil_no) + '</td><td>' + esc(c.nm_alias) + '</td><td>' + esc(c.original_name || '-') + '</td>' +
+                    '<td>' + (c.match ? esc(c.match) : '<span class="text-red">-</span>') + '</td><td><small>' + esc(c.internal_code) + '</small></td>' +
+                    '<td class="num">' + fmt(c.net_weight, 2) + '</td><td class="num">' + fmt(c.gross_weight, 2) + '</td><td class="num">' + fmt(c.length_m, 2) + '</td>' +
+                    '<td>' + esc(c.pack_no || '-') + '</td><td>' + (c.is_baby ? '<span class="label label-warning">baby</span>' : '-') + '</td>' +
+                    '<td>' + (c.id_po_detail ? '<span class="label label-success">Matched</span>' : '<span class="label label-danger">Not Match</span>') + '</td></tr>';
+            });
+            var cocokKg = Math.abs(nw - kgRos) < 0.01, semua = ok === n;
+            var h = '<div class="' + (cocokKg ? 'ros-ok' : 'ros-warn') + '"><b>Total Net Weight Excel:</b> ' + fmt(nw, 2) + ' Kg &nbsp; <b>Total Kg Unit ROS:</b> ' + fmt(kgRos, 2) + ' Kg &nbsp; ' +
+                (cocokKg ? '<span class="label label-success">Match</span>' : '<span class="label label-danger">Not Match</span>') + '</div>';
+            if (!cocokKg) { h += '<div class="ros-note">Total Net Weight Excel harus sama dengan total Kg Unit ROS. Perbaiki file (atau Kg Unit ROS) lalu upload ulang.</div>'; }
+            if (!semua) { h += '<div class="ros-note">Ada coil yang Alias / Original Name-nya tidak cocok dengan material PO. Samakan dengan nama di template lalu upload ulang.</div>'; }
+            h += '<small>File ' + esc(fname) + ': ' + n + ' coil terbaca, ' + ok + ' cocok dengan material PO, ' + (n - ok) + ' tidak cocok.</small>' +
+                '<div class="table-responsive" style="max-height:420px;overflow:auto"><table class="table table-bordered table-condensed"><thead><tr><th>Coil No.</th><th>Alias Name</th><th>Original Name</th><th>Match Material</th>' +
+                '<th>Internal Code</th><th class="num">N.W.</th><th class="num">G.W.</th><th class="num">Length</th><th>Pack</th><th>Baby</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+            $('#revBody').html(h);
+            $('#btnRevOk').prop('disabled', !(cocokKg && semua));
+            $('#mdlRev').modal('show');
+        }
+
+        $('#btnRevOk').on('click', function () {
+            S.coils = parsed.filter(function (c) { return !c.is_mother && c.id_po_detail; });
+            syncKgFromCoils();
+            $('#mdlRev').modal('hide');
+            $('#plf').val('');
+            drawMats(); draw(); drawCoils();
+            swal({ title: 'Berhasil', text: S.coils.length + ' coil dipakai. Klik Save Draft untuk menyimpan.', type: 'success', timer: 2500 });
+        });
+
+        function drawCoils() {
+            if (!S.coils.length) {
+                $('#coilw').html('<div class="ros-note">Belum ada coil. Unduh template, isi, lalu upload packing list (Excel).</div>');
+                return;
+            }
+            var nama = {};
+            $.each(S.mats, function (i, m) { nama[m.id_po_detail] = m.nm_alias || m.nm_barang; });
+            var nw = 0, gw = 0, h = '';
+            $.each(S.coils, function (i, c) {
+                nw += Number(c.net_weight) || 0; gw += Number(c.gross_weight) || 0;
+                h += '<tr><td>' + (i + 1) + '</td><td>' + esc(nama[c.id_po_detail] || c.nm_alias) + '</td><td class="nw">' + esc(c.coil_no) + '</td><td class="nw"><small>' + esc(c.internal_code) + '</small></td>' +
+                    '<td class="num">' + fmt(c.net_weight, 2) + '</td><td class="num">' + fmt(c.gross_weight, 2) + '</td><td class="num">' + fmt(c.length_m, 2) + '</td>' +
+                    '<td>' + esc(c.bpm) + '</td><td>' + esc(c.pack_no || '-') + '</td><td>' + (c.is_baby ? 'Y (' + esc(c.parent_coil_no) + ')' : 'N') + '</td></tr>';
+            });
+            $('#coilw').html('<h4 style="margin:6px 0">Coil Detail per Material &mdash; ' + S.coils.length + ' coil ' +
+                '<button type="button" class="btn btn-xs btn-danger" id="btnClearCoil"><i class="fa fa-trash"></i> Hapus semua coil</button></h4>' +
+                '<div class="table-responsive" style="max-height:420px;overflow:auto"><table class="table table-bordered table-condensed"><thead><tr><th>No</th><th>Alias Name</th><th>Coil No.</th><th>Internal Code</th>' +
+                '<th class="num">N.W. (Kg)</th><th class="num">G.W. (Kg)</th><th class="num">Length (M)</th><th>BPM</th><th>Pack</th><th>Baby</th></tr></thead><tbody>' + h +
+                '</tbody><tfoot><tr><td colspan="4"><b>Total</b></td><td class="num"><b>' + fmt(nw, 2) + '</b></td><td class="num"><b>' + fmt(gw, 2) + '</b></td><td colspan="4"></td></tr></tfoot></table></div>');
+        }
+        $(document).on('click', '#btnClearCoil', function () {
+            swal({ title: 'Hapus semua coil?', text: 'Data coil dari packing list akan dikosongkan (Kg Unit ROS bisa diisi manual lagi).', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya', cancelButtonText: 'Batal' }, function () {
+                S.coils = []; drawMats(); draw(); drawCoils();
+            });
+        });
+
+        /* ---------- simpan */
+        $('#btnSave').on('click', function () {
+            if (!$('#sup').val()) { msg('Notice', 'Supplier wajib dipilih.'); return; }
+            if (!S.poLoaded) { msg('PO belum dipilih', 'Pilih PO sesuai packing list (PO ber-DP harus sudah dibayar DP-nya).'); return; }
+            if (num($('#kurs').val()) <= 0) { msg('Notice', 'PIB Exchange Rate wajib diisi.'); return; }
+            if (num($('#nw').val()) <= 0) { msg('Notice', 'Total Net KG PIB wajib diisi.'); return; }
+            if (!S.mats.some(function (m) { return m.kg > 0; })) { msg('Notice', 'Isi Kg Unit ROS minimal untuk satu material.'); return; }
+            var lebih = S.mats.filter(function (m) { return m.kg > m.sisa_kg + 0.01; })[0];
+            if (lebih) { msg('Notice', 'Kg ' + (lebih.nm_alias || lebih.nm_barang) + ' melebihi sisa PO (' + fmt(lebih.sisa_kg, 2) + ' Kg).'); return; }
+
+            swal({
+                title: 'Simpan ROS?', text: 'Data ROS akan disimpan sebagai Draft.', type: 'warning',
+                showCancelButton: true, confirmButtonText: 'Ya, simpan', cancelButtonText: 'Batal', closeOnConfirm: false, showLoaderOnConfirm: true
+            }, function () {
+                var fd = new FormData($('#frmRos')[0]);
+                $.each(S.mats, function (i, m) {
+                    fd.append('mats[' + m.id_po_detail + '][kg]', m.kg);
+                    fd.append('mats[' + m.id_po_detail + '][ls_yn]', m.ls_yn);
+                });
+                $.each(S.others, function (i, o) {
+                    fd.append('others[' + i + '][no_ref]', o.no_ref);
+                    fd.append('others[' + i + '][ket]', o.ket);
+                    fd.append('others[' + i + '][nilai]', num(o.nilai));
+                });
+                fd.append('coils_json', JSON.stringify(S.coils));
+                $.ajax({ url: siteurl + 'ros/save_ros', type: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' })
+                    .done(function (res) {
+                        if (res.status == 1) {
+                            swal({ title: 'Berhasil', text: res.msg, type: 'success' }, function () { window.location.href = siteurl + 'ros/view/' + encodeURIComponent(res.id); });
+                        } else {
+                            swal({ title: 'Gagal', text: res.msg, type: 'error' });
                         }
-                    });
-            }
+                    })
+                    .fail(function () { swal({ title: 'Error', text: 'Terjadi kesalahan saat menyimpan.', type: 'error' }); });
+            });
         });
 
-        $(document).on('change', '.nilai_bm', function() {
-            ttl_price();
-        });
-
-        $(document).on('change', '.weight_packing', function() {
-            var id = $(this).data('id');
-
-            var weight_packing = $(this).val();
-            if (weight_packing !== '') {
-                weight_packing = weight_packing.split(',').join('');
-                weight_packing = parseFloat(weight_packing);
-            } else {
-                weight_packing = 0;
-            }
-
-            var harga_satuan = $('input[name="harga_satuan_' + id + '"]').val();
-
-            var kurs_pib = $('.kurs_pib').val();
-            if (kurs_pib !== '') {
-                kurs_pib = kurs_pib.split(',').join('');
-                kurs_pib = parseFloat(kurs_pib);
-            } else {
-                kurs_pib = 0;
-            }
-
-            var grand_total = ((harga_satuan * kurs_pib) * weight_packing);
-
-            $('.total_price_' + id).html(number_format(grand_total, 2));
-            $('.grand_total_' + id).val(grand_total);
-
-            var ttl_grand_total = 0;
-            $('.grand_total').each(function() {
-                var nilai = $(this).val();
-                nilai = parseFloat(nilai);
-
-                ttl_grand_total += nilai;
-            });
-
-            $('.ttl_price_detail_col').html(number_format(ttl_grand_total, 2));
-        })
-
-        function get_list_detail_po(no_po = null, kurs_pib = 1) {
-            var standard_logic_cost = $('.standard_logic_cost').val();
-
-            var edit = $('.edit').val();
-
-            $.ajax({
-                type: "POST",
-                url: siteurl + active_controller + 'get_no_po_detail',
-                data: {
-                    'no_po': no_po,
-                    'kurs_pib': kurs_pib,
-                    'standard_logic_cost': standard_logic_cost,
-                    'weight_packing': 0,
-                    'edit': edit
-                },
-                cache: false,
-                dataType: 'json',
-                success: function(result) {
-                    $('.list_detail_po').html(result.list_detail_pr);
-                    $('.ttl_price_detail_col').html(number_format(result.ttl_price_detail, 2));
-
-                    $('.ttl_freight_col').html(number_format(result.ttl_nilai_freight, 2));
-                    $('.ttl_freight_cost').val(result.ttl_nilai_freight);
-
-                    $('.auto_num').autoNumeric();
-                },
-                error: function(result) {
-                    swal({
-                        title: 'Error !',
-                        text: 'Please try again later !',
-                        type: 'error'
-                    });
-                }
-            });
-
-            ttl_price();
-        }
-
-        function hitung_pib() {
-            var no_ros = $('.no_ros').val();
-
-            var bm = $('.input_bm').val();
-            if (bm == '' || bm == null) {
-                bm = 0
-            } else {
-                bm = bm.split(',').join('');
-                bm = parseFloat(bm);
-            }
-
-            var ppn = $('.input_ppn').val();
-            if (ppn == '' || ppn == null) {
-                ppn = 0
-            } else {
-                ppn = ppn.split(',').join('');
-                ppn = parseFloat(ppn);
-            }
-
-            var pph = $('.input_pph').val();
-            if (pph == '' || pph == null) {
-                pph = 0
-            } else {
-                pph = pph.split(',').join('');
-                pph = parseFloat(pph);
-            }
-
-            var total_pib = (bm + ppn + pph);
-            var total_pib_custom = 0;
-            $.ajax({
-                type: 'POST',
-                url: siteurl + active_controller + '/hitung_custom_pib',
-                data: {
-                    'no_ros': no_ros
-                },
-                cache: false,
-                dataType: 'json',
-                success: function(result) {
-                    total_pib += result.ttl_custom_pib;
-                    var totalpib = total_pib.toLocaleString('en-US', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2
-                    });
-
-                    $('.total_pib').html(totalpib);
-                },
-                error: function(result) {
-                    swal({
-                        title: 'Error !',
-                        text: 'Please try again later !',
-                        type: 'error'
-                    });
-                }
-            });
-
-
-
-
-        }
-
-        function refresh_list_pib() {
-            var no_ros = $('.no_ros').val();
-
-            $.ajax({
-                type: 'POST',
-                url: siteurl + active_controller + '/refresh_list_pib',
-                data: {
-                    'no_ros': no_ros
-                },
-                cache: false,
-                dataType: 'json',
-                success: function(result) {
-                    $('.list_custom_pib').html(result.hasil);
-                    hitung_pib();
-
-                    $('.auto_num').autoNumeric();
-                },
-                error: function(result) {
-                    swal({
-                        title: 'Error !',
-                        text: 'Please try again later !',
-                        type: 'error'
-                    });
-                }
-            });
-        }
-
-        function ttl_price() {
-            var kurs_pib = $('.kurs_pib').val();
-            // alert(kurs_pib);
-            if (kurs_pib == '' || kurs_pib == null) {
-                kurs_pib = 1;
-            } else {
-                kurs_pib = kurs_pib.split(',').join('');
-                kurs_pib = parseFloat(kurs_pib);
-            }
-
-            var ttl_price = 0;
-            $('.total_price').each(function() {
-                var total_price = $(this).val();
-
-                if (total_price == '') {
-                    total_price = 0;
-                } else {
-                    total_price = total_price.split(',').join('');
-                    total_price = parseFloat(total_price);
-                }
-
-                ttl_price += total_price;
-            });
-
-            var ttl_bm = 0;
-            $('.nilai_bm').each(function() {
-                var nilai = $(this).val();
-
-                if (nilai !== '') {
-                    nilai = nilai.split(',').join('');
-                    nilai = parseFloat(nilai);
-                } else {
-                    nilai = 0;
-                }
-
-                ttl_bm += nilai;
-            });
-
-            var ttl_freight = 0;
-            $('.nilai_freight').each(function() {
-                var nilai = $(this).val();
-
-                if (nilai !== '') {
-                    nilai = nilai.split(',').join('');
-                    nilai = parseFloat(nilai);
-                } else {
-                    nilai = 0;
-                }
-
-                ttl_freight += nilai;
-            });
-
-            // alert(ttl_freight);
-
-            $('.ttl_total_price').val(ttl_price);
-            $('.ttl_price_detail_col').html(ttl_price.toLocaleString('en-US', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            }));
-
-            $('.ttl_bm_col').html(ttl_bm.toLocaleString('en-US', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            }));
-
-            $('.ttl_freight_col').html(ttl_freight.toLocaleString('en-US', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            }));
-
-
-            $('.ttl_freight_cost').val(ttl_freight);
-
-            $('.input_bm').val(ttl_bm.toLocaleString('en-US', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            }));
-
-            hitung_pib();
-        }
-
-        function number_format(number, decimals, dec_point, thousands_sep) {
-            // Strip all characters but numerical ones.
-            number = (number + '').replace(/[^0-9+\-Ee.]/g, '');
-            var n = !isFinite(+number) ? 0 : +number,
-                prec = !isFinite(+decimals) ? 0 : Math.abs(decimals),
-                sep = (typeof thousands_sep === 'undefined') ? ',' : thousands_sep,
-                dec = (typeof dec_point === 'undefined') ? '.' : dec_point,
-                s = '',
-                toFixedFix = function(n, prec) {
-                    var k = Math.pow(10, prec);
-                    return '' + Math.round(n * k) / k;
-                };
-            // Fix for IE parseFloat(0.55).toFixed(0) = 0;
-            s = (prec ? toFixedFix(n, prec) : '' + Math.round(n)).split('.');
-            if (s[0].length > 3) {
-                s[0] = s[0].replace(/\B(?=(?:\d{3})+(?!\d))/g, sep);
-            }
-            if ((s[1] || '').length < prec) {
-                s[1] = s[1] || '';
-                s[1] += new Array(prec - s[1].length + 1).join('0');
-            }
-            return s.join(dec);
-        }
-
-        function DataTables_no_po() {
-            var supplier = $('.get_supplier').val();
-
-            var DataTables = $('#myTable').dataTable({
-                ajax: {
-                    url: siteurl + active_controller + 'get_no_po',
-                    type: "POST",
-                    dataType: "JSON",
-                    data: function(d) {
-                        d.id_supplier = supplier;
-                    }
-                },
-                columns: [{
-                        data: 'no_po',
-                    },
-                    {
-                        data: 'tipe_po'
-                    },
-                    {
-                        data: 'option'
-                    }
-                ],
-                lengthMenu: [5, 10, 15, 25, 50, 75, 100, 200, 500, 1000],
-                responsive: true,
-                processing: true,
-                serverSide: true,
-                stateSave: true,
-                destroy: true,
-                paging: true
-            });
-        }
-    </script>
+        /* ---------- mulai */
+        drawOth(); drawCoils(); draw();
+        if (INIT.id_supplier) { loadPO(INIT.no_po); }
+    });
+</script>

@@ -200,8 +200,8 @@
                         echo '<td class="text-center">' . $no . '</td>';
                         echo '<td class="text-center">' . $item->no_surat . '</td>';
                         echo '<td class="text-center">' . $item->nm_material . '</td>';
-                        echo '<td class="text-center">' . number_format($item->qty_po) . '</td>';
-                        echo '<td class="text-center">' . number_format($item->qty_order) . '</td>';
+                        echo '<td class="text-center">' . rtrim(rtrim(number_format($item->qty_po, 2), '0'), '.') . '</td>';
+                        echo '<td class="text-center">' . rtrim(rtrim(number_format($item->qty_order, 2), '0'), '.') . '</td>';
                         echo '<td class="text-center">' . number_format($item->hargasatuan) . '</td>';
                         echo '<td class="text-center">' . number_format($item->qty_order * $item->hargasatuan) . '</td>';
                         echo '</tr>';

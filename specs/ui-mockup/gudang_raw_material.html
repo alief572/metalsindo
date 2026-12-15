@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Raw Material</title>
+<link rel="stylesheet" href="assets/mock.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/mock.js"></script>
+<script src="assets/seed_sales.js"></script>
+<script src="assets/seed_po.js"></script>
+<script src="assets/seed_proc.js"></script>
+<script src="assets/ros.js"></script>
+<script src="assets/stock.js"></script>
+<script>
+(function () {
+  /* Tampilan dasar: application/modules/stock_material, GudangRawMaterial (view gudang_raw_material.php, model Stock_raw_material_model):
+     header + chip lokasi/total berat/total lot, filter Tanggal Stok / Width / Pencarian Cepat, tabel per lot (ukuran dipecah Thickness / Lebar / Panjang), total berat.
+     Usulan modifikasi (tanda USULAN) mengambil referensi modul warehouse2: tampilan Per Pack dengan detail coil dan QR, status QC, nilai persediaan.
+     Sumber data mockup: hasil Incoming Based on ROS dengan gudang tujuan Gudang Material (Mock.ros.stock). */
+  var M = Mock, esc = M.esc;
+  var page = M.shell({key:'gudang_raw_material', title:'Stock Raw Material', sub:'', module:'stock_material/GudangRawMaterial', crumb:'Gudang'});
+  var today = new Date().toISOString().slice(0, 10);
+  /* Panjang: Sheet = panjang lembar (mm, Master Material); Roll = panjang coil (m, packing list / incoming). */
+  function pj(c) { if (c.bentuk === 'SHEET') { var l = M.stock.lenSheet(c); return l ? M.fmt(l, 0) + ' mm' : '-'; } return c.len ? n2(c.len) + ' m' : '-'; }
+  var all = M.ros.stock().filter(function (c) { return c.gudang === 'MAT'; });
+  var F = {date:today, width:'', q:''}, view = 'lot';
+  function n2(v) { return Number(v || 0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+  function rows() {
+    var q = F.q.toLowerCase();
+    return all.filter(function (c) {
+      return c.tgl && c.tgl <= F.date && (F.width === '' || +c.w === +F.width) &&
+        (!q || [c.lot, c.no, c.nm, c.idm, c.surat, c.maker, c.sup, c.pack, c.inc, c.cust, 'GUDANG RAW MATERIAL'].join(' ').toLowerCase().indexOf(q) > -1);
+    });
+  }
+  function packs(list) {
+    var by = {}, out = [];
+    list.forEach(function (c) { var k = c.inc + '|' + c.pack; if (!by[k]) { by[k] = {key:k, pack:c.pack, inc:c.inc, tgl:c.tgl, surat:c.surat, coils:[], mats:{}}; out.push(by[k]); } by[k].coils.push(c); by[k].mats[c.nm] = c.idm; });
+    out.forEach(function (p) { p.roll = p.coils.length; p.nw = p.coils.reduce(function (s, c) { return s + c.nw; }, 0); p.gw = p.coils.reduce(function (s, c) { return s + c.gw; }, 0); });
+    return out;
+  }
+
+  page.innerHTML = '<div class="note">Tampilan dasar mengikuti <code>stock_material/GudangRawMaterial</code> yang sekarang. Bagian bertanda <span class="stk-new">USULAN</span> adalah modifikasi dengan referensi modul <code>warehouse2</code>. ' +
+    'Stok terisi dari <a href="incoming_from_ros.html">Incoming Based on ROS</a> untuk coil dengan gudang tujuan <b>Gudang Material</b>. Coil tujuan Finish Good ada di <a href="gudang_finish_good.html">Stock Finish Good</a>.</div>' +
+    '<div class="box primary"><div class="box-body">' +
+    '<div class="stk-head"><div><h2>▣ Stock Raw Material</h2><p>Monitoring stok material mentah (Coil/Sheet) aktif pada Gudang Raw Material (Gudang 1).</p></div>' +
+    '<div class="stk-chips"><span class="stk-chip">Lokasi:<b>GUDANG RAW MATERIAL</b></span><span class="stk-chip hi">Total Berat:<b id="cb"></b></span><span class="stk-chip">Total Lot:<b id="cl"></b></span>' +
+    '<span class="stk-chip">Nilai Persediaan:<b id="cv"></b><span class="stk-new">USULAN</span></span></div></div>' +
+    '<form class="stk-bar" id="ff" onsubmit="return false"><div><label>Tanggal Stok</label><input type="date" name="date" max="' + today + '" value="' + today + '"></div>' +
+    '<div><label>Filter Width</label><input type="text" name="width" placeholder="Cth: 400.00" style="width:130px"></div>' +
+    '<div class="grow"><label>Pencarian Cepat</label><input type="search" name="q" placeholder="🔍 Cari Lot, Material, Supplier, Customer, Pack..."></div>' +
+    '<div><button type="button" class="btn btn-primary btn-sm" id="ap">Terapkan</button> <button type="button" class="btn btn-default btn-sm" id="rs">↺ Reset</button> <button type="button" class="btn btn-success btn-sm" id="xl">⬇ Export Excel</button></div></form>' +
+    '<p class="stk-status" id="st"></p>' +
+    '<ul class="tabs" id="vw"><li><a href="#" data-v="lot" class="on">Per Lot / Coil</a></li><li><a href="#" data-v="pack">Per Pack <span class="stk-new">USULAN</span></a></li></ul>' +
+    '<div id="tb"></div></div></div>';
+  var f = M.$('#ff');
+
+  function lotTable(l) {
+    var tot = l.reduce(function (s, c) { return s + c.nw; }, 0);
+    return '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Id Material</th><th>Lot Number</th><th>Nama Material</th><th>Supplier</th><th class="num">Thickness (mm)</th><th class="num">Lebar (mm)</th><th class="num">Panjang</th><th class="num">Jumlah Item</th><th class="num">Berat Satuan (kg)</th><th class="num">Berat Total (kg)</th><th>Keterangan</th><th>Gudang</th><th>Customer</th><th>Tanggal Stok</th>' +
+      '<th>QC <span class="stk-new">USULAN</span></th><th>Pack / QR <span class="stk-new">USULAN</span></th></tr></thead><tbody>' +
+      (l.length ? l.map(function (c, i) {
+        return '<tr><td align="center">' + (i + 1) + '</td><td>' + esc(c.idm) + '</td><td><b>' + esc(c.lot) + '</b><br><small>Coil: ' + esc(c.no) + '</small></td><td>' + esc(c.nm) + '</td><td>' + esc(c.maker || c.sup) + '</td><td class="num">' + n2(c.th) + '</td><td class="num">' + n2(c.w) + '</td><td class="num">' + pj(c) + '</td>' +
+          '<td class="num">' + (c.sheet ? n2(c.sheet) + ' SHEET' : n2(1) + ' ' + esc(c.bentuk)) + '</td><td class="num">' + (c.sheet ? M.fmt(c.nw / c.sheet, 4) : n2(c.nw)) + '</td><td class="num"><b>' + n2(c.nw) + '</b></td><td>' + esc(c.surat) + '</td><td>GUDANG RAW MATERIAL</td><td>' + esc(c.cust || '-') + '</td><td>' + esc(F.date) + '</td>' +
+          '<td align="center">' + (c.qc === 'NG' ? '<span class="qc-ng">NG</span>' : 'OK') + '</td><td align="center">' + esc(c.pack) + ' <button type="button" class="btn btn-sm btn-info" data-qr="' + esc((c.bpm || c.no) + '/gudang raw material') + '">▦</button></td></tr>';
+      }).join('') : '<tr><td class="empty" colspan="17">Belum ada stok material pada tanggal ini. Stok terisi setelah Submit Incoming dengan gudang tujuan Gudang Material.</td></tr>') +
+      '</tbody><tfoot><tr><td colspan="10" style="text-align:right">TOTAL KESELURUHAN</td><td class="num"><b>' + n2(tot) + '</b></td><td colspan="6"></td></tr></tfoot></table></div>';
+  }
+  function packTable(l) {
+    var P = packs(l);
+    return '<div class="hint" style="margin-bottom:6px">Referensi <code>warehouse2</code>: coil dikelompokkan per pack dari Packing List ROS. Detail menampilkan coil di dalam pack beserta QR label.</div>' +
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>No</th><th>Pack</th><th>Material</th><th>Roll</th><th class="num">N.W. Total</th><th class="num">N.W. Per Roll</th><th class="num">G.W. Total</th><th class="num">G.W. Per Roll</th><th>Action</th></tr></thead><tbody>' +
+      (P.length ? P.map(function (p, i) {
+        return '<tr><td align="center">' + (i + 1) + '</td><td align="center"><b>' + esc(p.pack) + '</b><br><small>' + esc(p.inc) + '</small></td><td>' + Object.keys(p.mats).map(function (k) { return esc(k) + '<br><small>' + esc(p.mats[k]) + '</small>'; }).join('<hr style="margin:3px 0">') +
+          (p.coils.some(function (c) { return c.qc === 'NG'; }) ? '<br><span class="qc-ng">ada coil QC NG</span>' : '') + '</td><td align="center">' + p.roll + '</td><td class="num">' + n2(p.nw) + '</td><td class="num">' + n2(p.nw / p.roll) + '</td><td class="num">' + n2(p.gw) + '</td><td class="num">' + n2(p.gw / p.roll) + '</td>' +
+          '<td align="center"><button type="button" class="btn btn-sm btn-primary" data-pk="' + esc(p.key) + '">👁 Detail</button></td></tr>';
+      }).join('') : '<tr><td class="empty" colspan="9">Belum ada pack pada tanggal ini.</td></tr>') + '</tbody></table></div>';
+  }
+  function detail(p) {
+    M.modal('Detail Pack ' + p.pack + ' - ' + p.inc,
+      '<div class="stk-chips" style="margin-bottom:10px"><span class="stk-chip">Incoming:<b>' + esc(p.inc) + ' (' + esc(p.tgl) + ')</b></span><span class="stk-chip">PO:<b>' + esc(p.surat) + '</b></span><span class="stk-chip">Roll:<b>' + p.roll + '</b></span><span class="stk-chip hi">N.W.:<b>' + n2(p.nw) + ' kg</b></span></div>' +
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>No</th><th>Material</th><th>Lot / No. Coil</th><th>BPM</th><th class="num">N.W.</th><th class="num">G.W.</th><th class="num">Length</th><th>QC</th><th>QR</th></tr></thead><tbody>' +
+      p.coils.map(function (c, i) {
+        return '<tr><td align="center">' + (i + 1) + '</td><td>' + esc(c.nm) + '<br><small>' + esc(c.idm) + '</small></td><td align="center"><b>' + esc(c.lot) + '</b><br><small>' + esc(c.no) + (c.baby ? ' (baby)' : '') + (c.sheet ? '<br>' + M.fmt(c.sheet) + ' lembar' : '') + '</small></td><td align="center">' + esc(c.bpm || '-') + '</td>' +
+          '<td class="num">' + n2(c.nw) + '</td><td class="num">' + n2(c.gw) + '</td><td class="num">' + n2(c.len) + '</td><td align="center">' + (c.qc === 'NG' ? '<span class="qc-ng">NG</span>' : 'OK') + '</td>' +
+          '<td align="center"><button type="button" class="btn btn-sm btn-info" data-qr="' + esc((c.bpm || c.no) + '/gudang raw material') + '">▦ QR</button></td></tr>';
+      }).join('') + '</tbody></table></div>', {size:'xl'});
+    wireQr(document);
+  }
+  function wireQr(root) { root.querySelectorAll('[data-qr]').forEach(function (b) { b.onclick = function () { M.swal({title:'QR Code', text:'Isi QR label: ' + b.dataset.qr, type:'success'}); }; }); }
+  function draw() {
+    var l = rows(), tot = l.reduce(function (s, c) { return s + c.nw; }, 0);
+    M.$('#cb').textContent = n2(tot) + ' kg'; M.$('#cl').textContent = l.length; M.$('#cv').textContent = M.idr(l.reduce(function (s, c) { return s + c.nilai; }, 0));
+    M.$('#st').textContent = F.date === today ? 'Menampilkan stok aktif hari ini.' : 'Menampilkan snapshot stok tanggal ' + F.date + ' (di aplikasi dari stock_material_backup; di mockup: coil yang sudah diterima (Incoming) sampai tanggal itu).';
+    var t = M.$('#tb'); t.innerHTML = view === 'lot' ? lotTable(l) : packTable(l);
+    t.querySelectorAll('[data-pk]').forEach(function (b) { b.onclick = function () { detail(packs(l).filter(function (p) { return p.key === b.dataset.pk; })[0]); }; });
+    wireQr(t);
+  }
+  M.$('#ap').onclick = function () {
+    if (!f.date.value || f.date.value > today) return M.swal({title:'Peringatan !', text:'Tanggal stok harus valid dan tidak melebihi hari ini.', type:'warning'});
+    if (f.width.value !== '' && (isNaN(f.width.value) || +f.width.value < 0)) return M.swal({title:'Peringatan !', text:'Width harus berupa angka positif atau nol.', type:'warning'});
+    F.date = f.date.value; F.width = f.width.value.trim(); draw();
+  };
+  f.q.oninput = function () { F.q = f.q.value; draw(); };
+  M.$('#rs').onclick = function () { f.reset(); f.date.value = today; F = {date:today, width:'', q:''}; draw(); };
+  M.$('#xl').onclick = function () { M.toast('Peragaan: Export Excel Stock_Raw_Material_' + F.date + '.xlsx', 'ok'); };
+  M.$('#vw').onclick = function (e) { var a = e.target.closest('a'); if (!a) return; e.preventDefault(); view = a.dataset.v; M.$('#vw').querySelectorAll('a').forEach(function (x) { x.classList.toggle('on', x === a); }); draw(); };
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -31,9 +31,11 @@ $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
 				<tr>
 					<th width="5">#</th>
 					<th>No PO</th>
+					<th>Nomor PR Asal</th>
 					<th>Tanggal PO</th>
 					<th>Supplier</th>
 					<th>Progress PR</th>
+					<th>Penerimaan (ROS)</th>
 					<th>Action</th>
 				</tr>
 			</thead>
@@ -364,6 +366,10 @@ $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
 					data: 'no_po'
 				},
 				{
+					data: 'pr_asal',
+					orderable: false
+				},
+				{
 					data: 'tanggal_po'
 				},
 				{
@@ -371,6 +377,10 @@ $ENABLE_DELETE  = has_permission('Purchase_Order.Delete');
 				},
 				{
 					data: 'progress_pr'
+				},
+				{
+					data: 'penerimaan',
+					orderable: false
 				},
 				{
 					data: 'action'

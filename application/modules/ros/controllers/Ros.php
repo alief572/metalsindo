@@ -1,6 +1,13 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+/*
+ * ROS (Receive of Shipment) - PO Material Import.
+ * Tahap 2 rencana ROS (2026-12-11): ditulis ulang mengikuti mockup specs/ui-mockup/new_ros.html.
+ * Satu ROS untuk satu PO; satu PO boleh punya beberapa ROS (pengiriman bertahap).
+ * Close ROS + jurnal (Tahap 3) dan pembayaran PIB per komponen (Tahap 4) belum di sini.
+ * Kode lama tersimpan di git (commit 1aa21465).
+ */
 class Ros extends Admin_Controller
 {
     //Permission
@@ -9,971 +16,896 @@ class Ros extends Admin_Controller
     protected $managePermission = 'ROS.Manage';
     protected $deletePermission = 'ROS.Delete';
 
+    // Kolom header PIB / LS / Insurance / dokumen yang diisi dari form (teks)
+    private $kolom_teks = [
+        'no_pengajuan_pib', 'no_biling', 'no_invoice_ls', 'no_insurance', 'awb_bl_number', 'keterangan',
+    ];
+    private $kolom_tanggal = ['tgl_billing', 'awb_bl_date', 'eta_warehouse', 'ata_pod'];
+
     public function __construct()
     {
         parent::__construct();
 
-        $this->load->model(array('Ros/ros_model', 'all/All_model'));
+        $this->load->model(array('ros/ros_model'));
         date_default_timezone_set('Asia/Bangkok');
     }
+
+    /** Migrasi Tahap 2 (ros/migrations/001_ros_import_tahap2.sql) sudah dijalankan? */
+    private function _db_siap()
+    {
+        return $this->db->table_exists('tr_ros_coil')
+            && $this->db->field_exists('total_inventory', 'tr_ros_detail')
+            && $this->db->field_exists('cost_ls', 'tr_ros');
+    }
+
+    private function _json($data)
+    {
+        $this->output->set_content_type('application/json')->set_output(json_encode($data));
+    }
+
+    private function _num($v)
+    {
+        // Format aplikasi: koma = pemisah ribuan, titik = desimal
+        return (float) str_replace(',', '', (string) $v);
+    }
+
+    /** Inisial supplier untuk kode internal coil, mis. "Posco International Corp" -> "PI" */
+    private function _inisial($nama)
+    {
+        $out = '';
+        foreach (preg_split('/[^A-Za-z]+/', (string) $nama) as $kata) {
+            if (strlen($kata) > 2 && !preg_match('/^(ltd|corp|inc|pte|co)$/i', $kata)) {
+                $out .= strtoupper($kata[0]);
+            }
+        }
+        return substr($out, 0, 5) ?: 'SUP';
+    }
+
+    /* ================================================================ halaman */
 
     public function index()
     {
         $this->auth->restrict($this->viewPermission);
-        $session  = $this->session->userdata('app_session');
 
+        $this->template->set('db_siap', $this->_db_siap());
+        $this->template->set('jumlah', $this->ros_model->count_by_sts());
         $this->template->title('ROS');
         $this->template->render('index');
+    }
+
+    public function data_side_ros()
+    {
+        $this->auth->restrict($this->viewPermission);
+        $this->ros_model->data_side_ros();
     }
 
     public function add()
     {
         $this->auth->restrict($this->addPermission);
-        $session  = $this->session->userdata('app_session');
+        $this->_form(null);
+    }
 
-        $list_ros_no_po = $this->ros_model->list_po_no_ros();
-        $list_custom_pib = $this->ros_model->list_custom_pib($this->auth->user_id());
+    public function edit($no_ros = '')
+    {
+        $this->auth->restrict($this->managePermission);
+        $ros = $this->ros_model->get_ros($no_ros);
+        if (!$ros) {
+            show_404();
+        }
+        if ((int) $ros['sts'] !== 0) {
+            $this->session->set_flashdata('message', 'ROS ' . $no_ros . ' sudah Closed dan tidak bisa diedit.');
+            redirect('ros/view/' . $no_ros);
+        }
+        $this->_form($ros);
+    }
 
-        $this->db->select('a.*');
-        $this->db->from('master_supplier a');
-        $this->db->where('a.deleted', 0);
-        $this->db->where('a.suplier_location', 'international');
-        $this->db->order_by('a.name_suplier', 'asc');
-        $list_supplier = $this->db->get()->result();
-
-        $this->template->set('list_ros_no_po', $list_ros_no_po);
-        $this->template->set('list_custom_pib', $list_custom_pib);
-        $this->template->set('list_supplier', $list_supplier);
-        $this->template->title('Add ROS');
+    private function _form($ros)
+    {
+        $siap = $this->_db_siap();
+        $data = [
+            'db_siap'       => $siap,
+            'ros'           => $ros,
+            'list_supplier' => $this->ros_model->list_supplier_import(),
+            'fc_items'      => $this->ros_model->fc_items,
+            'details'       => [],
+            'others'        => [],
+            'coils'         => [],
+        ];
+        if ($ros) {
+            $data['details'] = $this->ros_model->get_details($ros['id']);
+            $data['others']  = $this->ros_model->get_others($ros['id']);
+            $data['coils']   = $this->ros_model->get_coils($ros['id']);
+        }
+        foreach ($data as $k => $v) {
+            $this->template->set($k, $v);
+        }
+        $this->template->title($ros ? 'Edit ROS' : 'Add ROS');
         $this->template->render('add');
     }
 
-    public function edit($no_ros)
+    public function view($no_ros = '')
     {
-        $this->auth->restrict($this->managePermission);
-        $session  = $this->session->userdata('app_session');
+        $this->auth->restrict($this->viewPermission);
+        $ros = $this->ros_model->get_ros($no_ros);
+        if (!$ros) {
+            show_404();
+        }
+        $details = $this->ros_model->get_details($no_ros);
+        $others  = $this->ros_model->get_others($no_ros);
+        $coils   = $this->ros_model->get_coils($no_ros);
 
-        $list_ros_no_po = $this->ros_model->list_po_no_ros();
-        $list_custom_pib = $this->ros_model->list_custom_pib($no_ros);
-        $get_ros = $this->db->get_where('tr_ros', ['id' => $no_ros])->row_array();
-        // $get_ros_detail = $this->db->get_where('tr_ros_detail', ['no_ros' => $no_ros])->result_array();
-        $this->db->select('a.*');
-        $this->db->from('master_supplier a');
-        $this->db->where('a.deleted', 0);
-        $this->db->order_by('a.name_suplier', 'asc');
-        $list_supplier = $this->db->get()->result();
+        // Lengkapi HS Code untuk tampilan (BM % yang dipakai tetap yang tersimpan)
+        foreach ($details as $i => $d) {
+            $bm = $this->ros_model->bm_persen($d['id_barang']);
+            $details[$i]['hs'] = $bm['hs'];
+        }
 
-        // $this->db->select('a.*, IF(d.code IS NULL, IF(e.code IS NULL, IF(h.code IS NULL, "Pcs", h.code), e.code), d.code) as unit_satuan');
-        // $this->db->from('tr_ros_detail a');
-        // $this->db->join('new_inventory_4 b', 'b.code_lv4 = a.id_barang', 'left');
-        // $this->db->join('accessories c', 'c.id = a.id_barang', 'left');
-        // $this->db->join('dt_trans_po f', 'f.id = a.id_po_detail AND f.tipe IS NOT NULL', 'left');
-        // $this->db->join('rutin_non_planning_detail g', 'g.id = f.idpr', 'left');
-        // $this->db->join('ms_satuan d', 'b.id_unit = d.id', 'left');
-        // $this->db->join('ms_satuan e', 'c.id_unit_gudang = e.id', 'left');
-        // $this->db->join('ms_satuan h', 'g.satuan = h.id', 'left');
-        // $this->db->where('a.no_ros', $no_ros);
-        // $this->db->group_by('a.id');
-        // $get_ros_detail = $this->db->get()->result_array();
-
-        $this->db->select('a.*, "Pcs" as unit_satuan');
-        $this->db->from('tr_ros_detail a');
-        $this->db->where('a.no_ros', $no_ros);
-        $this->db->where('a.tipe_po', 'PO Material');
-        $this->db->group_by('a.id');
-        $query1 = $this->db->get_compiled_select();
-
-        $this->db->select('a.*, IF(d.nama IS NULL, IF(f.nama IS NULL, "Pcs", f.nama), d.nama) as unit_satuan');
-        $this->db->from('tr_ros_detail a');
-        $this->db->join('dt_trans_po_non_material b', 'b.id = a.id_po_detail', 'left');
-        $this->db->join('rutin_non_planning_detail c', 'c.id = b.idpr', 'left');
-        $this->db->join('ms_satuan d', 'd.id = c.satuan', 'left');
-        $this->db->join('accessories e', 'e.id = a.id_barang', 'left');
-        $this->db->join('ms_satuan f', 'f.id = e.id_unit_gudang', 'left');
-        $this->db->where('a.no_ros', $no_ros);
-        $this->db->group_by('a.id');
-        $query2 = $this->db->get_compiled_select();
-
-        $sql_query = $query1 . ' UNION ALL ' . $query2;
-
-        // $sql_query = $query1;
-
-        $get_ros_detail = $this->db->query($sql_query)->result_array();
-
-        $this->template->set('list_ros_no_po', $list_ros_no_po);
-        $this->template->set('list_custom_pib', $list_custom_pib);
-        $this->template->set('header_ros', $get_ros);
-        $this->template->set('detail_ros', $get_ros_detail);
-        $this->template->set('list_supplier', $list_supplier);
-        $this->template->title('Edit ROS');
-        $this->template->render('add');
-    }
-
-    public function view($no_ros)
-    {
-        $this->auth->restrict($this->managePermission);
-        $session  = $this->session->userdata('app_session');
-
-        $list_ros_no_po = $this->ros_model->list_po_no_ros();
-        $list_custom_pib = $this->ros_model->list_custom_pib($no_ros);
-        $get_ros = $this->db->get_where('tr_ros', ['id' => $no_ros])->row_array();
-
-        $this->db->select('a.*, "Pcs" as unit_satuan');
-        $this->db->from('tr_ros_detail a');
-        $this->db->where('a.no_ros', $no_ros);
-        $this->db->where('a.tipe_po', 'PO Material');
-        $this->db->group_by('a.id');
-        $query1 = $this->db->get_compiled_select();
-
-        // $this->db->select('a.*, IF(d.nama IS NULL, f.nama, d.nama) as unit_satuan');
-        // $this->db->from('tr_ros_detail a');
-        // $this->db->join('dt_trans_po_non_material b', 'b.id = a.id_po_detail', 'left');
-        // $this->db->join('rutin_non_planning_detail c', 'c.id = b.idpr', 'left');
-        // $this->db->join('ms_satuan d', 'd.id = c.satuan', 'left');
-        // $this->db->join('accessories e', 'e.id = a.id_barang', 'left');
-        // $this->db->join('ms_satuan f', 'f.id = e.id_unit_gudang', 'left');
-        // $this->db->where('a.no_ros', $no_ros);
-        // $this->db->group_by('a.id');
-        // $query2 = $this->db->get_compiled_select();
-
-        $sql_query = $query1;
-
-        $get_ros_detail = $this->db->query($sql_query)->result_array();
-
-        // print_r($this->db->error($get_ros_detail));
-        // exit;
-
-        $this->template->set('list_ros_no_po', $list_ros_no_po);
-        $this->template->set('list_custom_pib', $list_custom_pib);
-        $this->template->set('header_ros', $get_ros);
-        $this->template->set('detail_ros', $get_ros_detail);
+        $this->template->set('db_siap', $this->_db_siap());
+        $this->template->set('ros', $ros);
+        $this->template->set('details', $details);
+        $this->template->set('others', $others);
+        $this->template->set('coils', $coils);
+        $this->template->set('fc_items', $this->ros_model->fc_items);
+        $this->template->set('dp', $this->ros_model->dp_status($ros['no_po']));
+        $this->load->model('ros/ros_jurnal_model');
+        $this->template->set('jurnal', $this->ros_jurnal_model->get_jurnal($ros['no_jurnal'] ?? ''));
+        $this->template->set('pembayaran', (int) $ros['sts'] === 1 ? $this->ros_model->pembayaran_ros($ros) : []);
         $this->template->title('View ROS');
         $this->template->render('view');
     }
 
-    public function data_side_ros()
+    /* =================================================================== AJAX */
+
+    /** Daftar PO Import Approved milik supplier (yang masih ada sisa Kg). */
+    public function get_po_by_supplier()
     {
-        $this->ros_model->data_side_ros();
+        $this->auth->restrict($this->viewPermission);
+        $id_supplier = $this->input->post('id_supplier');
+        $keep        = (string) $this->input->post('keep_no_po');
+        $no_ros      = (string) $this->input->post('no_ros');
+
+        $list = [];
+        foreach ($this->ros_model->list_po_import($id_supplier, $keep, $no_ros) as $po) {
+            $list[] = [
+                'no_surat' => $po['no_surat'],
+                'text'     => $po['no_surat'] . '  (' . date('d M Y', strtotime($po['tanggal'])) . ' - sisa ' . number_format($po['sisa_kg'], 2) . ' Kg)',
+            ];
+        }
+        $this->_json(['status' => 1, 'list' => $list]);
     }
 
-    public function get_no_po_detail()
+    /** Material PO + status DP + tarif forwarding, untuk mengisi form. */
+    public function get_po_materials()
     {
-        $post = $this->input->post();
+        $this->auth->restrict($this->viewPermission);
+        $no_surat = (string) $this->input->post('no_po');
+        $no_ros   = (string) $this->input->post('no_ros');
 
-        $this->db->select('a.*');
-        $this->db->from('tr_purchase_order a');
-        $this->db->where_in('a.no_surat', explode(',', $post['no_po']));
-        $get_id_po = $this->db->get()->row_array();
+        $po = $this->ros_model->get_po($no_surat);
+        if (!$po) {
+            $this->_json(['status' => 0, 'msg' => 'PO tidak ditemukan.']);
+            return;
+        }
+        $this->_json([
+            'status'    => 1,
+            'currency'  => $po['matauang'],
+            'dp'        => $this->ros_model->dp_status($no_surat),
+            'fwd_rate'  => $this->ros_model->fwd_rate('import'),
+            'materials' => $this->ros_model->po_materials($no_surat, $no_ros),
+        ]);
+    }
 
-        $hasil = '';
+    /** Template Excel packing list: baris kosong sebanyak jumlah coil per material. */
+    public function download_template()
+    {
+        $this->auth->restrict($this->viewPermission);
+        $no_surat = (string) $this->input->get('no_po');
+        $cc       = (array) $this->input->get('cc');
+        $mats     = $this->ros_model->po_materials($no_surat, (string) $this->input->get('no_ros'));
+        if (!$mats) {
+            show_error('PO tidak ditemukan atau tidak punya material.', 404);
+        }
 
-        $no = 1;
+        $this->load->library('PHPExcel');
+        $xl = new PHPExcel();
+        $sh = $xl->getActiveSheet();
+        $sh->setTitle('Packing List');
+        $head = ['COIL NO.', 'Alias Name', 'Original Name', 'N.W.(KGS)', 'G.W.(KGS)', 'LENGTH(M)', 'BPM', 'Qty Roll', 'Pack'];
+        $lebar = [20, 40, 40, 12, 12, 12, 10, 12, 10];
+        foreach ($head as $i => $h) {
+            $kol = PHPExcel_Cell::stringFromColumnIndex($i);
+            $sh->setCellValue($kol . '1', $h);
+            $sh->getColumnDimension($kol)->setWidth($lebar[$i]);
+        }
+        $sh->getStyle('A1:I1')->getFont()->setBold(true);
+        $sh->getStyle('A1:I1')->getFill()->setFillType(PHPExcel_Style_Fill::FILL_SOLID)->getStartColor()->setRGB('D9E1F2');
+        $sh->getRowDimension(1)->setRowHeight(30);
 
-        $this->db->select('a.id, a.no_po, a.id_dt_po, a.idpr, a.idmaterial, a.namamaterial, a.description, a.totalwidth, a.qty, a.hargasatuan, a.jumlahharga, b.matauang, "Pcs" as unit_satuan, "PO Material" as tipe_po');
-        $this->db->from('dt_trans_po a');
-        $this->db->join('tr_purchase_order b', 'b.no_po = a.no_po');
-        $this->db->join('ms_inventory_new c', 'c.id_category3 = a.idmaterial', 'left');
-        $this->db->where_in('b.no_surat', explode(',', $post['no_po']));
-        $this->db->group_by('a.id');
-        $query1 = $this->db->get_compiled_select();
-
-        $this->db->select('a.id, a.no_po, a.id_dt_po, a.idpr, a.idmaterial, a.namamaterial, a.description, a.width, a.qty, a.hargasatuan, a.jumlahharga, b.matauang, IF(h.nama IS NULL, "Pcs", h.nama) as unit_satuan, "PO Non Material" as tipe_po');
-        $this->db->from('dt_trans_po_non_material a');
-        $this->db->join('tr_purchase_order_non_material b', 'b.no_po = a.no_po');
-        $this->db->join('accessories d', 'd.id = a.idmaterial', 'left');
-        $this->db->join('rutin_non_planning_detail e', 'e.id = a.idpr', 'left');
-        $this->db->join('ms_satuan h', 'h.id = e.satuan', 'left');
-        $this->db->where_in('b.no_surat', explode(',', $post['no_po']));
-        $this->db->group_by('a.id');
-        $query2 = $this->db->get_compiled_select();
-
-        $sql_query = $query1 . ' UNION ALL ' . $query2;
-
-        // $sql_query = $query1;
-
-        // $this->db->select('a.*, IF(f.code IS NULL, IF(g.code IS NULL, IF(h.code IS NULL, "Pcs", h.code), g.code), f.code) as unit_satuan');
-        // $this->db->from('dt_trans_po a');
-        // $this->db->join('tr_purchase_order b', 'b.no_po = a.no_po');
-        // $this->db->join('new_inventory_4 c', 'c.code_lv4 = a.idmaterial', 'left');
-        // $this->db->join('accessories d', 'd.id = a.idmaterial', 'left');
-        // $this->db->join('rutin_non_planning_detail e', 'e.id = a.idpr', 'left');
-        // $this->db->join('ms_satuan f', 'f.id = c.id_unit', 'left');
-        // $this->db->join('ms_satuan g', 'g.id = d.id_unit_gudang', 'left');
-        // $this->db->join('ms_satuan h', 'h.id = e.satuan', 'left');
-        // $this->db->where_in('b.no_surat', explode(',', $post['no_po']));
-        // $this->db->group_by('a.id');
-        $get_detail_po = $this->db->query($sql_query)->result_array();
-        // print_r($this->db->error($get_detail_po));
-        // exit;
-        // $get_detail_po = $this->db->get_where('dt_trans_po', ['no_po' => $get_id_po['no_po']])->result_array();
-        $ttl_price_detail = 0;
-        $ttl_nilai_freight = 0;
-        foreach ($get_detail_po as $item_po) {
-
-            $nilai_pengurang = 0;
-            $this->db->select('IF(SUM(a.qty_packing_list) IS NULL, 0, SUM(a.qty_packing_list)) as nilai_pengurang');
-            $this->db->from('tr_ros_detail a');
-            $this->db->where('a.id_po_detail', $item_po['id']);
-            $get_nilai_ros_used = $this->db->get()->row_array();
-            if (!empty($get_nilai_ros_used)) {
-                $nilai_pengurang += $get_nilai_ros_used['nilai_pengurang'];
+        $baris = 2;
+        $n_mat = count($mats);
+        foreach ($mats as $i => $m) {
+            $n = max(1, min(500, (int) ($cc[$m['id_po_detail']] ?? 1)));
+            for ($c = 0; $c < $n; $c++) {
+                $sh->setCellValueExplicit('B' . $baris, $m['nm_alias'] ?: $m['nm_barang'], PHPExcel_Cell_DataType::TYPE_STRING);
+                $sh->setCellValueExplicit('C' . $baris, $m['nm_barang'], PHPExcel_Cell_DataType::TYPE_STRING);
+                $baris++;
             }
+            if ($i < $n_mat - 1) {
+                $baris++; // baris kosong pemisah antar material
+            }
+        }
 
-            $valids = 1;
+        $nama = 'Template_Packing_List_' . preg_replace('/[^A-Za-z0-9_-]/', '_', $no_surat) . '_' . date('Ymd_His') . '.xlsx';
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment;filename="' . $nama . '"');
+        header('Cache-Control: max-age=0');
+        PHPExcel_IOFactory::createWriter($xl, 'Excel2007')->save('php://output');
+        exit;
+    }
 
-            if ($item_po['tipe_po'] == 'PO Material') {
-                if (($item_po['totalwidth'] - $nilai_pengurang) <= 0) {
-                    $valids = 0;
+    /**
+     * Baca Excel packing list -> daftar coil untuk direview di layar (belum disimpan ke database).
+     * Qty Roll > 1 menghasilkan mother coil + baby coil; yang disimpan hanya baby / coil biasa.
+     */
+    public function parse_packing_list()
+    {
+        $this->auth->restrict($this->viewPermission);
+        $no_surat = (string) $this->input->post('no_po');
+        $no_ros   = (string) $this->input->post('no_ros');
+        $existing = (int) $this->input->post('existing_coil_count');
+
+        $po = $this->ros_model->get_po($no_surat);
+        if (!$po) {
+            $this->_json(['status' => 0, 'msg' => 'Pilih PO terlebih dahulu.']);
+            return;
+        }
+        if (empty($_FILES['packing_list']['tmp_name']) || !is_uploaded_file($_FILES['packing_list']['tmp_name'])) {
+            $this->_json(['status' => 0, 'msg' => 'File packing list belum dipilih.']);
+            return;
+        }
+        $ext = strtolower(pathinfo($_FILES['packing_list']['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, ['xlsx', 'xls'], true)) {
+            $this->_json(['status' => 0, 'msg' => 'File harus Excel (.xlsx / .xls).']);
+            return;
+        }
+
+        $supplier = $this->db->select('name_suplier')->get_where('master_supplier', ['id_suplier' => $po['id_suplier']])->row();
+        $inisial  = $this->_inisial($supplier ? $supplier->name_suplier : '');
+        $mats     = $this->ros_model->po_materials($no_surat, $no_ros);
+
+        set_time_limit(0);
+        ini_set('memory_limit', '512M');
+        $this->load->library('PHPExcel');
+        try {
+            $file   = $_FILES['packing_list']['tmp_name'];
+            $reader = PHPExcel_IOFactory::createReaderForFile($file);
+            $reader->setReadDataOnly(true);
+            $sheet  = $reader->load($file)->getActiveSheet();
+        } catch (Exception $e) {
+            $this->_json(['status' => 0, 'msg' => 'Gagal membaca file Excel: ' . $e->getMessage()]);
+            return;
+        }
+
+        $rows  = $sheet->toArray(null, true, false, false);
+        $col   = ['coil' => 0, 'alias' => 1, 'nm' => 2, 'nw' => 3, 'gw' => 4, 'len' => 5, 'bpm' => 6, 'qty' => 7, 'pack' => 8];
+        $start = 1;
+        for ($i = 0; $i < min(count($rows), 10); $i++) {
+            $a = strtolower(trim((string) ($rows[$i][0] ?? '')));
+            $b = strtolower(trim((string) ($rows[$i][1] ?? '')));
+            if (strpos($a, 'coil no') !== false) {
+                $start = $i + 1;
+                break;
+            }
+            if (strpos($b, 'coil no') !== false) {
+                $col = ['coil' => 1, 'alias' => 2, 'nm' => 3, 'nw' => 4, 'gw' => 5, 'len' => 6, 'bpm' => 7, 'qty' => 8, 'pack' => 9];
+                $start = $i + 1;
+                break;
+            }
+        }
+
+        $cocok = function ($nama) use ($mats) {
+            $l = strtolower(trim((string) $nama));
+            if ($l === '') {
+                return null;
+            }
+            foreach ($mats as $m) {
+                if (strtolower(trim($m['nm_alias'])) === $l) {
+                    return $m;
+                }
+            }
+            foreach ($mats as $m) {
+                if (strtolower(trim($m['nm_barang'])) === $l) {
+                    return $m;
+                }
+            }
+            return null;
+        };
+
+        $counter = $existing + 1;
+        $out = [];
+        for ($k = $start; $k < count($rows); $k++) {
+            $x     = $rows[$k];
+            $coil  = trim((string) ($x[$col['coil']] ?? ''));
+            $alias = trim((string) ($x[$col['alias']] ?? ''));
+            $nm    = trim((string) ($x[$col['nm']] ?? ''));
+            if ($coil === '' || strtolower($coil) === 'total' || stripos($coil, 'error') !== false) {
+                continue;
+            }
+            if ($alias === '' && $nm === '') {
+                continue;
+            }
+            $nw   = $this->_num($x[$col['nw']] ?? 0);
+            $gw   = $this->_num($x[$col['gw']] ?? 0);
+            $qr   = max(1, (int) ($x[$col['qty']] ?? 1));
+            $pack = trim((string) ($x[$col['pack']] ?? ''));
+            $m    = $cocok($alias) ?: $cocok($nm);
+            $base = [
+                'nm_alias'      => $alias,
+                'original_name' => $nm,
+                'length_m'      => $this->_num($x[$col['len']] ?? 0),
+                'bpm'           => trim((string) ($x[$col['bpm']] ?? '')),
+                'pack_no'       => $pack === '' ? '' : 'PK-' . str_pad((string) (int) $pack, 2, '0', STR_PAD_LEFT),
+                'id_po_detail'  => $m ? $m['id_po_detail'] : '',
+                'id_material'   => $m ? $m['id_material'] : '',
+                'match'         => $m ? ($m['nm_alias'] ?: $m['nm_barang']) : '',
+            ];
+            if ($qr > 1) {
+                $out[] = $base + ['coil_no' => $coil, 'parent_coil_no' => '', 'is_baby' => 0, 'is_mother' => 1, 'qty_roll' => $qr,
+                    'net_weight' => $nw, 'gross_weight' => $gw, 'internal_code' => $inisial . '-' . $coil . '-' . sprintf('%03d', $counter++)];
+                for ($bc = 1; $bc <= $qr; $bc++) {
+                    $bn = $coil . '-' . sprintf('%02d', $bc);
+                    $out[] = $base + ['coil_no' => $bn, 'parent_coil_no' => $coil, 'is_baby' => 1, 'is_mother' => 0, 'qty_roll' => 1,
+                        'net_weight' => round($nw / $qr, 4), 'gross_weight' => round($gw / $qr, 4), 'internal_code' => $inisial . '-' . $bn . '-' . sprintf('%03d', $counter++)];
                 }
             } else {
-                if (($item_po['qty'] - $nilai_pengurang) <= 0) {
-                    $valids = 0;
-                }
-            }
-
-            $totalwidth = $item_po['totalwidth'];
-            if ($item_po['tipe_po'] !== 'PO Material') {
-                $totalwidth = $item_po['qty'];
-            }
-
-            if ($post['edit'] == '1') {
-                $valids = 1;
-            }
-
-            if ($valids > 0) {
-
-                $nilai_freight = (($totalwidth * $post['standard_logic_cost']) * $post['kurs_pib']);
-
-                $hasil .= '<tr>';
-                $hasil .= '<td class="text-center">' . $no . '</td>';
-                $hasil .= '<td class="text-center">' . $item_po['namamaterial'] . '</td>';
-                $hasil .= '<td class="text-center">' . ucfirst($item_po['unit_satuan']) . '</td>';
-                $hasil .= '<td class="text-center">' . strtoupper($item_po['matauang']) . '</td>';
-                $hasil .= '<td class="text-right">' . number_format($item_po['hargasatuan'], 2) . '</td>';
-                $hasil .= '<td class="text-right">' . number_format($item_po['hargasatuan'] * $post['kurs_pib'], 2) . '</td>';
-                $hasil .= '<td class="text-center">' . number_format($totalwidth, 2) . '</td>';
-                $hasil .= '<td class="text-center">';
-                $hasil .= number_format($nilai_pengurang, 2);
-                $hasil .= '<input type="hidden" name="in_qty_' . $item_po['id'] . '" value="' . $nilai_pengurang . '">';
-                $hasil .= '</td>';
-                $hasil .= '<td class="text-center">';
-                $hasil .= number_format(($totalwidth - $nilai_pengurang), 2);
-                $hasil .= '<input type="hidden" name="sisa_qty_' . $item_po['id'] . '" value="' . ($totalwidth - $nilai_pengurang) . '">';
-                $hasil .= '</td>';
-                $hasil .= '<td class="text-center">';
-                $hasil .= '<input type="text" class="form-control form-control-sm text-right weight_packing auto_num" name="weight_packing_' . $item_po['id'] . '" value="' . ($totalwidth - $nilai_pengurang) . '" data-id="' . $item_po['id'] . '">';
-                $hasil .= '<input type="hidden" name="harga_satuan_' . $item_po['id'] . '" value="' . $item_po['hargasatuan'] . '">';
-                $hasil .= '<input type="hidden" class="grand_total grand_total_' . $item_po['id'] . '" value="' . ((($totalwidth - $nilai_pengurang) * $item_po['hargasatuan']) * $post['kurs_pib']) . '">';
-                $hasil .= '</td>';
-                $hasil .= '<td class="text-center">';
-                $hasil .= '<input type="hidden" class="total_price" value="' . ($item_po['jumlahharga'] * $post['kurs_pib']) . '">';
-                $hasil .= '<input type="text" class="form-control form-control-sm text-right auto_num nilai_bm" name="nilai_bm_' . $item_po['id'] . '">';
-                $hasil .= '</td>';
-                $hasil .= '<td class="text-center">';
-                $hasil .= '<input type="hidden" name="weight_' . $item_po['id'] . '" class="weight_' . $no . '" value="' . $totalwidth . '">';
-                $hasil .= '<input type="text" class="form-control form-control-sm text-right auto_num nilai_freight" name="nilai_freight_' . $item_po['id'] . '" value="' . number_format($nilai_freight, 2) . '" data-no="' . $no . '" readonly>';
-
-                $hasil .= '</td>';
-                $hasil .= '<td class="text-right total_price_' . $item_po['id'] . '">';
-                $hasil .= number_format((($totalwidth - $nilai_pengurang) * $item_po['hargasatuan']) * $post['kurs_pib'], 2);
-                $hasil .= '</td>';
-                $hasil .= '</tr>';
-                $no++;
-
-                $ttl_price_detail += ((($totalwidth - $nilai_pengurang) * $item_po['hargasatuan']) * $post['kurs_pib']);
-                $ttl_nilai_freight += $nilai_freight;
+                $out[] = $base + ['coil_no' => $coil, 'parent_coil_no' => '', 'is_baby' => 0, 'is_mother' => 0, 'qty_roll' => 1,
+                    'net_weight' => $nw, 'gross_weight' => $gw, 'internal_code' => $inisial . '-' . $coil . '-' . sprintf('%03d', $counter++)];
             }
         }
 
-        echo json_encode([
-            'list_detail_pr' => $hasil,
-            'ttl_price_detail' => $ttl_price_detail,
-            'ttl_nilai_freight' => $ttl_nilai_freight
-        ]);
+        if (!$out) {
+            $this->_json(['status' => 0, 'msg' => 'Tidak ada data coil yang terbaca dari file. Pastikan memakai template dari tombol Download Template.']);
+            return;
+        }
+        $this->_json(['status' => 1, 'file' => $_FILES['packing_list']['name'], 'coils' => $out]);
     }
 
-    public function add_custom_pembiayaan()
-    {
-        $post = $this->input->post();
-
-        $no_ros = ($post['no_ros'] == 'new') ? $this->auth->user_id() : $post['no_ros'];
-
-        $this->db->trans_begin();
-
-        $this->db->insert('tr_ros_custom_pib', [
-            'no_ros' => $no_ros,
-            'nm_item_pembiayaan' => $post['biaya_name'],
-            'nilai_cost' => $post['cost_biaya'],
-            'created_by' => $this->auth->user_id(),
-            'created_date' => date('Y-m-d H:i:s')
-        ]);
-
-        if ($this->db->trans_status() === false) {
-            $this->db->trans_rollback();
-            $valid = 0;
-        } else {
-            $this->db->trans_commit();
-            $valid = 1;
-        }
-
-        echo json_encode([
-            'status' => $valid
-        ]);
-    }
-
-    public function hitung_custom_pib()
-    {
-        $no_ros = $this->input->post('no_ros');
-        if ($no_ros == 'new') {
-            $no_ros = $this->auth->user_id();
-        }
-
-        $nilai = 0;
-        $get_custom_pib = $this->db->get_where('tr_ros_custom_pib', ['no_ros' => $no_ros])->result_array();
-        foreach ($get_custom_pib as $item) {
-            $nilai += $item['nilai_cost'];
-        }
-
-        echo json_encode(['ttl_custom_pib' => $nilai]);
-    }
-
-    public function refresh_list_pib()
-    {
-        $no_ros = $this->input->post('no_ros');
-        if ($no_ros == 'new') {
-            $no_ros = $this->auth->user_id();
-        }
-
-        $hasil = '';
-
-        $no = 4;
-        $get_custom_pib = $this->db->get_where('tr_ros_custom_pib', ['no_ros' => $no_ros])->result_array();
-        foreach ($get_custom_pib as $item) {
-            $hasil .= '<tr>';
-            $hasil .= '<td class="text-center">' . $no . '</td>';
-            $hasil .= '<td class="text-center">' . $item['nm_item_pembiayaan'] . '</td>';
-            $hasil .= '<td class="text-center">
-            <input type="text" name="cost_pib_' . $item['id'] . '" id="" class="form-control form-control-sm auto_num text-right cost_pib_custom cost_pib_custom_' . $item['id'] . '" data-id="' . $item['id'] . '" value="' . $item['nilai_cost'] . '">
-            </td>';
-            $hasil .= '<td class="text-center">
-                <button type="button" class="btn btn-sm btn-danger del_custom_pib" data-id="' . $item['id'] . '"><i class="fa fa-trash"></i></button>
-            </td>';
-            $hasil .= '</tr>';
-
-            $no++;
-        }
-
-        echo json_encode([
-            'hasil' => $hasil
-        ]);
-    }
-
-    public function del_custom_pib()
-    {
-        $post = $this->input->post();
-
-        $this->db->trans_begin();
-
-        $this->db->delete('tr_ros_custom_pib', ['id' => $post['id']]);
-
-        if ($this->db->trans_status() === false) {
-            $this->db->trans_rollback();
-            $valid = 0;
-        } else {
-            $this->db->trans_commit();
-            $valid = 1;
-        }
-
-        echo $valid;
-    }
+    /* ================================================================== simpan */
 
     public function save_ros()
     {
-        $post = $this->input->post();
+        $no_ros = trim((string) $this->input->post('id'));
+        $this->auth->restrict($no_ros === '' ? $this->addPermission : $this->managePermission);
 
-        $config['upload_path'] = './uploads/ros'; //path folder
-        $config['allowed_types'] = '*'; //type yang dapat diakses bisa anda sesuaikan
-        $config['max_size'] = 100000000; // Maximum file size in kilobytes (2MB).
-        $config['encrypt_name'] = TRUE; // Encrypt the uploaded file's name.
-        $config['remove_spaces'] = FALSE; // Remove spaces from the file name.
+        if (!$this->_db_siap()) {
+            $this->_json(['status' => 0, 'msg' => 'Database belum siap: migrasi ROS Tahap 2 (ros/migrations/001_ros_import_tahap2.sql) belum dijalankan.']);
+            return;
+        }
 
-        $this->load->library('upload', $config);
-        $this->upload->initialize($config);
+        $lama = null;
+        if ($no_ros !== '') {
+            $lama = $this->ros_model->get_ros($no_ros);
+            if (!$lama) {
+                $this->_json(['status' => 0, 'msg' => 'ROS tidak ditemukan.']);
+                return;
+            }
+            if ((int) $lama['sts'] !== 0) {
+                $this->_json(['status' => 0, 'msg' => 'ROS sudah Closed dan tidak bisa diubah.']);
+                return;
+            }
+        }
+
+        // ---------- PO & supplier
+        $no_surat = (string) $this->input->post('no_po');
+        $po = $this->ros_model->get_po($no_surat);
+        if (!$po || $po['loi'] !== 'Import' || (string) $po['status'] !== '2') {
+            $this->_json(['status' => 0, 'msg' => 'Pilih PO Material Import yang sudah Approved.']);
+            return;
+        }
+        if ($po['id_suplier'] !== (string) $this->input->post('id_supplier')) {
+            $this->_json(['status' => 0, 'msg' => 'PO tidak sesuai dengan supplier yang dipilih.']);
+            return;
+        }
+        $dp = $this->ros_model->dp_status($no_surat);
+        if ($dp['ada_dp'] && !$dp['dibayar']) {
+            $this->_json(['status' => 0, 'msg' => 'PO ' . $no_surat . ' punya term DP ' . $dp['persen'] . '% yang belum dibayar. Proses pembayaran DP terlebih dahulu.']);
+            return;
+        }
+
+        // ---------- header angka
+        $kurs = $this->_num($this->input->post('kurs_pib'));
+        $net  = $this->_num($this->input->post('net_kg_pib'));
+        if ($kurs <= 0) {
+            $this->_json(['status' => 0, 'msg' => 'PIB Exchange Rate wajib diisi.']);
+            return;
+        }
+        if ($net <= 0) {
+            $this->_json(['status' => 0, 'msg' => 'Total Net KG PIB wajib diisi.']);
+            return;
+        }
+        $fc_in = (array) $this->input->post('fc');
+        $fc = [];
+        foreach (array_keys($this->ros_model->fc_items) as $k) {
+            $fc[$k] = $this->_num($fc_in[$k] ?? 0);
+        }
+        $h = [
+            'kurs_pib'       => $kurs,
+            'cost_ls'        => $this->_num($this->input->post('cost_ls')),
+            'ppn_ls'         => $this->_num($this->input->post('ppn_ls')),
+            'pph_ls'         => $this->_num($this->input->post('pph_ls')),
+            'cost_insurance' => $this->_num($this->input->post('cost_insurance')),
+            'fwd_rate'       => $this->ros_model->fwd_rate('import'),
+            'fc'             => $fc,
+        ];
+
+        // ---------- coil packing list (opsional saat draft)
+        $coils = json_decode((string) $this->input->post('coils_json'), true);
+        $coils = is_array($coils) ? $coils : [];
+        $kg_coil = [];
+        foreach ($coils as $c) {
+            $id = (string) ($c['id_po_detail'] ?? '');
+            $kg_coil[$id] = ($kg_coil[$id] ?? 0) + (float) ($c['net_weight'] ?? 0);
+        }
+
+        // ---------- material: dari data PO di server, Kg & LS dari form
+        $mat_in = (array) $this->input->post('mats');
+        $mats = [];
+        foreach ($this->ros_model->po_materials($no_surat, $no_ros) as $m) {
+            $id = $m['id_po_detail'];
+            $kg = isset($kg_coil[$id]) ? round($kg_coil[$id], 4) : $this->_num($mat_in[$id]['kg'] ?? 0);
+            if ($kg <= 0) {
+                continue;
+            }
+            if ($kg > $m['sisa_kg'] + 0.01) {
+                $this->_json(['status' => 0, 'msg' => 'Kg ' . ($m['nm_alias'] ?: $m['nm_barang']) . ' (' . number_format($kg, 2) . ') melebihi sisa PO (' . number_format($m['sisa_kg'], 2) . ' Kg).']);
+                return;
+            }
+            $m['kg']    = $kg;
+            $m['ls_yn'] = (($mat_in[$id]['ls_yn'] ?? 'N') === 'Y') ? 'Y' : 'N';
+            $mats[] = $m;
+        }
+        if (!$mats) {
+            $this->_json(['status' => 0, 'msg' => 'Isi Kg Unit minimal untuk satu material.']);
+            return;
+        }
+        $ids_ok = array_column($mats, 'id_po_detail');
+        foreach ($coils as $c) {
+            if (!in_array((string) ($c['id_po_detail'] ?? ''), $ids_ok, true)) {
+                $this->_json(['status' => 0, 'msg' => 'Coil ' . ($c['coil_no'] ?? '') . ' tidak cocok dengan material PO. Upload ulang packing list.']);
+                return;
+            }
+        }
+
+        $others = [];
+        foreach ((array) $this->input->post('others') as $o) {
+            $nilai = $this->_num($o['nilai'] ?? 0);
+            $ket   = trim((string) ($o['ket'] ?? ''));
+            if ($nilai == 0 && $ket === '') {
+                continue;
+            }
+            $others[] = ['no_ref' => trim((string) ($o['no_ref'] ?? '')), 'ket' => $ket, 'nilai' => $nilai];
+        }
+
+        $hasil = $this->ros_model->hitung($h, $mats, $others);
+
+        // ---------- upload dokumen PIB
+        $link_doc = $lama ? $lama['link_doc'] : '';
+        if (!empty($_FILES['upload_pib']['name'])) {
+            $dir = FCPATH . 'uploads/ros';
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0775, true);
+            }
+            $this->load->library('upload', [
+                'upload_path'   => './uploads/ros',
+                'allowed_types' => 'pdf|jpg|jpeg|png|xls|xlsx|doc|docx',
+                'max_size'      => 10240,
+                'encrypt_name'  => true,
+            ]);
+            if (!$this->upload->do_upload('upload_pib')) {
+                $this->_json(['status' => 0, 'msg' => 'Upload Doc PIB gagal: ' . strip_tags($this->upload->display_errors())]);
+                return;
+            }
+            $link_doc = 'uploads/ros/' . $this->upload->data('file_name');
+        }
+
+        $user = $this->auth->user_id();
+        $now  = date('Y-m-d H:i:s');
+        $supplier = $this->db->select('name_suplier')->get_where('master_supplier', ['id_suplier' => $po['id_suplier']])->row();
+
+        $header = [
+            'no_po'          => $no_surat,
+            'id_supplier'    => $po['id_suplier'],
+            'nm_supplier'    => $supplier ? $supplier->name_suplier : '',
+            'link_doc'       => $link_doc,
+            'kurs_pib'       => $kurs,
+            'gross_kg_pib'   => $this->_num($this->input->post('gross_kg_pib')),
+            'net_kg_pib'     => $net,
+            'nilai_po_usd'   => $hasil['tot']['usd'],
+            'nilai_pib_rp'   => $hasil['tot']['rp'],
+            'cost_ls'        => $h['cost_ls'],
+            'ppn_ls'         => $h['ppn_ls'],
+            'pph_ls'         => $h['pph_ls'],
+            'cost_insurance' => $h['cost_insurance'],
+            'freight_cost'   => $hasil['tot']['fwd'],
+            'total_inventory' => $hasil['tot']['inv'],
+        ] + $fc;
+        foreach ($this->kolom_teks as $k) {
+            $header[$k] = trim((string) $this->input->post($k));
+        }
+        foreach ($this->kolom_tanggal as $k) {
+            $v = trim((string) $this->input->post($k));
+            $header[$k] = preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : null;
+        }
 
         $this->db->trans_begin();
 
-        $valid = 1;
-        if ($post['no_ros'] == 'new') {
+        if ($lama) {
+            $header['modified_by']   = $user;
+            $header['modified_date'] = $now;
+            $this->db->update('tr_ros', $header, ['id' => $no_ros]);
+        } else {
             $no_ros = $this->ros_model->generate_no_ros();
-
-            $upload_pib = '';
-
-            if ($this->upload->do_upload('upload_pib')) {
-                $data_upload_po = $this->upload->data();
-                $upload_pib = 'uploads/ros/' . $data_upload_po['file_name'];
-            }
-
-            $get_supplier = $this->db->get_where('master_supplier', ['id_suplier' => $post['supplier_name']])->row_array();
-
-            $insert_ros = $this->db->insert('tr_ros', [
-                'id' => $no_ros,
-                'no_po' => implode(',', $post['no_po']),
-                'id_supplier' => $post['supplier_name'],
-                'nm_supplier' => $get_supplier['name_suplier'],
-                'link_doc' => $upload_pib,
-                'kurs_pib' => str_replace(',', '', $post['kurs_pib']),
-                'cost_bm' => str_replace(',', '', $post['cost_bm']),
-                'cost_ppn' => str_replace(',', '', $post['cost_ppn']),
-                'cost_pph' => str_replace(',', '', $post['cost_pph']),
-                'awb_bl_date' => $post['awb_bl_date'],
-                'awb_bl_number' => $post['awb_bl_number'],
-                'eta_warehouse' => $post['eta_warehouse'],
-                'ata_pod' => $post['ata_pod'],
-                'no_pengajuan_pib' => $post['no_pengajuan_pib'],
-                'no_biling' => $post['no_billing'],
-                'freight_cost' => $post['ttl_freight_cost'],
-                'standard_logic_cost' => $post['standard_logic_cost'],
-                'keterangan' => $post['keterangan'],
-                'created_by' => $this->auth->user_id(),
-                'created_date' => date('Y-m-d H:i:s')
-            ]);
-
-            // $get_po_detail = $this->db->get_where('dt_trans_po', ['no_po' => $get_po['no_po']])->result_array();
-            $this->db->select('a.no_po, a.id, a.qty, a.idmaterial, a.namamaterial, a.hargasatuan, "PO Material" as tipe_po');
-            $this->db->from('dt_trans_po a');
-            $this->db->join('tr_purchase_order b', 'b.no_po = a.no_po', 'left');
-            $this->db->where_in('b.no_surat', $post['no_po']);
-            $query1 = $this->db->get_compiled_select();
-
-            $this->db->select('a.no_po, a.id, a.qty, a.idmaterial, a.namamaterial, a.hargasatuan, "PO Non Material" as tipe_po');
-            $this->db->from('dt_trans_po_non_material a');
-            $this->db->join('tr_purchase_order_non_material b', 'b.no_po = a.no_po', 'left');
-            $this->db->where_in('b.no_surat', $post['no_po']);
-            $query2 = $this->db->get_compiled_select();
-
-            $sql_query = $query1 . ' UNION ALL ' . $query2;
-
-            $get_po_detail = $this->db->query($sql_query)->result_array();
-
-            // print_r($get_po_detail);
-            // exit;
-
-            foreach ($get_po_detail as $po_detail) {
-                $mata_uang = '';
-                $get_po_curr = $this->db->select('matauang')->get_where('tr_purchase_order', ['no_po' => $po_detail['no_po']])->row_array();
-                if (!empty($get_po_curr)) {
-                    $mata_uang = $get_po_curr['matauang'];
-                }
-
-                $get_po_curr = $this->db->select('matauang')->get_where('tr_purchase_order_non_material', ['no_po' => $po_detail['no_po']])->row_array();
-                if (!empty($get_po_curr)) {
-                    $mata_uang = $get_po_curr['matauang'];
-                }
-
-                $this->db->insert('tr_ros_detail', [
-                    'id_po_detail' => $po_detail['id'],
-                    'no_po' => implode(',', $post['no_po']),
-                    'no_ros' => $no_ros,
-                    'id_barang' => $po_detail['idmaterial'],
-                    'nm_barang' => $po_detail['namamaterial'],
-                    'currency' => $mata_uang,
-                    'price_unit' => $po_detail['hargasatuan'],
-                    'qty_po' => $post['weight_' . $po_detail['id']],
-                    'in_qty' => str_replace(',', '', $post['in_qty_' . $po_detail['id']]),
-                    'sisa_qty' => str_replace(',', '', $post['sisa_qty_' . $po_detail['id']]),
-                    'qty_packing_list' => str_replace(',', '', $post['weight_packing_' . $po_detail['id']]),
-                    'nilai_bm' => str_replace(',', '', $post['nilai_bm_' . $po_detail['id']]),
-                    'nilai_freight' => str_replace(',', '', $post['nilai_freight_' . $po_detail['id']]),
-                    'tipe_po' => 'PO Material',
-                    'created_by' => $this->auth->user_id(),
-                    'created_on' => date('Y-m-d H:i:s')
-                ]);
-            }
-
-            $this->db->update('tr_ros_custom_pib', [
-                'no_ros' => $no_ros
-            ], [
-                'no_ros' => $this->auth->user_id()
-            ]);
-        } else {
-
-            $upload_pib = '';
-
-            if ($this->upload->do_upload('upload_pib')) {
-                $data_upload_po = $this->upload->data();
-                $upload_pib = 'uploads/ros/' . $data_upload_po['file_name'];
-            } else {
-                $get_ros = $this->db->get_where('tr_ros', ['id' => $post['no_ros']])->row_array();
-
-                $upload_pib = $get_ros['link_doc'];
-            }
-
-            $this->db->update('tr_ros', [
-                'no_po' => $post['no_po'],
-                'link_doc' => $upload_pib,
-                'kurs_pib' => str_replace(',', '', $post['kurs_pib']),
-                'cost_bm' => str_replace(',', '', $post['cost_bm']),
-                'cost_ppn' => str_replace(',', '', $post['cost_ppn']),
-                'cost_pph' => str_replace(',', '', $post['cost_pph']),
-                'freight_cost' => $post['ttl_freight_cost'],
-                'awb_bl_date' => $post['awb_bl_date'],
-                'awb_bl_number' => $post['awb_bl_number'],
-                'eta_warehouse' => $post['eta_warehouse'],
-                'ata_pod' => $post['ata_pod'],
-                'no_pengajuan_pib' => $post['no_pengajuan_pib'],
-                'no_biling' => $post['no_billing'],
-                'keterangan' => $post['keterangan'],
-                'standard_logic_cost' => $post['standard_logic_cost']
-            ], [
-                'id' => $post['no_ros']
-            ]);
-
-            $this->db->select('a.no_po, a.id, a.qty, a.idmaterial, a.namamaterial, a.hargasatuan, "PO Material" as tipe_po');
-            $this->db->from('dt_trans_po a');
-            $this->db->join('tr_purchase_order b', 'b.no_po = a.no_po', 'left');
-            $this->db->where_in('b.no_surat', $post['no_po']);
-            $query1 = $this->db->get_compiled_select();
-
-            $this->db->select('a.no_po, a.id, a.qty, a.idmaterial, a.namamaterial, a.hargasatuan, "PO Non Material" as tipe_po');
-            $this->db->from('dt_trans_po_non_material a');
-            $this->db->join('tr_purchase_order_non_material b', 'b.no_po = a.no_po', 'left');
-            $this->db->where_in('b.no_surat', $post['no_po']);
-            $query2 = $this->db->get_compiled_select();
-
-            $sql_query = $query1 . ' UNION ALL ' . $query2;
-
-            $get_po_detail = $this->db->query($sql_query)->result_array();
-
-            $this->db->delete('tr_ros_detail', ['no_ros' => $post['no_ros']]);
-            foreach ($get_po_detail as $po_detail) {
-                $mata_uang = '';
-                $get_po_curr = $this->db->select('matauang')->get_where('tr_purchase_order', ['no_po' => $po_detail['no_po']])->row_array();
-                if (!empty($get_po_curr)) {
-                    $mata_uang = $get_po_curr['matauang'];
-                }
-
-                $get_po_curr = $this->db->select('matauang')->get_where('tr_purchase_order_non_material', ['no_po' => $po_detail['no_po']])->row_array();
-                if (!empty($get_po_curr)) {
-                    $mata_uang = $get_po_curr['matauang'];
-                }
-
-                $this->db->insert('tr_ros_detail', [
-                    'id_po_detail' => $po_detail['id'],
-                    'tipe_po' => $po_detail['tipe_po'],
-                    'no_po' => $post['no_po'],
-                    'no_ros' => $post['no_ros'],
-                    'id_barang' => $po_detail['idmaterial'],
-                    'nm_barang' => $po_detail['namamaterial'],
-                    'currency' => $mata_uang,
-                    'price_unit' => $po_detail['hargasatuan'],
-                    'qty_po' => $post['weight_' . $po_detail['id']],
-                    'qty_packing_list' => str_replace(',', '', $post['weight_packing_' . $po_detail['id']]),
-                    'in_qty' => str_replace(',', '', $post['in_qty_' . $po_detail['id']]),
-                    'sisa_qty' => str_replace(',', '', $post['sisa_qty_' . $po_detail['id']]),
-                    'nilai_bm' => str_replace(',', '', $post['nilai_bm_' . $po_detail['id']]),
-                    'nilai_freight' => str_replace(',', '', $post['nilai_freight_' . $po_detail['id']]),
-                    'created_by' => $this->auth->user_id(),
-                    'created_on' => date('Y-m-d H:i:s')
-                ]);
-            }
+            $header['id']           = $no_ros;
+            $header['sts']          = 0;
+            $header['created_by']   = $user;
+            $header['created_date'] = $now;
+            $this->db->insert('tr_ros', $header);
         }
 
-        $msg = '';
-        if ($this->db->trans_status() === false || $valid == 2) {
+        $this->db->delete('tr_ros_detail', ['no_ros' => $no_ros]);
+        foreach ($hasil['mats'] as $m) {
+            $this->db->insert('tr_ros_detail', [
+                'tipe_po'           => 'Import',
+                'no_po'             => $no_surat,
+                'no_ros'            => $no_ros,
+                'id_po_detail'      => $m['id_po_detail'],
+                'id_barang'         => $m['id_material'],
+                'nm_barang'         => $m['nm_barang'],
+                'nm_alias'          => $m['nm_alias'],
+                'currency'          => $po['matauang'],
+                'price_unit'        => $m['price_unit'],
+                'qty_po'            => $m['po_kg'],
+                'in_qty'            => $m['used_kg'],
+                'sisa_qty'          => $m['sisa_kg'] - $m['kg'],
+                'qty_packing_list'  => $m['kg'],
+                'bm_persen'         => $m['bm_persen'],
+                'ls_yn'             => $m['ls_yn'],
+                'total_usd'         => $m['total_usd'],
+                'total_rp'          => $m['total_rp'],
+                'nilai_bm'          => $m['nilai_bm'],
+                'prorate_ls'        => $m['prorate_ls'],
+                'nilai_freight'     => $m['nilai_freight'],
+                'prorate_insurance' => $m['prorate_insurance'],
+                'prorate_other'     => $m['prorate_other'],
+                'total_inventory'   => $m['total_inventory'],
+                'cost_book'         => $m['cost_book'],
+                'created_by'        => $user,
+                'created_on'        => $now,
+            ]);
+        }
+
+        $this->db->delete('tr_ros_custom_pib', ['no_ros' => $no_ros]);
+        foreach ($others as $o) {
+            $this->db->insert('tr_ros_custom_pib', [
+                'no_ros'             => $no_ros,
+                'no_ref'             => $o['no_ref'],
+                'nm_item_pembiayaan' => $o['ket'],
+                'nilai_cost'         => $o['nilai'],
+                'created_by'         => $user,
+                'created_date'       => $now,
+            ]);
+        }
+
+        $this->db->delete('tr_ros_coil', ['no_ros' => $no_ros]);
+        $mat_by_id = array_column($mats, null, 'id_po_detail');
+        foreach ($coils as $c) {
+            $m = $mat_by_id[(string) $c['id_po_detail']];
+            $this->db->insert('tr_ros_coil', [
+                'no_ros'         => $no_ros,
+                'id_po_detail'   => $m['id_po_detail'],
+                'id_material'    => $m['id_material'],
+                'coil_no'        => substr(trim((string) ($c['coil_no'] ?? '')), 0, 100),
+                'nm_alias'       => trim((string) ($c['nm_alias'] ?? '')),
+                'original_name'  => trim((string) ($c['original_name'] ?? '')),
+                'internal_code'  => trim((string) ($c['internal_code'] ?? '')),
+                'net_weight'     => (float) ($c['net_weight'] ?? 0),
+                'gross_weight'   => (float) ($c['gross_weight'] ?? 0),
+                'length_m'       => (float) ($c['length_m'] ?? 0),
+                'bpm'            => trim((string) ($c['bpm'] ?? '')),
+                'qty_roll'       => max(1, (int) ($c['qty_roll'] ?? 1)),
+                'pack_no'        => trim((string) ($c['pack_no'] ?? '')),
+                'is_baby'        => empty($c['is_baby']) ? 0 : 1,
+                'parent_coil_no' => trim((string) ($c['parent_coil_no'] ?? '')) ?: null,
+                'created_by'     => $user,
+                'created_date'   => $now,
+            ]);
+        }
+
+        if ($this->db->trans_status() === false) {
             $this->db->trans_rollback();
-            $msg = 'Sorry, ROS not been saved !';
-            if ($valid == 2) {
-                $msg = 'Sorry, your qty packing list is greater than the remaining PO Qty !';
-            }
-            $valid = 0;
-        } else {
-            $this->db->trans_commit();
-            $valid = 1;
+            $this->_json(['status' => 0, 'msg' => 'Gagal menyimpan ROS. Silakan coba lagi.']);
+            return;
+        }
+        $this->db->trans_commit();
+        $this->_json(['status' => 1, 'msg' => 'ROS ' . $no_ros . ' tersimpan sebagai Draft.', 'id' => $no_ros]);
+    }
+
+    /* ============================================================== Close ROS */
+
+    /**
+     * Cek kesiapan Close + hitung ulang + susun jurnal JV006 (belum menulis apa pun).
+     * Hasil: [hasil, dp, jurnal, err[]]
+     */
+    private function _siapkan_close($no_ros)
+    {
+        $this->load->model('ros/ros_jurnal_model');
+        $err = [];
+        if (!$this->db->field_exists('no_jurnal', 'tr_ros')) {
+            return ['err' => ['Database belum siap: migrasi ROS Tahap 3 (ros/migrations/002_ros_close_jurnal.sql) belum dijalankan.']];
+        }
+        $hasil = $this->ros_model->hitung_ros($no_ros);
+        if (!$hasil) {
+            return ['err' => ['ROS tidak ditemukan.']];
+        }
+        $ros = $hasil['ros'];
+        if ((int) $ros['sts'] !== 0) {
+            return ['err' => ['ROS sudah Closed.']];
+        }
+        $err = $hasil['err'];
+        if ((float) $ros['kurs_pib'] <= 0) {
+            $err[] = 'PIB Exchange Rate belum diisi.';
+        }
+        if (!$hasil['mats']) {
+            $err[] = 'ROS belum punya material.';
         }
 
-        echo json_encode([
-            'status' => $valid,
-            'msg' => $msg
+        // Packing list wajib dan total N.W. coil per material = Kg Unit ROS
+        $coils = $this->ros_model->get_coils($no_ros);
+        if (!$coils) {
+            $err[] = 'Packing list (coil) belum di-upload. Upload packing list sebelum Close ROS.';
+        } else {
+            $nw = [];
+            foreach ($coils as $c) {
+                $nw[$c['id_po_detail']] = ($nw[$c['id_po_detail']] ?? 0) + (float) $c['net_weight'];
+            }
+            foreach ($hasil['mats'] as $m) {
+                if (abs(($nw[$m['id_po_detail']] ?? 0) - $m['kg']) > 0.01) {
+                    $err[] = 'Total N.W. coil ' . ($m['nm_alias'] ?: $m['nm_barang']) . ' (' . number_format($nw[$m['id_po_detail']] ?? 0, 2) . ') tidak sama dengan Kg Unit ROS (' . number_format($m['kg'], 2) . ').';
+                }
+            }
+        }
+
+        $dp = $this->ros_model->dp_status($ros['no_po']);
+        if ($dp['ada_dp'] && !$dp['dibayar']) {
+            $err[] = 'DP PO ' . $ros['no_po'] . ' belum dibayar.';
+        }
+
+        $jurnal = $this->ros_jurnal_model->siapkan($hasil, $dp);
+        if (!$jurnal['ok']) {
+            $err[] = 'Jurnal: ' . $jurnal['message'];
+        }
+        return ['hasil' => $hasil, 'dp' => $dp, 'jurnal' => $jurnal, 'coils' => $coils, 'err' => $err];
+    }
+
+    /** Isi modal Close ROS (HTML): ringkasan nilai, pratinjau jurnal JV006, daftar masalah. */
+    public function close_preview($no_ros = '')
+    {
+        $this->auth->restrict($this->managePermission);
+        $p = $this->_siapkan_close($no_ros);
+        $p['no_ros'] = $no_ros;
+        $p['fc_items'] = $this->ros_model->fc_items;
+        $this->load->view('close_preview', $p);
+    }
+
+    public function close_ros()
+    {
+        $this->auth->restrict($this->managePermission);
+        $no_ros = (string) $this->input->post('no_ros');
+        $tgl    = (string) $this->input->post('tgl_jurnal');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $tgl) || strtotime($tgl) === false) {
+            $this->_json(['status' => 0, 'msg' => 'Tanggal jurnal tidak valid.']);
+            return;
+        }
+        if ($tgl > date('Y-m-d')) {
+            $this->_json(['status' => 0, 'msg' => 'Tanggal jurnal tidak boleh melebihi hari ini.']);
+            return;
+        }
+
+        $p = $this->_siapkan_close($no_ros);
+        if (!empty($p['err'])) {
+            $this->_json(['status' => 0, 'msg' => implode("\n", $p['err'])]);
+            return;
+        }
+
+        $user = $this->auth->user_id();
+        // Jurnal ditulis dulu (acc_javh MyISAM tidak ikut transaksi); bila update ROS gagal, jurnal dihapus lagi.
+        $res = $this->ros_jurnal_model->simpan($p['jurnal'], $no_ros, $tgl, $user);
+        if (!$res['ok']) {
+            $this->_json(['status' => 0, 'msg' => 'Jurnal gagal dibuat: ' . $res['message']]);
+            return;
+        }
+
+        $this->db->trans_begin();
+        $this->ros_model->simpan_hasil($no_ros, $p['hasil']);
+        $this->db->where(['id' => $no_ros, 'sts' => 0])->update('tr_ros', [
+            'sts'             => 1,
+            'status_incoming' => 'open',
+            'status_payment'  => 'proses_payment',
+            'closed_date'     => date('Y-m-d H:i:s'),
+            'closed_by'       => $user,
+            'no_jurnal'       => $res['nomor'],
+            'modified_by'     => $user,
+            'modified_date'   => date('Y-m-d H:i:s'),
         ]);
+        $ubah = $this->db->affected_rows();
+        if ($this->db->trans_status() === false || $ubah !== 1) {
+            $this->db->trans_rollback();
+            $this->ros_jurnal_model->hapus($res['nomor']);
+            $this->_json(['status' => 0, 'msg' => 'Gagal menutup ROS (mungkin sudah di-Close dari layar lain). Jurnal dibatalkan.']);
+            return;
+        }
+        $this->db->trans_commit();
+        $this->_json(['status' => 1, 'msg' => 'ROS ' . $no_ros . ' Closed. Jurnal ' . $res['nomor'] . ' (JV006) dibuat; packing list siap untuk Incoming.']);
+    }
+
+    /* ===================================================== Pembayaran PIB (Tahap 4) */
+
+    /** Baris tab Payment Process (JSON untuk DataTables). */
+    public function data_payment()
+    {
+        $this->auth->restrict($this->viewPermission);
+        $can = has_permission($this->managePermission);
+        $rows = $this->ros_model->daftar_pembayaran();
+        $sum = ['belum' => [0, 0], 'diajukan' => [0, 0], 'lunas' => [0, 0]];
+        $data = [];
+        $warna = ['belum' => 'default', 'ditolak' => 'danger', 'menunggu' => 'warning', 'proses' => 'info', 'lunas' => 'success'];
+        foreach ($rows as $r) {
+            $g = $r['status'] === 'lunas' ? 'lunas' : ($r['status'] === 'belum' ? 'belum' : 'diajukan');
+            $sum[$g][0]++;
+            $sum[$g][1] += $r['nominal'];
+            $aksi = '-';
+            if ($r['status'] === 'belum' && $can) {
+                $aksi = '<button type="button" class="btn btn-sm btn-primary btnAjukan" data-ros="' . htmlspecialchars($r['ros']['id']) . '" data-kode="' . htmlspecialchars($r['kode']) . '"'
+                    . ' data-ket="' . htmlspecialchars($r['ket']) . '" data-nominal="' . $r['nominal'] . '" data-billing="' . htmlspecialchars((string) $r['ros']['no_biling']) . '">Ajukan</button>';
+            } elseif ($r['exp']) {
+                $aksi = '<small>' . htmlspecialchars($r['no_doc']) . '</small>';
+            }
+            $data[] = [
+                '<b style="white-space:nowrap">' . htmlspecialchars($r['ros']['id']) . '</b>',
+                '<span style="white-space:nowrap">' . htmlspecialchars($r['ros']['no_po']) . '</span>',
+                htmlspecialchars((string) $r['ros']['nm_supplier']),
+                '<span class="label label-primary">' . htmlspecialchars($r['jenis']) . '</span>',
+                htmlspecialchars($r['ket']),
+                '<div class="text-right">' . number_format($r['nominal']) . '</div>',
+                '<span class="label label-' . $warna[$r['status']] . '">' . htmlspecialchars($r['label']) . '</span>',
+                '<div class="text-center">' . $aksi . '</div>',
+            ];
+        }
+        $this->_json(['data' => $data, 'sum' => $sum]);
+    }
+
+    /**
+     * Ajukan satu komponen pembayaran PIB: membuat tr_expense (exp_pib = 1) + tr_expense_detail berisi akun per baris,
+     * lalu muncul di Request Payment (alur Checker -> Management -> Payment yang sudah ada).
+     */
+    public function ajukan_payment()
+    {
+        $this->auth->restrict($this->managePermission);
+        $no_ros = (string) $this->input->post('no_ros');
+        $kode   = (string) $this->input->post('kode');
+        $bank   = trim((string) $this->input->post('bank_id'));
+        $accno  = trim((string) $this->input->post('accnumber'));
+        $accnm  = trim((string) $this->input->post('accname'));
+
+        if ($bank === '' || $accno === '' || $accnm === '') {
+            $this->_json(['status' => 0, 'msg' => 'Bank, No. Rekening / Billing, dan Atas Nama wajib diisi.']);
+            return;
+        }
+        $ros = $this->ros_model->get_ros($no_ros);
+        if (!$ros || (int) $ros['sts'] !== 1) {
+            $this->_json(['status' => 0, 'msg' => 'Pembayaran PIB hanya untuk ROS yang sudah Closed.']);
+            return;
+        }
+        $komp = null;
+        foreach ($this->ros_model->komponen_bayar($ros) as $c) {
+            if ($c['kode'] === $kode) {
+                $komp = $c;
+            }
+        }
+        if (!$komp) {
+            $this->_json(['status' => 0, 'msg' => 'Komponen pembayaran tidak ditemukan.']);
+            return;
+        }
+        if ($this->db->where('no_doc', $komp['no_doc'])->count_all_results('tr_expense') > 0) {
+            $this->_json(['status' => 0, 'msg' => 'Komponen ini sudah diajukan (' . $komp['no_doc'] . ').']);
+            return;
+        }
+        foreach ($komp['detail'] as $d) {
+            if ($d['coa'] === '') {
+                $this->_json(['status' => 0, 'msg' => 'Akun untuk ' . $d['deskripsi'] . ' belum ada di Master Jurnal (BUK004 / JV006).']);
+                return;
+            }
+        }
+
+        $user = $this->db->select('nm_lengkap')->get_where('users', ['id_user' => $this->auth->user_id()])->row();
+        $nama = $user ? $user->nm_lengkap : (string) $this->auth->user_name();
+        $now  = date('Y-m-d H:i:s');
+        $info = mb_substr($komp['ket'] . ' - ' . $ros['id'] . ' (PO ' . $ros['no_po'] . ', PIB ' . $ros['no_pengajuan_pib'] . ')', 0, 250);
+
+        $this->db->trans_begin();
+        $this->db->insert('tr_expense', [
+            'no_doc'      => $komp['no_doc'],
+            'tgl_doc'     => date('Y-m-d'),
+            'departement' => '6',
+            'nama'        => mb_substr($nama, 0, 50),
+            'approval'    => mb_substr($nama, 0, 50),
+            'status'      => 1,
+            'created_by'  => mb_substr($nama, 0, 20),
+            'created_on'  => $now,
+            'approved_by' => mb_substr($nama, 0, 20),
+            'approved_on' => $now,
+            'jumlah'      => $komp['nominal'],
+            'informasi'   => $info,
+            'bank_id'     => mb_substr($bank, 0, 50),
+            'accnumber'   => mb_substr($accno, 0, 100),
+            'accname'     => mb_substr($accnm, 0, 100),
+            'exp_pib'     => '1',
+        ]);
+        foreach ($komp['detail'] as $d) {
+            $this->db->insert('tr_expense_detail', [
+                'tanggal'     => date('Y-m-d'),
+                'no_doc'      => $komp['no_doc'],
+                'deskripsi'   => $d['deskripsi'],
+                'qty'         => 1,
+                'harga'       => $d['nilai'],
+                'total_harga' => $d['nilai'],
+                'keterangan'  => mb_substr($d['deskripsi'] . ' - ' . $ros['id'] . ' PO ' . $ros['no_po'], 0, 2000),
+                'status'      => 0,
+                'expense'     => $d['nilai'],
+                'coa'         => $d['coa'],
+                'created_by'  => mb_substr($nama, 0, 20),
+                'created_on'  => $now,
+            ]);
+        }
+        if ($this->db->trans_status() === false) {
+            $this->db->trans_rollback();
+            $this->_json(['status' => 0, 'msg' => 'Gagal mengajukan pembayaran.']);
+            return;
+        }
+        $this->db->trans_commit();
+        $this->_json(['status' => 1, 'msg' => $komp['ket'] . ' (Rp ' . number_format($komp['nominal']) . ') diajukan sebagai ' . $komp['no_doc'] . '. Lanjutkan di menu Request Payment.']);
     }
 
     public function del_ros()
     {
-        $no_ros = $this->input->post('no_ros');
+        $this->auth->restrict($this->deletePermission);
+        $no_ros = (string) $this->input->post('no_ros');
+        $ros = $this->ros_model->get_ros($no_ros);
+        if (!$ros) {
+            $this->_json(['status' => 0, 'msg' => 'ROS tidak ditemukan.']);
+            return;
+        }
+        if ((int) $ros['sts'] !== 0) {
+            $this->_json(['status' => 0, 'msg' => 'ROS yang sudah Closed tidak bisa dihapus.']);
+            return;
+        }
 
         $this->db->trans_begin();
-
-        $this->db->delete('tr_ros', ['id' => $no_ros]);
         $this->db->delete('tr_ros_detail', ['no_ros' => $no_ros]);
         $this->db->delete('tr_ros_custom_pib', ['no_ros' => $no_ros]);
-
+        if ($this->db->table_exists('tr_ros_coil')) {
+            $this->db->delete('tr_ros_coil', ['no_ros' => $no_ros]);
+        }
+        $this->db->delete('tr_ros', ['id' => $no_ros]);
         if ($this->db->trans_status() === false) {
             $this->db->trans_rollback();
-            $valid = 0;
-        } else {
-            $this->db->trans_commit();
-            $valid = 1;
+            $this->_json(['status' => 0, 'msg' => 'Gagal menghapus ROS.']);
+            return;
         }
-
-        echo json_encode([
-            'status' => $valid
-        ]);
-    }
-
-    public function req_payment_ros()
-    {
-        $no_ros = $this->input->post('no_ros');
-
-        $get_ros = $this->db->get_where('tr_ros', ['id' => $no_ros])->row_array();
-        $get_ros_custom_pib = $this->db->select('SUM(nilai_cost) as ttl_custom_pib')->get_where('tr_ros_custom_pib', ['no_ros' => $no_ros])->row_array();
-
-        $nilai_request = ($get_ros['cost_bm'] + $get_ros['cost_ppn'] + $get_ros['cost_pph'] + $get_ros_custom_pib['ttl_custom_pib']);
-
-        $this->db->trans_begin();
-
-        $get_nm_lengkap = $this->db->get_where('users', ['id_user' => $this->auth->user_id()])->row_array();
-
-        $no_doc = $this->All_model->GetAutoGenerate('format_expense');
-
-        $insert_exp = $this->db->insert('tr_expense', [
-            'no_doc' => $no_ros,
-            'tgl_doc' => date('Y-m-d'),
-            'departement' => '6',
-            'nama' => $get_nm_lengkap['nm_lengkap'],
-            'approval' => $get_nm_lengkap['nm_lengkap'],
-            'status' => 1,
-            'created_by' => $get_nm_lengkap['nm_lengkap'],
-            'created_on' => date('Y-m-d H:i:s'),
-            'approved_by' => $get_nm_lengkap['nm_lengkap'],
-            'approved_on' => date('Y-m-d H:i:s'),
-            'jumlah' => $nilai_request,
-            'informasi' => 'Pembayaran PIB : ' . $get_ros['no_pengajuan_pib'] . '',
-            'accnumber' => $get_ros['no_biling'],
-            'exp_pib' => 1
-        ]);
-        if (!$insert_exp) {
-            print_r($this->db->error($insert_exp));
-            exit;
+        $this->db->trans_commit();
+        if ($ros['link_doc'] && strpos($ros['link_doc'], 'uploads/ros/') === 0 && is_file(FCPATH . $ros['link_doc'])) {
+            @unlink(FCPATH . $ros['link_doc']);
         }
-
-        $arrData = array();
-
-        $arrData[] = [
-            'tanggal' => date('Y-m-d'),
-            'no_doc' => $no_ros,
-            'deskripsi' => 'BM',
-            'qty' => 1,
-            'harga' => $get_ros['cost_bm'],
-            'total_harga' => $get_ros['cost_bm'],
-            'keterangan' => 'Cost BM : ' . $get_ros['no_po'],
-            'status' => 0,
-            'expense' => $get_ros['cost_bm'],
-            'created_by' => $get_nm_lengkap['nm_lengkap'],
-            'created_on' => date('Y-m-d H:i:s')
-        ];
-
-        $arrData[] = [
-            'tanggal' => date('Y-m-d'),
-            'no_doc' => $no_ros,
-            'deskripsi' => 'PPN',
-            'qty' => 1,
-            'harga' => $get_ros['cost_ppn'],
-            'total_harga' => $get_ros['cost_ppn'],
-            'keterangan' => 'Cost PPN : ' . $get_ros['no_po'],
-            'status' => 0,
-            'expense' => $get_ros['cost_ppn'],
-            'created_by' => $get_nm_lengkap['nm_lengkap'],
-            'created_on' => date('Y-m-d H:i:s')
-        ];
-
-        $arrData[] = [
-            'tanggal' => date('Y-m-d'),
-            'no_doc' => $no_ros,
-            'deskripsi' => 'PPH',
-            'qty' => 1,
-            'harga' => $get_ros['cost_pph'],
-            'total_harga' => $get_ros['cost_pph'],
-            'keterangan' => 'Cost BM : ' . $get_ros['no_po'],
-            'status' => 0,
-            'expense' => $get_ros['cost_pph'],
-            'created_by' => $get_nm_lengkap['nm_lengkap'],
-            'created_on' => date('Y-m-d H:i:s')
-        ];
-
-        $list_ros_custom_pib = $this->db->get_where('tr_ros_custom_pib', ['no_ros' => $no_ros])->result_array();
-        foreach ($list_ros_custom_pib as $item) {
-            $arrData[] = [
-                'tanggal' => date('Y-m-d'),
-                'no_doc' => $no_ros,
-                'deskripsi' => $item['nm_item_pembiayaan'],
-                'qty' => 1,
-                'harga' => $item['nilai_cost'],
-                'total_harga' => $item['nilai_cost'],
-                'keterangan' => 'Cost ' . $item['nm_item_pembiayaan'] . ' : ' . $get_ros['no_po'],
-                'status' => 0,
-                'expense' => $item['nilai_cost'],
-                'created_by' => $get_nm_lengkap['nm_lengkap'],
-                'created_on' => date('Y-m-d H:i:s')
-            ];
-        }
-
-        $insert_exp_detail = $this->db->insert_batch('tr_expense_detail', $arrData);
-        if (!$insert_exp_detail) {
-            print_r($this->db->error($insert_exp_detail));
-            exit;
-        }
-
-        $update_ros_sts = $this->db->update('tr_ros', ['sts' => 1], ['id' => $no_ros]);
-        if (!$update_ros_sts) {
-            print_r($this->db->error($update_ros_sts));
-            exit;
-        }
-
-        if ($this->db->trans_status() === false) {
-            $this->db->trans_rollback();
-            $valid = 0;
-        } else {
-            $this->db->trans_commit();
-            $valid = 1;
-        }
-
-        echo json_encode([
-            'status' => $valid
-        ]);
-    }
-
-    public function get_po_by_supplier()
-    {
-        $kode_supplier = $this->input->post('supplier');
-
-        $this->db->select('a.no_surat, a.no_po, "PO Material" as tipe_po');
-        $this->db->from('tr_purchase_order a');
-        $this->db->join('tr_ros b', 'b.no_po = a.no_surat', 'left');
-        $this->db->where('a.id_suplier', $kode_supplier);
-        $this->db->where('a.loi', 'Import');
-        $this->db->where('a.status', '2');
-        $this->db->order_by('a.no_surat', 'desc');
-        $query1 = $this->db->get_compiled_select();
-
-        // $this->db->select('a.no_surat, a.no_po, "PO Non Material" as tipe_po');
-        // $this->db->from('tr_purchase_order_non_material a');
-        // $this->db->join('tr_ros b', 'b.no_po = a.no_surat', 'left');
-        // // $this->db->where('b.no_po', null);
-        // $this->db->where('a.id_suplier', $kode_supplier);
-        // $query2 = $this->db->get_compiled_select();
-
-        // $sql_query = $query1 . ' UNION ALL ' . $query2;
-        $sql_query = $query1;
-
-        $list_po = $this->db->query($sql_query)->result_array();
-
-        $hasil = '';
-        foreach ($list_po as $item) {
-
-            $nilai_sisa = 0;
-            // if ($item['tipe_po'] == 'PO Material') {
-
-            // } else {
-            //     $get_po_detail = $this->db->get_where('dt_trans_po_non_material', ['no_po' => $item['no_po']])->result_array();
-            //     foreach ($get_po_detail as $item2) {
-            //         $nilai_sisa += $item2['qty'];
-
-            //         $get_used_ros_detail = $this->db->get_where('tr_ros_detail', ['id_po_detail' => $item2['id']])->result_array();
-            //         if (!empty($get_used_ros_detail)) {
-            //             foreach ($get_used_ros_detail as $item3) {
-            //                 $nilai_sisa -= $item3['qty_packing_list'];
-            //             }
-            //         }
-            //     }
-            // }
-
-            $get_po_detail = $this->db->get_where('dt_trans_po', ['no_po' => $item['no_po']])->result_array();
-            foreach ($get_po_detail as $item2) {
-
-                $berat_terima = ($item2['totalwidth'] !== null) ? $item2['totalwidth'] : 0;
-
-                $nilai_sisa += $berat_terima;
-
-                $get_used_ros_detail = $this->db->get_where('tr_ros_detail', ['id_po_detail' => $item2['id']])->result_array();
-                if (!empty($get_used_ros_detail)) {
-                    foreach ($get_used_ros_detail as $item3) {
-                        $nilai_sisa -= $item3['qty_packing_list'];
-                    }
-                }
-            }
-
-            // if($item['no_surat'] == 'PO-004/MP/03/2024'){
-            //     print_r($nilai_sisa);
-            //     exit;
-            // }
-
-
-
-            if ($nilai_sisa > 0) {
-                $hasil .= '<tr>';
-                $hasil .= '<td class="text-center">' . $item['no_surat'] . '</td>';
-                $hasil .= '<td class="text-center">' . $item['tipe_po'] . '</td>';
-                $hasil .= '<td class="text-center"><input type="checkbox" name="no_po[]" class="no_po" value="' . $item['no_surat'] . '"></td>';
-                $hasil .= '</tr>';
-            }
-        }
-
-        echo $hasil;
-    }
-
-    public function get_no_po()
-    {
-        $post = $this->input->post();
-
-        $draw = $post['draw']; // Counter for DataTable request
-        $start = $post['start']; // Starting record for pagination
-        $length = $post['length']; // Number of records per page
-        $searchValue = $post['search']['value']; // Search term entered by user
-
-        $kode_supplier = $post['id_supplier'];
-
-        $this->db->select('a.no_surat, a.no_po, "PO Material" as tipe_po');
-        $this->db->from('tr_purchase_order a');
-        $this->db->join('tr_ros b', 'b.no_po = a.no_surat', 'left');
-        $this->db->where('a.id_suplier', $kode_supplier);
-        $this->db->where('a.loi', 'Import');
-        $this->db->where('a.status', '2');
-        if (!empty($searchValue)) {
-            $this->db->group_start();
-            $this->db->like('a.no_surat', $searchValue, 'both');
-            $this->db->group_end();
-        }
-        // $this->db->order_by('a.no_surat', 'desc');
-        $query1 = $this->db->get_compiled_select();
-
-        $this->db->select('a.no_surat, a.no_po, "PO Non Material" as tipe_po');
-        $this->db->from('tr_purchase_order_non_material a');
-        $this->db->join('tr_ros b', 'b.no_po = a.no_surat', 'left');
-        $this->db->where('a.id_suplier', $kode_supplier);
-        $this->db->where('a.loi', 'Import');
-        if (!empty($searchValue)) {
-            $this->db->group_start();
-            $this->db->like('a.no_surat', $searchValue, 'both');
-            $this->db->group_end();
-        }
-        // $this->db->order_by('a.no_surat', 'desc');
-        $query2 = $this->db->get_compiled_select();
-
-        $sql_query = $query1 . ' UNION ALL ' . $query2 . ' LIMIT ' . $length . ' OFFSET ' . $start;
-        // $sql_query = $query1;
-
-        $list_po = $this->db->query($sql_query)->result_array();
-
-        // $this->db->select('a.no_surat, a.no_po, "PO Material" as tipe_po');
-        // $this->db->from('tr_purchase_order a');
-        // $this->db->join('tr_ros b', 'b.no_po = a.no_surat', 'left');
-        // $this->db->where('a.id_suplier', $kode_supplier);
-        // $this->db->where('a.loi', 'Import');
-        // $this->db->where('a.status', '2');
-        // if(!empty($searchValue)) {
-        //     $this->db->group_start();
-        //     $this->db->like('a.no_surat', $searchValue, 'both');
-        //     $this->db->group_end();
-        // }
-        // $this->db->order_by('a.no_surat', 'desc');
-        // $query1 = $this->db->get()->result();
-
-        $hasil = [];
-
-        foreach ($list_po as $item) {
-
-            $nilai_sisa = 0;
-
-            if ($item['tipe_po'] == 'PO Material') {
-                $get_po_detail = $this->db->get_where('dt_trans_po', ['no_po' => $item['no_po']])->result_array();
-                foreach ($get_po_detail as $item2) {
-
-                    $berat_terima = ($item2['totalwidth'] !== null) ? $item2['totalwidth'] : 0;
-
-                    $nilai_sisa += $berat_terima;
-
-                    $get_used_ros_detail = $this->db->get_where('tr_ros_detail', ['id_po_detail' => $item2['id']])->result_array();
-                    if (!empty($get_used_ros_detail)) {
-                        foreach ($get_used_ros_detail as $item3) {
-                            $nilai_sisa -= $item3['qty_packing_list'];
-                        }
-                    }
-                }
-            } else {
-                $get_po_detail = $this->db->get_where('dt_trans_po_non_material', ['no_po' => $item['no_po']])->result_array();
-                foreach ($get_po_detail as $item2) {
-
-                    $berat_terima = ($item2['qty'] !== null) ? $item2['qty'] : 0;
-
-                    $nilai_sisa += $berat_terima;
-
-                    $get_used_ros_detail = $this->db->get_where('tr_ros_detail', ['id_po_detail' => $item2['id']])->result_array();
-                    if (!empty($get_used_ros_detail)) {
-                        foreach ($get_used_ros_detail as $item3) {
-                            $nilai_sisa -= $item3['qty_packing_list'];
-                        }
-                    }
-                }
-            }
-
-            // if($item['no_surat'] == 'PO-004/MP/03/2024'){
-            //     print_r($nilai_sisa);
-            //     exit;
-            // }
-
-            if ($nilai_sisa > 0) {
-                $hasil[] = [
-                    'no_po' => $item['no_surat'],
-                    'tipe_po' => $item['tipe_po'],
-                    'option' => '<input type="checkbox" name="no_po[]" class="no_po" value="' . $item['no_surat'] . '">'
-                ];
-            }
-        }
-
-        $no = 1;
-
-        $this->db->select('a.no_surat, a.no_po, "PO Material" as tipe_po');
-        $this->db->from('tr_purchase_order a');
-        $this->db->join('tr_ros b', 'b.no_po = a.no_surat', 'left');
-        $this->db->where('a.id_suplier', $kode_supplier);
-        $this->db->where('a.loi', 'Import');
-        $this->db->where('a.status', '2');
-        if (!empty($searchValue)) {
-            $this->db->group_start();
-            $this->db->like('a.no_surat', $searchValue, 'both');
-            $this->db->group_end();
-        }
-        $this->db->order_by('a.no_surat', 'desc');
-        $get_data_all = $this->db->get()->result_array();
-
-        foreach ($get_data_all as $item) {
-            $nilai_sisa = 0;
-
-            $get_po_detail = $this->db->get_where('dt_trans_po', ['no_po' => $item['no_po']])->result_array();
-            foreach ($get_po_detail as $item2) {
-
-                $berat_terima = ($item2['totalwidth'] !== null) ? $item2['totalwidth'] : 0;
-
-                $nilai_sisa += $berat_terima;
-
-                $get_used_ros_detail = $this->db->get_where('tr_ros_detail', ['id_po_detail' => $item2['id']])->result_array();
-                if (!empty($get_used_ros_detail)) {
-                    foreach ($get_used_ros_detail as $item3) {
-                        $nilai_sisa -= $item3['qty_packing_list'];
-                    }
-                }
-            }
-
-            if ($nilai_sisa > 0) {
-                $no++;
-            }
-        }
-
-        echo json_encode([
-            'draw' => intval($draw),
-            'recordsTotal' => $no,
-            'recordsFiltered' => $no,
-            'data' => $hasil
-        ]);
+        $this->_json(['status' => 1, 'msg' => 'ROS ' . $no_ros . ' dihapus.']);
     }
 }

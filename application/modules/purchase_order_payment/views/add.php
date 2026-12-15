@@ -52,17 +52,17 @@
             <input type="hidden" name="nilai_net" value="<?= $nilai_top ?>">
         </div>
         <div class="form-group">
-            <label>DPP <small class="text-muted">(Nilai × 11/12)</small></label>
+            <label>DPP <small class="text-muted"><?= !empty($imp) ? '(Import: tanpa PPN)' : '(Nilai × 11/12)' ?></small></label>
             <input type="text" class="form-control input-sm text-right" readonly
                 value="<?= number_format($dpp, 2, ',', '.') ?>">
         </div>
         <div class="form-group">
-            <label>PPn <small class="text-muted">(12% × DPP)</small></label>
+            <label>PPn <small class="text-muted"><?= !empty($imp) ? '(PPN impor dibayar lewat PIB)' : '(12% × DPP)' ?></small></label>
             <input type="text" class="form-control input-sm text-right" readonly
                 value="<?= number_format($ppn, 2, ',', '.') ?>">
         </div>
         <div class="form-group">
-            <label><b>Nilai Invoice (DPP + PPn)</b></label>
+            <label><b>Nilai Invoice (Nilai + PPn)</b></label>
             <input type="text" class="form-control input-sm text-right" readonly
                 style="font-weight:bold; background:#f9f9f9"
                 value="<?= $cur ?> <?= number_format($inv, 2, ',', '.') ?>">
@@ -96,8 +96,8 @@
             <input type="text" name="nomor_invoice" class="form-control input-sm" required>
         </div>
         <div class="form-group">
-            <label>Nomor Faktur Pajak *</label>
-            <input type="text" name="nomor_faktur_pajak" class="form-control input-sm" required>
+            <label>Nomor Faktur Pajak<?= empty($imp) ? ' *' : '' ?></label>
+            <input type="text" name="nomor_faktur_pajak" class="form-control input-sm"<?= empty($imp) ? ' required' : '' ?>>
         </div>
         <div class="form-group">
             <label>Tanggal Faktur Pajak</label>

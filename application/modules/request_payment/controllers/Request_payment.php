@@ -153,7 +153,7 @@ class Request_payment extends Admin_Controller
 
 	public function list_approve_checker()
 	{
-		$data = $this->Request_payment_model->GetListDataApproval('a.status <> 2 AND a.app_checker IS NULL');
+		$data = $this->Request_payment_model->GetListDataApproval('a.status <> 2 AND a.app_checker IS NULL AND (a.tipe <> \'po\' OR (COALESCE(a.sts_reject, 0) <> 1 AND COALESCE(a.sts_reject_manage, 0) <> 1))');
 
 		$data_kasbon = $this->Request_payment_model->GetListDataApproval('1 = 1');
 		$data_expense = $this->Request_payment_model->GetListDataApproval('1 = 1');
@@ -177,7 +177,7 @@ class Request_payment extends Admin_Controller
 
 	public function list_approve_management()
 	{
-		$data = $this->Request_payment_model->GetListDataApproval('a.status <> 2 AND a.app_checker = 1');
+		$data = $this->Request_payment_model->GetListDataApproval('a.status <> 2 AND a.app_checker = 1 AND (a.tipe <> \'po\' OR (COALESCE(a.sts_reject, 0) <> 1 AND COALESCE(a.sts_reject_manage, 0) <> 1))');
 		// echo '<pre>';
 		// print_r($data);
 		// echo '</pre>';
@@ -1630,13 +1630,34 @@ class Request_payment extends Admin_Controller
 
 
 
+	private function _reject_invoice_po($post)
+	{
+		$alasan = trim((string) ($post['reject_reason'] ?? ''));
+		$req = $this->db->get_where('request_payment', ['no_doc' => $post['no_doc'], 'tipe' => 'po'])->row_array();
+		if (empty($req) || $alasan === '' || $req['status'] == '2') {
+			return 0;
+		}
+		$kolom = ($post['tingkat_approval'] == '1') ? 'sts_reject' : 'sts_reject_manage';
+
+		$this->db->trans_begin();
+		$this->db->update('request_payment', [$kolom => 1, 'reject_reason' => $alasan], ['id' => $req['id']]);
+		$this->db->update('tr_invoice_po', ['status' => 'rejected'], ['id' => $post['no_doc']]);
+		if ($this->db->trans_status() === false) {
+			$this->db->trans_rollback();
+			return 0;
+		}
+		$this->db->trans_commit();
+		return 1;
+	}
+
 	public function reject_approval()
 	{
 		$post = $this->input->post();
 
-		// Receive Invoice (tipe po) tidak boleh di-reject (jurnal otomatis dibuat saat invoice disimpan)
+		// Receive Invoice (tipe po): request tidak dihapus, hanya ditandai ditolak. Invoice dan jurnalnya tetap;
+		// invoice bisa diperbaiki di Receive Invoice (Edit) lalu masuk antrian Checker lagi.
 		if (isset($post['tipe']) && $post['tipe'] == 'po') {
-			echo json_encode(['save' => 0]);
+			echo json_encode(['save' => $this->_reject_invoice_po($post)]);
 			return;
 		}
 
@@ -1826,7 +1847,7 @@ class Request_payment extends Admin_Controller
 
 			$nm_supplier = '';
 
-			$get_ros = $this->db->select('a.nm_supplier')->get_where('tr_ros a', ['a.id' => $record->no_doc])->row();
+			$get_ros = $this->db->select('a.nm_supplier')->get_where('tr_ros a', ['a.id' => explode('/', (string) $record->no_doc)[0]])->row(); // ROS Tahap 4: no_doc pembayaran PIB = NoROS/komponen
 			if (!empty($get_ros)) {
 				$nm_supplier = $get_ros->nm_supplier;
 			}
@@ -2104,7 +2125,7 @@ class Request_payment extends Admin_Controller
 
 			$nm_supplier = '';
 
-			$get_ros = $this->db->select('a.nm_supplier')->get_where('tr_ros a', ['a.id' => $record->no_doc])->row();
+			$get_ros = $this->db->select('a.nm_supplier')->get_where('tr_ros a', ['a.id' => explode('/', (string) $record->no_doc)[0]])->row(); // ROS Tahap 4: no_doc pembayaran PIB = NoROS/komponen
 			if (!empty($get_ros)) {
 				$nm_supplier = $get_ros->nm_supplier;
 			}

@@ -183,11 +183,16 @@ class Purchase_order_payment_model extends CI_Model
         $where_supp = !empty($id_supplier)
             ? "AND a.id_suplier = " . $this->db->escape($id_supplier)
             : '';
+        // ROS Import (Tahap 7): tandai incoming hasil Finalize ROS
+        $ros_ok   = $this->db->field_exists('no_incoming', 'tr_ros');
+        $ros_sel  = $ros_ok ? 'r.id' : 'NULL';
+        $ros_join = $ros_ok ? "LEFT JOIN tr_ros r ON r.no_incoming = a.id_incoming AND r.status_incoming = 'closed'" : '';
         return $this->db->query("
             SELECT a.id_incoming, a.tanggal, a.sj_supplier, a.id_suplier,
-                   b.name_suplier AS nm_supplier, 'mat' AS src
+                   b.name_suplier AS nm_supplier, 'mat' AS src, $ros_sel AS no_ros
             FROM tr_incoming a
             LEFT JOIN master_supplier b ON b.id_suplier = a.id_suplier
+            $ros_join
             WHERE (a.rec_ap = 0 OR a.rec_ap IS NULL)
             $where_supp
             ORDER BY a.tanggal DESC
@@ -277,10 +282,47 @@ class Purchase_order_payment_model extends CI_Model
                     WHERE w.kode_trans = ?";
         }
         $row = $this->db->query($sql, [$ref])->row_array();
+        $kurs = (float) ($row['kurs'] ?? 0);
+        // ROS Import (Tahap 7): Unbilled dicatat saat Close ROS dengan kurs PIB, jadi kurs PIB menjadi dasar JV008.
+        if ($src === 'mat') {
+            $ros = $this->ros_by_incoming($ref);
+            if ($ros && (float) $ros['kurs_pib'] > 0) {
+                $kurs = (float) $ros['kurs_pib'];
+            }
+        }
         return [
             'curr' => !empty($row['curr']) ? $row['curr'] : 'IDR',
-            'kurs' => (float) ($row['kurs'] ?? 0),
+            'kurs' => $kurs,
         ];
+    }
+
+    /**
+     * ROS Import (Tahap 7): ROS asal sebuah incoming material hasil Finalize Incoming (tr_ros.no_incoming).
+     * Invoice supplier luar negeri tanpa PPN (PPN impor dibayar lewat PIB). Null bila incoming bukan dari ROS.
+     */
+    public function ros_by_incoming($id_incoming)
+    {
+        if ((string) $id_incoming === '' || !$this->db->field_exists('no_incoming', 'tr_ros')) {
+            return null;
+        }
+        return $this->db->select('id, no_po, kurs_pib, no_pengajuan_pib')
+            ->get_where('tr_ros', ['no_incoming' => $id_incoming, 'status_incoming' => 'closed'])->row_array() ?: null;
+    }
+
+    /** True bila PO Material (no_surat) berjenis Import: invoice tanpa PPN (PPN impor dibayar lewat PIB). */
+    public function po_import($no_surat)
+    {
+        return $this->db->where(['no_surat' => $no_surat, 'loi' => 'Import'])->count_all_results('tr_purchase_order') > 0;
+    }
+
+    /** True bila incoming material berasal dari PO Import (termasuk incoming yang tidak lewat ROS). */
+    public function incoming_po_import($id_incoming)
+    {
+        $sql = "SELECT COUNT(*) AS n FROM dt_incoming a
+                JOIN dt_trans_po b ON b.id_dt_po = a.id_dt_po
+                JOIN tr_purchase_order c ON c.no_po = b.no_po
+                WHERE a.id_incoming = ? AND c.loi = 'Import'";
+        return (int) ($this->db->query($sql, [$id_incoming])->row_array()['n'] ?? 0) > 0;
     }
 
     public function get_no_po_by_incoming($id_incoming)
@@ -405,7 +447,7 @@ class Purchase_order_payment_model extends CI_Model
                 SUM(CASE WHEN tipe = 'Incoming' THEN total_invoice ELSE 0 END) AS incoming,
                 SUM(total_invoice) AS total_inv
             FROM tr_invoice_po
-            WHERE no_po = ? AND src = ? AND status != 'rejected'
+            WHERE no_po = ? AND src = ?
         ";
         return $this->db->query($sql, [$no_surat, $src])->row_array();
     }

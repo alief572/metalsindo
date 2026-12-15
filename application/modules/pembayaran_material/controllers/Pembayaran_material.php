@@ -2793,7 +2793,7 @@ class Pembayaran_material extends Admin_Controller
 			}
 		}
 
-		// Jurnal pembayaran (BUK007 IDR / BUK003 USD), satu transaksi dengan data payment
+		// Jurnal pembayaran (BUK sesuai jenis PO), satu transaksi dengan data payment
 		if (!$this->_insert_jurnal_payment($post, $id_payment_paid)) {
 			$this->db->trans_rollback();
 			echo 0;
@@ -2806,11 +2806,11 @@ class Pembayaran_material extends Admin_Controller
 
 	/**
 	 * Insert jurnal pembayaran dari form_payment_new.
-	 * Template: BUK007 (IDR) / BUK003 (selain IDR, mis. USD) di acc_master_oto_jurnal_detail.
+	 * Template IDR: lihat _jenis_jurnal_idr(); selain IDR (mis. USD): BUK003 / BUK005, di acc_master_oto_jurnal_detail.
 	 *   1 = Hutang (D, COA template)          2 = Biaya admin bank (D, COA template)
 	 *   3 = Bank pembayaran (K, COA bank form) 4 = Bank biaya admin (K, COA bank form)
 	 *   5 = Selisih kurs (BUK003 saja, D bila rugi / K bila laba, COA template)
-	 *   PPh (BUK007 param 5 / BUK003 param 6) = Kredit ke COA PPh yang dipilih per dokumen (_list_pph),
+	 *   PPh (BUK001/002 param 3, BUK007-012 param 5, BUK003 param 6) = Kredit ke COA PPh yang dipilih per dokumen (_list_pph),
 	 *   dijumlah per COA; COA template dipakai bila tipe PPh tidak dikenal
 	 * Ditulis ke jurnaltras, acc_jurnal, acc_japh dan tr_kartu_hutang.
 	 * (docblock ini milik _insert_jurnal_payment di bawah)
@@ -2832,6 +2832,70 @@ class Pembayaran_material extends Admin_Controller
 		return (bool) preg_match('/\b(USD|JPY|EUR|SGD|CNY|RMB|DOLLAR|YEN)\b/i', (string) $coa->nama);
 	}
 
+	/** True bila semua dokumen payment_approve adalah Receive Invoice (tipe po) bertipe Incoming. */
+	private function _semua_invoice_incoming($id_payment)
+	{
+		$ids = array_filter(explode(',', (string) $id_payment));
+		if (!$ids) {
+			return false;
+		}
+		$rows = $this->db->select('a.tipe, i.tipe AS tipe_inv')
+			->from('payment_approve a')
+			->join('tr_invoice_po i', 'i.id = a.no_doc', 'left')
+			->where_in('a.id', $ids)
+			->get()->result();
+		if (!$rows) {
+			return false;
+		}
+		foreach ($rows as $r) {
+			if ($r->tipe !== 'po' || $r->tipe_inv !== 'Incoming') {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Jenis jurnal pembayaran Rupiah (keputusan Accounting 15 Des 2026), [DP, pelunasan]:
+	 *   PO Material Lokal BUK001/002, PO Departemen BUK007/008, PO Asset BUK009/010, PO Stok non material BUK011/012.
+	 * Pelunasan dipakai bila semua dokumennya invoice Incoming. Dokumen selain Receive Invoice tetap BUK007.
+	 */
+	private function _jenis_jurnal_idr($id_payment)
+	{
+		$rows = $this->db->select('a.tipe, i.src, i.no_po')
+			->from('payment_approve a')
+			->join('tr_invoice_po i', 'i.id = a.no_doc', 'left')
+			->where_in('a.id', array_filter(explode(',', (string) $id_payment)))
+			->get()->result();
+		if (!$rows || $rows[0]->tipe !== 'po') {
+			return 'BUK007';
+		}
+
+		if ($rows[0]->src === 'mat') {
+			$pasangan = ['BUK001', 'BUK002'];
+		} else {
+			// no_po invoice Non Material berisi nomor PO (DP) atau kode incoming (Incoming)
+			$ref = trim(explode(',', (string) $rows[0]->no_po)[0]);
+			$gudang = $this->db->select('no_ipp')->get_where('warehouse_adjustment', ['kode_trans' => $ref])->row();
+			$detail = $this->db->select('d.tipe')
+				->from('tr_purchase_order_non_material p')
+				->join('dt_trans_po_non_material d', 'd.no_po = p.no_po')
+				->where('p.no_surat', $gudang ? $gudang->no_ipp : $ref)
+				->limit(1)
+				->get()->row();
+			$jenis = $detail ? strtolower((string) $detail->tipe) : '';
+			if (strpos($jenis, 'asset') !== false) {
+				$pasangan = ['BUK009', 'BUK010'];
+			} elseif (strpos($jenis, 'sto') !== false) {
+				$pasangan = ['BUK011', 'BUK012'];
+			} else {
+				$pasangan = ['BUK007', 'BUK008'];
+			}
+		}
+
+		return $pasangan[$this->_semua_invoice_incoming($id_payment) ? 1 : 0];
+	}
+
 	private function _insert_jurnal_payment($post, $id_payment_paid)
 	{
 		$num = function ($v) {
@@ -2840,7 +2904,12 @@ class Pembayaran_material extends Admin_Controller
 
 		$mata_uang    = strtoupper(trim((string) $post['mata_uang']));
 		$is_idr       = ($mata_uang == 'IDR');
-		$jenis_jurnal = $is_idr ? 'BUK007' : 'BUK003';
+		$jenis_jurnal = $is_idr ? $this->_jenis_jurnal_idr($post['id_payment']) : 'BUK003';
+		// ROS Import (Tahap 7): pelunasan valas yang semua dokumennya invoice Incoming memakai BUK005
+		// (Pembayaran Pelunasan Pembelian Import); DP import tetap BUK003. Susunan parameter 1-5 keduanya sama.
+		if (!$is_idr && $this->_semua_invoice_incoming($post['id_payment'])) {
+			$jenis_jurnal = 'BUK005';
+		}
 
 		$template = [];
 		$get_template = $this->db
@@ -2877,7 +2946,7 @@ class Pembayaran_material extends Admin_Controller
 		// PPh per COA (nilai dokumen x kurs payment), Kredit.
 		// Parameter PPh di template: BUK007 = 5, BUK003 = 6. COA diganti PPh yang dipilih di form,
 		// COA template dipakai bila tipe PPh dokumen tidak dikenal.
-		$param_pph    = $is_idr ? 5 : 6;
+		$param_pph    = $is_idr ? (in_array($jenis_jurnal, ['BUK001', 'BUK002']) ? 3 : 5) : 6;
 		$coa_pph_tmpl = !empty($template[$param_pph]) ? $template[$param_pph]->no_perkiraan : null;
 		$pph_per_coa  = [];
 		foreach ($rows as $row) {

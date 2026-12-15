@@ -754,14 +754,12 @@ class Incoming extends Admin_Controller
 				<select id='dt_nopo_" . $id . "' name='dt[" . $id . "][nopo]' class='form-control input-md chosen-select check_ros' onchange='return TambahMaterial(" . $id . ")' required>
 						<option value=''>--Pilih--</option>";
 		foreach ($listpo as $listpo) {
-			$check_ros = $this->db->select('a.id')->from('tr_ros a')->like('a.no_po', $listpo->no_surat, 'both')->get()->num_rows();
+			// ROS Import (Tahap 7, 2026-12-11): PO Import diterima lewat ROS -> Incoming dari ROS -> Finalize Incoming
+			// (stok, qty PO, dan jurnal JV007 dibuat di sana). Di sini hanya PO Lokal, supaya barang import tidak di-incoming dua kali.
 			if ($listpo->loi == 'Import') {
-				if ($check_ros > 0) {
-					echo "<option value='$listpo->no_po' >$listpo->no_surat</option>";
-				}
-			} else {
-				echo "<option value='$listpo->no_po' >$listpo->no_surat</option>";
+				continue;
 			}
+			echo "<option value='$listpo->no_po' >$listpo->no_surat</option>";
 		}
 		echo "</select>
 		</div>

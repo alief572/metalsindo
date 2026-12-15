@@ -19,38 +19,33 @@
   function supNames(r) { return r.sup.map(function (s) { return s.s; }).join(', '); }
   function dimVal(r, k) { return r.dim[k] || ''; }
   function nama(r) { return r.nama; }
-  /* Material Ekuivalen (K44). Otomatis, berurutan: (1) validasi Spesifikasi SAMA, (2) validasi Thickness SAMA. Maker TIDAK menjadi syarat (opsional); kolom Maker diambil dari isian Maker material, bukan dari Supplier.
-     Searah Roll -> Sheet: Sheet mendapat Roll (Roll dapat diolah menjadi Sheet), Roll TIDAK mendapat Sheet. Relasi manual disimpan di material (eqm); DUA ARAH dan BERANTAI (A=B dan B=C berarti A=C). */
-  function sameThick(a, b) { var x = parseFloat(a), y = parseFloat(b); return !isNaN(x) && !isNaN(y) && x === y; }
-  function autoOk(m, ctx) { ctx = ctx || {}; return ctx.sheet ? true : m.id_bentuk !== 'B2000002'; }
-  function eqIds(idSpek, excludeId, manual, excl, thick, ctx) {
-    excl = excl || [];
-    var sp = byId(S.spesifikasi, idSpek);
-    var direct = rows.filter(function (m) { return m.id !== excludeId && (manual.indexOf(m.id) > -1 || (idSpek && m.id_spek === idSpek && sameThick(dimVal(m, 'THICKNESS'), thick) && autoOk(m, ctx) && excl.indexOf(m.id) < 0 && (m.eqx || []).indexOf(excludeId) < 0)); });
-    var seen = {}, chain = {}, out = [], queue = direct.slice();
-    seen[excludeId] = 1; direct.forEach(function (m) { seen[m.id] = 1; });
-    while (queue.length) {
-      var cur = queue.shift(); out.push(cur);
-      rows.forEach(function (x) { if (seen[x.id]) return; if ((cur.eqm || []).indexOf(x.id) > -1 || (x.eqm || []).indexOf(cur.id) > -1) { seen[x.id] = 1; chain[x.id] = 1; queue.push(x); } });
-    }
-    return {sp: sp, list: out, chain: chain};
+  /* Material Ekuivalen (konsep client 15 Des 2026). Ditentukan di Master Spesifikasi: spesifikasi material + spesifikasi ekuivalennya (dua arah, TIDAK berantai),
+     lalu Thickness sama. Sheet dengan Sheet: Width juga sama. Roll ekuivalen untuk Sheet (cukup Thickness), tidak sebaliknya. Tidak ada tambah / hapus manual per material. */
+  function sameNum(a, b) { var x = parseFloat(a), y = parseFloat(b); return !isNaN(x) && !isNaN(y) && x === y; }
+  function spekSet(idSpek) { var sp = byId(S.spesifikasi, idSpek); return sp.id ? [sp.id].concat(sp.ekv || []) : []; }
+  function eqList(idSpek, selfId, thick, ctx) {
+    var set = spekSet(idSpek);
+    return rows.filter(function (m) {
+      if (m.id === selfId || set.indexOf(m.id_spek) < 0 || !sameNum(dimVal(m, 'THICKNESS'), thick)) return false;
+      if (m.id_bentuk !== 'B2000002') return true;
+      return !!ctx.sheet && sameNum(dimVal(m, 'WIDTH'), ctx.width);
+    });
   }
-  function eqHtml(idSpek, excludeId, manual, editable, excl, thick, ctx) {
-    manual = manual || [];
-    var e = eqIds(idSpek, excludeId, manual, excl, thick, ctx), sp = e.sp, list = e.list, chain = e.chain;
-    var h = '<div class="eqnote">Ekuivalen otomatis, divalidasi berurutan: <b>1) Spesifikasi sama</b> (' + (idSpek ? '<b>' + M.esc(sp.nama) + '</b>' : 'belum dipilih') + '), lalu <b>2) Thickness sama</b>' + (thick !== '' && thick != null ? ' (' + M.esc(thick) + ' mm)' : ' (isi Thickness dulu)') + '. Maker tidak menjadi syarat (opsional). ' +
-      ((ctx && ctx.sheet) ? 'Untuk Sheet, <b>Roll</b> dengan spesifikasi dan thickness yang sama juga ekuivalen karena Roll dapat menjadi Sheet. ' : 'Sheet tidak ekuivalen dengan Roll (Sheet tidak dapat menjadi Roll). ') +
-      'Ditemukan ' + list.length + ' material (relasi manual dua arah dan berantai: A=B dan B=C berarti A=C)' + (editable ? '. Semua material pada daftar ini (otomatis maupun manual) bisa dihapus, dan material lain bisa ditambahkan.' : '.') + '</div>';
-    if (!list.length) return h + '<div class="tbl-wrap"><table class="tbl"><tbody><tr><td class="empty">Tidak ada material lain dengan spesifikasi sama dan thickness sama</td></tr></tbody></table></div>';
-    return h + '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Id Material</th><th>Nama Material</th><th>Spesifikasi</th><th>Relasi</th><th>Bentuk</th><th>Hardness</th><th>Thickness</th><th>Maker</th><th>Status</th>' + (editable ? '<th>Action</th>' : '') + '</tr></thead><tbody>' +
+  function eqHtml(idSpek, selfId, thick, ctx) {
+    var sp = byId(S.spesifikasi, idSpek), setara = (sp.ekv || []).map(function (i) { return byId(S.spesifikasi, i).nama; }).filter(Boolean), list = eqList(idSpek, selfId, thick, ctx);
+    var h = '<div class="eqnote">Otomatis dari <a href="master_spesifikasi.html" target="_blank">Master Spesifikasi</a>: spesifikasi <b>' + (sp.id ? M.esc(sp.nama) : 'belum dipilih') + '</b>' +
+      (setara.length ? ' dan ekuivalennya <b>' + M.esc(setara.join(', ')) + '</b>' : sp.id ? ' (belum punya spesifikasi ekuivalen)' : '') +
+      ', <b>Thickness sama</b>' + (thick !== '' && thick != null ? ' (' + M.esc(thick) + ' mm)' : ' (isi Thickness dulu)') +
+      (ctx.sheet ? '. Sheet: <b>Width juga sama</b>; Roll ikut ekuivalen karena dapat menjadi Sheet.' : '. Sheet tidak ekuivalen dengan Roll.') + ' Ditemukan ' + list.length + ' material.</div>';
+    if (!list.length) return h + '<div class="tbl-wrap"><table class="tbl"><tbody><tr><td class="empty">Tidak ada material ekuivalen</td></tr></tbody></table></div>';
+    return h + '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Id Material</th><th>Nama Material</th><th>Spesifikasi</th><th>Bentuk</th><th>Thickness</th><th>Width</th><th>Maker</th><th>Status</th></tr></thead><tbody>' +
       list.map(function (m) {
-        var man = manual.indexOf(m.id) > -1;
-        var tag = man ? '<span class="tag man">Manual</span>' : chain[m.id] ? '<span class="tag chain">Berantai</span>' : '<span class="tag same">' + (ctx && ctx.sheet && m.id_bentuk !== 'B2000002' ? 'Roll → Sheet' : 'Sama') + '</span>';
-        return '<tr><td>' + M.esc(m.id) + '</td><td>' + M.esc(m.nama) + '</td><td>' + M.esc(m.spek) + '</td><td>' + tag + '</td><td>' +
-          M.esc(byId(S.bentuk, m.id_bentuk).nama) + '</td><td>' + M.esc(m.hardness) + '</td><td>' + M.esc(dimVal(m, 'THICKNESS') || '-') + '</td><td>' + M.esc(m.maker || '-') + '</td><td>' + M.badge(m.aktif) + '</td>' +
-          (editable ? '<td class="act">' + (chain[m.id] ? '<span class="eqnote">lewat material lain</span>' : '<button type="button" class="btn btn-sm btn-danger" data-rm="' + M.esc(m.id) + '" title="Hapus dari daftar ekuivalen">🗑</button>') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>';
+        return '<tr><td>' + M.esc(m.id) + '</td><td>' + M.esc(m.nama) + '</td><td>' + M.esc(m.spek) + '</td><td>' + M.esc(byId(S.bentuk, m.id_bentuk).nama) + '</td><td>' + M.esc(dimVal(m, 'THICKNESS') || '-') + '</td><td>' + M.esc(dimVal(m, 'WIDTH') || '-') + '</td><td>' + M.esc(m.maker || '-') + '</td><td>' + M.badge(m.aktif) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   function num(v) { return v === '' || v == null ? '-' : M.fmt(v); }
+  function hsCode(r) { var h = M.hsFind(M.hsOfMat(r)); return h ? h.local_code : '-'; }
+  function hsBmTxt(h) { var b = M.hsBmOf(h); return 'BM untuk ROS: <b>' + M.fmt(b.bm) + '%</b> (' + M.esc(b.src) + ')'; }
+  function hsText(r) { var h = M.hsFind(M.hsOfMat(r)); return h ? M.esc(h.local_code) + ' <small>(' + M.esc(h.description) + '; ' + hsBmTxt(h) + ')</small>' : '-'; }
   /* Pola nama: ROLL = TYPE ALLOY-SPEK-HARDNESS-TEBAL (Hardness dilewati bila kosong); SHEET = SPEK-HARDNESS-TEBAL-LEBAR-PANJANG-TYPE ALLOY (tanpa Maker, Surface, Komposisi). Bagian kosong dilewati; Nama Sheet boleh diedit. */
   function buildNama(idB, p) {
     var d = p.dim, j = function (a) { return a.filter(function (x) { return x !== '' && x != null; }).join('-'); };
@@ -87,14 +82,14 @@
     var cols = coil ? base.concat([
       {label:'Detail Nama Material', text: nama}, {key:'spek', label:'Alloy'},
       {label:'Thickness', text: function (r) { return dimVal(r, 'THICKNESS'); }}, {key:'hardness', label:'Hardness'}, {key:'density', label:'Density'},
-      {label:'Supplier', text: supNames}, {key:'maker', label:'Maker'}, st])
-      : base.concat([{label:'Nama Material', text: function (r) { return r.id_bentuk === 'B2000002' ? r.nama : chain(r).c2.nama + '-' + r.nama + '-' + r.hardness; }}, {label:'Supplier', text: supNames}, st]);
-    var t = M.table(M.$('#tbl'), {
+      {label:'HS Code', text: hsCode}, {label:'Supplier', text: supNames}, {key:'maker', label:'Maker'}, st])
+      : base.concat([{label:'Nama Material', text: function (r) { return r.id_bentuk === 'B2000002' ? r.nama : chain(r).c2.nama + '-' + r.nama + '-' + r.hardness; }}, {label:'HS Code', text: hsCode}, {label:'Supplier', text: supNames}, st]);
+    var t = M.table(M.$('#tbl'), {searchText:function (r) { return r.nama_lengkap || ''; }, /* nama lengkap (data asal) ikut dicocokkan */
       rows: list, cols: cols, actions: {view:1, edit:1, del:1},
       onAction: function (a, id) {
         var r = byId(rows, id);
         if (a === 'view') view(r); else if (a === 'edit') form(bt, r);
-        else M.delFlow('Data Inventory akan di hapus.', 'Data Inventory berhasil dihapus.', function () { rows.splice(rows.indexOf(r), 1); rows.forEach(function (x) { x.eqm = (x.eqm || []).filter(function (i) { return i !== r.id; }); x.eqx = (x.eqx || []).filter(function (i) { return i !== r.id; }); }); t.refresh(); });
+        else M.delFlow('Data Inventory akan di hapus.', 'Data Inventory berhasil dihapus.', function () { rows.splice(rows.indexOf(r), 1); t.refresh(); });
       }
     });
     page._t = t;
@@ -112,11 +107,12 @@
       '</dd>' + (r.id_bentuk === 'B2000002' ? '' : '<dt>Komposisi</dt><dd>' + (c.c1.komposisi || []).map(function (k) { return '<span class="tag">' + M.esc(k) + ': ' + M.esc((r.komp || {})[k] || '-') + '</span>'; }).join('') + '</dd>') + '</dl>' +
       '<dl class="dl" style="grid-template-columns:150px 1fr"><dt>Bentuk Material</dt><dd>' + M.esc(bt.nama) + '</dd>' + (r.id_bentuk === 'B2000002' ? '' : '<dt>Surface</dt><dd>' + M.esc(byId(S.surface, r.surface).nama || '-') + '</dd>') + dims +
       (w !== null ? '<dt>Berat / Sheet (Kg)</dt><dd>' + w + '</dd>' : '') +
+      '<dt>HS Code</dt><dd>' + hsText(r) + '</dd>' +
       '<dt>Monthly Forecast</dt><dd>' + num(r.forecast) + '</dd><dt>Safety Stock</dt><dd>' + num(r.safety) + '</dd><dt>Order Point</dt><dd>' + num(r.order) +
       '</dd><dt>Maximum Stock</dt><dd>' + num(r.max) + '</dd><dt>Status</dt><dd>' + M.badge(r.aktif) + '</dd></dl></div>' +
       '<div class="fsec">Supplier</div><table class="mini"><thead><tr><th>Nama Supplier</th><th>Lead Time (hari)</th><th>Minimum Order</th></tr></thead><tbody>' +
       r.sup.map(function (s) { return '<tr><td>' + M.esc(s.s) + '</td><td>' + M.esc(s.lead || '-') + '</td><td>' + M.esc(s.min || '-') + '</td></tr>'; }).join('') + '</tbody></table>' +
-      '<div class="fsec">Material Ekuivalen</div>' + eqHtml(r.id_spek, r.id, r.eqm || [], false, r.eqx || [], dimVal(r, 'THICKNESS'), {sheet:r.id_bentuk === 'B2000002', maker:r.maker}), {size:'xl'});
+      '<div class="fsec">Material Ekuivalen</div>' + eqHtml(r.id_spek, r.id, dimVal(r, 'THICKNESS'), {sheet:r.id_bentuk === 'B2000002', width:dimVal(r, 'WIDTH')}), {size:'xl'});
   }
 
   /* Berat/Sheet (kg) = Thickness (mm) x Width (mm) x Length (mm) x Berat jenis (g/cm3) / 1.000.000; hanya bentuk Sheet (B2000002); kosong bila ada bagian yang belum diisi */
@@ -150,6 +146,8 @@
       M.fg('Hardness', '<input type="text" name="hardness" placeholder="Hardness (opsional)" value="' + M.esc(edit ? r.hardness : '') + '">', 'Opsional (tidak wajib diisi)' + (isSheet ? '; bila diisi masuk Nama Material Sheet.' : '.')) +
       M.fg('Nama Material', '<input type="text" name="nama" required placeholder="Otomatis">', 'Terisi otomatis: ' + (isSheet ? 'Spesifikasi-Hardness-Thickness-Width-Length-Type Alloy (Hardness dilewati bila kosong). Boleh diedit.' : 'Type Alloy-Spesifikasi-Hardness-Tebal (Hardness dilewati bila kosong). Boleh diedit.')) +
       (isSheet ? '' : M.fg('Komposisi Material', '<div id="komp"><em>Pilih Ferous / Non Ferous</em></div>')) +
+      '<div class="fsec">Import / Bea Masuk</div>' +
+      M.fg('HS Code', '<select name="hscode"><option value="">-- Pilih HS Code --</option>' + S.hs.filter(function (h) { return h.status === '1'; }).map(function (h) { var cur = edit ? M.hsOfMat(r) : ''; return '<option value="' + M.esc(h.id) + '"' + (h.id === cur ? ' selected' : '') + '>' + M.esc(h.local_code + ' - ' + h.description) + '</option>'; }).join('') + '</select><div class="hint" id="hsbm"></div>', 'Pilihan dari <a href="master_hscode.html" target="_blank">Master HS Code</a>. ROS mengambil BM % dari HS Code ini; bila kosong, BM di ROS = 0%.') +
       '</div><div>' +
       '<div class="fsec">Bentuk &amp; Dimensi</div>' +
       M.fg('Bentuk Material', '<input type="text" readonly value="' + M.esc(bt.nama) + '">') +
@@ -164,11 +162,13 @@
       '</div></div>' +
       '<div class="fsec">Supplier <button type="button" class="btn btn-sm btn-success pull-right" id="adds">＋ Add</button></div>' +
       '<table class="mini"><thead><tr><th>Nama Supplier</th><th>Lead Time (hari)</th><th>Minimum Order</th><th>Action</th></tr></thead><tbody id="sup">' + (edit ? r.sup.map(supRow).join('') : supRow()) + '</tbody></table>' +
-      '<div class="fsec">Material Ekuivalen <button type="button" class="btn btn-sm btn-success pull-right" id="eqadd">＋ Tambah Material Ekuivalen</button></div>' +
-      '<div id="eqpick" style="display:none;border:1px solid #c6dcea;background:#f6fafd;padding:10px;margin-bottom:10px"><input type="text" id="eqq" placeholder="Cari id / nama / spesifikasi / maker..." style="width:100%;border:1px solid #d2d6de;padding:6px 10px;height:34px"><div id="eqres" style="margin-top:8px"></div></div>' +
+      '<div class="fsec">Material Ekuivalen</div>' +
       '<div id="eq"></div>' +
       '<div class="form-actions" style="justify-content:center"><button class="btn btn-success" type="submit">💾 Simpan</button></div></form>', {size:'xl'});
     var f = b.querySelector('form');
+    M.searchSelect(f.hscode, {placeholder:'Cari Local Code / description...', minWidth:480});
+    function showHsBm() { var h = M.hsFind(f.hscode.value); b.querySelector('#hsbm').innerHTML = h ? hsBmTxt(h) : ''; }
+    f.hscode.addEventListener('change', showHsBm); showHsBm();
     function fill1(sel) { f.c1.innerHTML = M.opts(S.cat1.filter(function (x) { return x.id_type === f.t.value && x.aktif === 'aktif'; }), sel || '', 'id', 'nama'); }
     function fill2(sel) { f.c2.innerHTML = M.opts(S.cat2.filter(function (x) { return x.id_cat1 === f.c1.value && x.aktif === 'aktif'; }), sel || '', 'id', 'nama'); }
     function komp(vals) {
@@ -181,22 +181,8 @@
       var list = S.spesifikasi.filter(function (x) { return x.id_cat2 === f.c2.value && (x.aktif === 'aktif' || x.id === sel); });
       f.spek.innerHTML = M.opts(list, sel || '', 'id', 'nama', f.c2.value ? '-- Pilih Spesifikasi --' : '-- Pilih Type Alloy dulu --');
     }
-    var manual = edit ? (r.eqm || []).slice() : [], excl = edit ? (r.eqx || []).slice() : [], selfId = edit ? r.id : '';
-    function showEq() { b.querySelector('#eq').innerHTML = eqHtml(f.spek.value, selfId, manual, true, excl, curThick(), curCtx()); pick(); }
-    function curCtx() { return {sheet:isSheet, maker:f.maker ? f.maker.value : ''}; }
-    function curThick() { return f.dim_THICKNESS ? f.dim_THICKNESS.value : ''; }
-    function pick() {
-      var box = b.querySelector('#eqpick'); if (box.style.display === 'none') return;
-      var shown = eqIds(f.spek.value, selfId, manual, excl, curThick(), curCtx()).list.map(function (m) { return m.id; }), q = b.querySelector('#eqq').value.trim().toLowerCase();
-      var c = rows.filter(function (m) { return m.id !== selfId && shown.indexOf(m.id) < 0 && (!q || [m.id, m.nama, m.spek, m.maker].join(' ').toLowerCase().indexOf(q) > -1); });
-      b.querySelector('#eqres').innerHTML = c.length ? '<div class="tbl-wrap" style="max-height:220px;overflow:auto"><table class="tbl"><tbody>' + c.slice(0, 30).map(function (m) {
-        return '<tr><td>' + M.esc(m.id) + '</td><td>' + M.esc(m.nama) + '</td><td>' + M.esc(m.spek) + '</td><td>' + M.esc(byId(S.bentuk, m.id_bentuk).nama) + '</td><td class="act"><button type="button" class="btn btn-sm btn-primary" data-add="' + M.esc(m.id) + '">＋ Tambah</button></td></tr>'; }).join('') + '</tbody></table></div>' +
-        (c.length > 30 ? '<div class="eqnote">Menampilkan 30 dari ' + c.length + ' - persempit pencarian.</div>' : '') : '<div class="eqnote">Tidak ada material lain yang cocok.</div>';
-    }
-    b.querySelector('#eqadd').onclick = function () { var bx = b.querySelector('#eqpick'); bx.style.display = bx.style.display === 'none' ? 'block' : 'none'; pick(); if (bx.style.display === 'block') b.querySelector('#eqq').focus(); };
-    b.querySelector('#eqq').oninput = pick;
-    b.querySelector('#eqpick').onclick = function (e) { var x = e.target.closest('[data-add]'); if (x) { var i = excl.indexOf(x.dataset.add); if (i > -1) excl.splice(i, 1); manual.push(x.dataset.add); showEq(); } };
-    b.querySelector('#eq').onclick = function (e) { var x = e.target.closest('[data-rm]'); if (x) { var i = manual.indexOf(x.dataset.rm); if (i > -1) manual.splice(i, 1); if (excl.indexOf(x.dataset.rm) < 0) excl.push(x.dataset.rm); showEq(); } };
+    var selfId = edit ? r.id : '';
+    function showEq() { b.querySelector('#eq').innerHTML = eqHtml(f.spek.value, selfId, f.dim_THICKNESS ? f.dim_THICKNESS.value : '', {sheet:isSheet, width:f.dim_WIDTH ? f.dim_WIDTH.value : ''}); }
     function specName() { return (byId(S.spesifikasi, f.spek.value).nama || ''); }
     var namaDirty = false;
     function auto() {
@@ -227,18 +213,15 @@
             return {s:tr.querySelector('[name=s]').value, lead:tr.querySelector('[name=lead]').value, min:tr.querySelector('[name=min]').value}; }).filter(function (x) { return x.s; });
           var komp = {}; f.querySelectorAll('#komp [data-k]').forEach(function (i) { if (i.value.trim()) komp[i.dataset.k] = i.value.trim(); });
           var d = {id_bentuk:bt.id, nama:f.nama.value, komp:komp, id_cat2:f.c2.value, spek:specName(), id_spek:f.spek.value, maker:f.maker ? f.maker.value.trim() : '', density:f.density.value, hardness:f.hardness.value, surface:f.surface ? f.surface.value : '',
-            dim:dim, forecast:f.forecast.value, safety:f.safety.value, order:f.order.value, max:f.max.value, sup:sup};
+            hscode:f.hscode.value, dim:dim, forecast:f.forecast.value, safety:f.safety.value, order:f.order.value, max:f.max.value, sup:sup};
           var o = r;
           if (edit) Object.assign(r, d, {aktif:f.aktif.value}); else { o = Object.assign({id:M.nextId('I25', rows), aktif:'aktif'}, d); rows.push(o); }
-          o.eqm = manual.slice(); o.eqx = excl.slice();
-          rows.forEach(function (x) { if (x === o) return; var l = (x.eqm = x.eqm || []), i = l.indexOf(o.id); if (manual.indexOf(x.id) > -1) { if (i < 0) l.push(o.id); } else if (i > -1) l.splice(i, 1);
-            var ex = (x.eqx = x.eqx || []), j = ex.indexOf(o.id); if (excl.indexOf(x.id) > -1) { if (j < 0) ex.push(o.id); } else if (j > -1) ex.splice(j, 1); });
           if (page._t) page._t.refresh();
         }});
     };
   }
 
-  rows.forEach(function (r) { if (r.id_bentuk === 'B2000002') { r.nama = buildNama(r.id_bentuk, {alloy:chain(r).c2.nama, spek:r.spek, hardness:'', surface:'', dim:r.dim || {}}); r.maker = ''; r.surface = ''; r.komp = {}; if (r.hardness === '0') r.hardness = ''; } });
+  rows.forEach(function (r) { if (r.id_bentuk === 'B2000002') { r.nama_lengkap = r.nama_lengkap || r.nama; r.nama = buildNama(r.id_bentuk, {alloy:chain(r).c2.nama, spek:r.spek, hardness:'', surface:'', dim:r.dim || {}}); r.maker = ''; r.surface = ''; r.komp = {}; if (r.hardness === '0') r.hardness = ''; } });
   function route() { var h = location.hash.slice(1); if (h) showList(h); else showBentuk(); }
   window.addEventListener('hashchange', route); route();
 })();

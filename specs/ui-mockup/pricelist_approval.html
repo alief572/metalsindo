@@ -27,7 +27,7 @@
   function decide(p) {
     var ls = p.lines.filter(function (l) { return l.status === 'DIAJUKAN'; });
     root.innerHTML = '<div class="box primary"><div class="box-header"><button class="btn btn-default btn-sm" id="back">← Back</button></div><div class="box-body"><div class="sumbox"><div><small>No. Pricelist</small><b>' + esc(p.no) + '</b></div><div><small>Tanggal</small><b>' + M.dstr(p.tgl) + '</b></div></div><form novalidate>' +
-      M.stable([{label:'Setujui', html:function (l) { return '<input type="checkbox" name="s" value="' + l.mid + '" checked>'; }}, {label:'Material', html:function (l) { return esc(U.mname(l.mid)); }}, {label:'Bottom Price baru (Rp/Kg)', cls:'num', html:function (l) { return '<b>' + M.fmt(l.bottom, 2) + '</b>'; }},
+      M.stable([{label:'Setujui', html:function (l) { return '<input type="checkbox" name="s" value="' + l.mid + '" checked>'; }}, {label:'Material', html:function (l) { return esc(U.mname(l.mid)); }}, {label:'Tipe', html:function (l) { return esc(P.tipeLabel(P.mat(l.mid).tipe)); }}, {label:'Pricelist baru (Rp/Kg)', cls:'num', html:function (l) { return '<b>' + M.fmt(l.bottom, 2) + '</b>'; }},
         {label:'Pricelist dirilis saat ini (Rp/Kg)', cls:'num', html:function (l) { var r = P.releasedLine(l.mid); return r ? M.fmt(r.bottom, 2) : '-'; }}], ls) +
       M.fg('Catatan', '<textarea name="cat"></textarea>') + '<div class="form-actions"><button class="btn btn-success" type="submit"' + (M.perm.Delete ? '' : ' disabled') + '>✓ Simpan Keputusan</button></div>' + (M.perm.Delete ? '' : '<div class="warnbox">Hak Setujui tidak aktif pada simulasi hak akses.</div>') + '</form></div></div>';
     M.$('#back').onclick = list;

@@ -63,16 +63,13 @@ class Pr_model extends BF_Model
 		parent::__construct();
 	}
 
-	function generate_code($tgl)
+	function generate_code($tgl = '')
 	{
-		$query = $this->db->query("SELECT MAX(no_po) as max_id FROM tr_purchase_order_non_material WHERE no_po LIKE '%P" . date('y', strtotime($tgl)) . "%'");
-		$row = $query->row_array();
-		$thn = date('y', strtotime($tgl));
-		$max_id = $row['max_id'];
-		$max_id1 = (int) substr($max_id, 3, 5);
-		$counter = $max_id1 + 1;
-		$idcust = "P" . $thn . str_pad($counter, 5, "0", STR_PAD_LEFT);
-		return $idcust;
+		// Perbaikan 2026-12-11: urutan nomor bersama PO Material + Non Material, melompati nomor yang sudah dipakai
+		// (detail lama dt_trans_po tanpa header, termin tr_top_po). Lihat application/helpers/po_nomor_helper.php.
+		$this->load->helper('po_nomor');
+		$ts = $tgl ? strtotime($tgl) : false;
+		return po_nomor_berikut(date('y', $ts ?: time()));
 	}
 	function BuatNomor($tgl)
 	{

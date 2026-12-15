@@ -65,14 +65,10 @@ class Pr_model extends BF_Model
 
 	function generate_code($kode = '')
 	{
-		$query = $this->db->query("SELECT MAX(no_po) as max_id FROM tr_purchase_order");
-		$row = $query->row_array();
-		$thn = date('y');
-		$max_id = $row['max_id'];
-		$max_id1 = (int) substr($max_id, 3, 5);
-		$counter = $max_id1 + 1;
-		$idcust = "P" . $thn . str_pad($counter, 5, "0", STR_PAD_LEFT);
-		return $idcust;
+		// Perbaikan 2026-12-11: urutan nomor bersama PO Material + Non Material, melompati nomor yang sudah dipakai
+		// (detail lama dt_trans_po tanpa header, termin tr_top_po). Lihat application/helpers/po_nomor_helper.php.
+		$this->load->helper('po_nomor');
+		return po_nomor_berikut(date('y'));
 	}
 	function BuatNomorOld($kode = '')
 	{
@@ -311,6 +307,38 @@ class Pr_model extends BF_Model
 		return $idcust;
 	}
 
+	/**
+	 * ROS Import (Tahap 7, 2026-12-11): kolom "Penerimaan (ROS)" di daftar PO, mengikuti mockup purchase_order.html.
+	 * Lokal: diterima gudang langsung (menu Incoming). Import: status tiap ROS (tr_ros.no_po = no_surat PO) + tombol buat ROS.
+	 */
+	private function _penerimaan_ros($item)
+	{
+		if ($item['status'] == '1') {
+			return '-';
+		}
+		if ($item['loi'] != 'Import') {
+			return '<span class="label label-default">Lokal: langsung Gudang</span>';
+		}
+		$label = [
+			'open'      => ['Incoming Open', 'label-info'],
+			'saved'     => ['Incoming Saved', 'label-warning'],
+			'submitted' => ['Menunggu Finalize', 'bg-purple'],
+			'closed'    => ['Incoming Closed', 'label-success'],
+		];
+		$out = [];
+		$rows = $this->db->select('id, sts, status_incoming')->order_by('id', 'ASC')
+			->get_where('tr_ros', ['no_po' => $item['no_surat']])->result_array();
+		foreach ($rows as $r) {
+			$t = (int) $r['sts'] === 0 ? ['ROS Draft', 'label-warning'] : ($label[$r['status_incoming'] ?: 'open'] ?? [$r['status_incoming'], 'label-default']);
+			$out[] = '<a href="' . base_url('ros/view/' . rawurlencode($r['id'])) . '" target="_blank" title="Lihat ROS">'
+				. '<span class="label ' . $t[1] . '">' . htmlspecialchars($r['id'] . ' - ' . $t[0]) . '</span></a>';
+		}
+		if ($item['status'] == '2' && has_permission('ROS.Add')) {
+			$out[] = '<a class="btn btn-success btn-xs" href="' . base_url('ros/add') . '" target="_blank" title="Buat ROS untuk PO ini"><i class="fa fa-plus"></i> ROS</a>';
+		}
+		return $out ? implode(' ', $out) : '<small class="text-muted">Belum ada ROS</small>';
+	}
+
 	public function get_data_po()
 	{
 		$ENABLE_ADD     = has_permission('Purchase_Order.Add');
@@ -394,9 +422,11 @@ class Pr_model extends BF_Model
 			$hasil[] = [
 				'no' => $no,
 				'no_po' => $item['no_surat'],
+				'pr_asal' => htmlspecialchars($this->get_pr_asal($item['no_po'])),
 				'tanggal_po' => date('d-M-Y', strtotime($item['tanggal'])),
 				'supplier' => strtoupper($item['namesup']),
 				'progress_pr' => $status,
+				'penerimaan' => $this->_penerimaan_ros($item),
 				'action' => $option
 			];
 		}
@@ -409,5 +439,24 @@ class Pr_model extends BF_Model
 		];
 
 		echo json_encode($response);
+	}
+
+	// Nomor PR asal sebuah PO, diambil dari baris material (dt_trans_po.idpr -> dt_trans_pr)
+	public function get_pr_asal($no_po)
+	{
+		$rows = $this->db->select('c.no_surat, b.no_pr')
+			->from('dt_trans_po a')
+			->join('dt_trans_pr b', 'b.id_dt_pr = a.idpr')
+			->join('tr_purchase_request c', 'c.no_pr = b.no_pr', 'left')
+			->where('a.no_po', $no_po)
+			->group_by(array('b.no_pr', 'c.no_surat'))
+			->order_by('b.no_pr')
+			->get()->result();
+
+		$no_pr = array();
+		foreach ($rows as $row) {
+			$no_pr[] = !empty($row->no_surat) ? $row->no_surat : $row->no_pr;
+		}
+		return empty($no_pr) ? '-' : implode(', ', $no_pr);
 	}
 }

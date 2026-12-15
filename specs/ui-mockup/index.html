@@ -19,6 +19,8 @@ var items = [
   ['master_bentuk.html','Master Bentuk','master_bentuk','Bentuk material (Coil, Sheet, ...) beserta daftar dimensinya.'],
   ['master_spesifikasi.html','Master Spesifikasi','(usulan baru)','Daftar spesifikasi per Type Alloy (C2680, 304, SPCC-SD, ...). Dipakai sebagai pilihan di Level 4 - Material.'],
   ['master_surface.html','Master Surface','master_surface','Daftar finishing permukaan (2B, BA, ...).'],
+  ['master_hscode.html','Master HS Code','hscode','Local Code, Origin Code, tarif pajak impor (BM MFN, PPn, PPh, BMAD, ...), kuota, BM With SKA per negara asal, dan dokumen Lartas. Material Level 4 memilih HS Code; ROS mengambil BM % dari sini.'],
+  ['master_forwarding_cost.html','Master Forwarding Cost','master_forwarding_cost','Tarif forwarding Rp/Kg untuk PO Import dan Lokal. ROS menghitung Forwarding Cost = tarif x Kg.'],
   ['master_suplier.html','Master Supplier','master_suplier','Supplier lokal & internasional beserta kategori dan contact person.'],
   ['master_lme.html','Master LME','master_lme','Riwayat harga LME harian (Cu, Zn, Sn, Ni, Ag, Al) dan rate H-30 / H-10 / saat ini.'],
   ['master_kurs.html','Master Kurs','master_kurs','Riwayat perubahan kurs IDR dan rate kurs terbaru / 10 hari / 30 hari.'],
@@ -29,15 +31,15 @@ var items = [
   ['pricelist.html','Pricelist','pricelist','Bottom price Ferrous (book price) dan Non Ferrous (book + LME 10 hari / 1 bulan / spot).'],
   ['penawaran.html','Penawaran Material','penawaran','Header, item, profit otomatis, closing, copy, ajukan revisi.'],
   ['index_approval.html','Approval Revisi Penawaran','penawaran/index_approval','Approve / reject pengajuan revisi penawaran (material & slitting).'],
-  ['approval_diskon.html','Approval Diskon Penawaran (PG-15)','penawaran/approval_diskon','Direktur menyetujui / menolak diskon penawaran di atas 5% atau item di bawah Bottom Price; ditolak kembali ke Penawaran untuk direvisi.'],
+  ['approval_diskon.html','Approval Diskon Penawaran (PG-15)','penawaran/approval_diskon','Direktur menyetujui / menolak diskon penawaran di atas 5% atau item di bawah Pricelist; ditolak kembali ke Penawaran untuk direvisi.'],
   ['penawaran_slitting.html','Penawaran Slitting','penawaran_slitting','Penawaran slitting dengan qty slitting, qty coil, width akhir.'],
   ['spk_marketing.html','SPK Marketing','spk_marketing','SPK reguler: belum approve / approved, edit harga deal, revisi.'],
   ['price_reference_purchase.html','Price Reference Purchase (PG-04)','price_reference_purchase','Dikelompokkan Ferrous / Non Ferrous. Last Purchase (dari PO incoming terakhir) dan Costing Price USD; masa berlaku global per tipe; simpan menurunkan Price Reference Costing otomatis.'],
   ['price_reference_costing.html','Price Reference Costing (PG-05)','price_reference_costing','Costing Price turunan dari Purchase; masa berlaku mengikuti Purchase; baca saja.'],
-  ['master_rate_umum.html','Master Rate Umum (PG-07)','master_rate_umum','Machine, Consumable, FOH, Waste, Admin, Profit, Negotiation Allowance, Commission; versi baru tiap simpan.'],
+  ['master_rate_umum.html','Master Rate Umum (PG-07)','master_rate_umum','Rate dipecah per tipe: kolom Non Ferrous dan Ferrous (Man Power, Machine, Consumable, FOH, Waste Rp/Kg, Admin, Profit, Negotiation Allowance, Commission) dengan TOTAL; versi baru tiap simpan.'],
   ['flow_process.html','Flow Process (PG-08)','flow_process','Proses dan cycletime (menit/Kg) per material; mesin dipilih dari asset kategori Machine.'],
   ['product_costing.html','Product Costing (PG-09)','product_costing','Tombol Update Costing untuk semua material: LENGKAP, SEBAGIAN, diblokir (Price Reference kedaluwarsa) dengan notifikasi lonceng.'],
-  ['report_costing.html','Report Costing Detail (PG-10)','report_costing','Rincian elemen biaya sampai Bottom Price per produk (Rp/Kg dan Rp/Sheet).'],
+  ['report_costing.html','Report Costing Detail (PG-10)','report_costing','Rincian elemen biaya sampai Pricelist per produk (Rp/Kg dan Rp/Sheet).'],
   ['notifikasi.html','Notifikasi Costing (PG-11)','notifikasi','Daftar notifikasi lonceng untuk PIC; tandai dibaca.'],
   ['pricelist_dasar.html','Pricelist (PG-12)','pricelist_dasar','Susun pricelist dasar dari costing LENGKAP (Rp/Kg, semua customer) dan ajukan approval.'],
   ['pricelist_approval.html','Approval Pricelist (PG-13)','pricelist_approval','Management menyetujui seluruh/sebagian baris atau menolak; baris disetujui dirilis, lainnya kembali DRAFT.'],
@@ -63,10 +65,13 @@ var items = [
   ['approval_po_non_material.html','Approval PO Non Material','approval_po_non_material','Approve atau Reject PO beserta alasan.'],
   ['incoming_departemen.html','Incoming Departemen','incoming_departemen','Penerimaan barang/jasa departemen berdasarkan PO Approved.'],
   ['incoming_asset_asset.html','Incoming Asset','incoming_asset/asset','Penerimaan asset; unit OK membentuk asset baru (asset_new).'],
-  ['new_ros.html','ROS (Packing List)','new_ros','Hanya PO Material Import: PIB, F&C, LS, insurance, other cost, nilai inventory, upload packing list per coil, Close ROS (jurnal ROS, packing list otomatis ke Incoming), Ajukan Pembayaran PIB ke Request Payment.'],
-  ['incoming_from_ros.html','Incoming Based on ROS','incoming_from_ros','Terisi otomatis dari ROS Closed (tanpa input packing list ulang): gudang tujuan per pack dan QC per coil, Save Draft / Save & Submit, cetak QR dan Packing List per gudang.'],
-  ['finalize_incoming.html','Finalize Incoming','finalize_incoming','Tab Draft (Submitted) dan Closed: Finalize (stok, jurnal, kode incoming) atau Revisi dengan catatan.'],
+  ['new_ros.html','ROS (Packing List)','new_ros','PO Material Import dan Lokal. Lokal: hanya upload packing list (tanpa PIB/LS/Insurance/Others, tanpa jurnal ROS). Import: PIB, F&C, LS, insurance, other cost, nilai inventory, upload packing list per coil, Close ROS (jurnal ROS, packing list otomatis ke Incoming), Ajukan Pembayaran PIB ke Request Payment.'],
+  ['incoming_from_ros.html','Incoming Based on ROS','incoming_from_ros','Terisi otomatis dari ROS Closed (tanpa input packing list ulang): gudang tujuan per pack, Nomor Lot per pack, QC per coil, Save Draft / Submit (langsung stok, jurnal, kode incoming), cetak QR dan Packing List per gudang.'],
+  ['gudang_raw_material.html','Stock Raw Material','stock_material/GudangRawMaterial','Tampilan sekarang (filter Tanggal Stok / Width / Cari, tabel per lot) plus usulan dari warehouse2: tampilan Per Pack, detail coil, QR, status QC, nilai persediaan. Terisi dari Incoming Based on ROS gudang Material.'],
+  ['gudang_finish_good.html','Stock Finish Good','stock_material/GudangFinishGood','Mengikuti halaman sekarang: ringkasan berat dan baris hasil filter, filter Tanggal Stok / Cari / Width / Thickness, tabel per lot dengan Total sheet dan total berat. Coil Incoming dengan gudang tujuan Finish Good tampil di sini.'],
+  ['report_stock_value.html','Report Stock Value','(usulan, referensi warehouse2/stock_value)','Nilai persediaan per material: tab Gudang Raw Material, Gudang Finish Good, History Per Days (as of date), History Periode (range tanggal: Saldo Awal, Masuk, Keluar, Saldo Akhir). Download Excel (.xls). Kolom Roll, Qty Stock (Kg), Purchase Price (Avg), Total Value, Grand Total; Detail Roll dan History Stok (harga rata-rata bergerak).'],
   ['purchase_order_payment.html','Receive Invoice','purchase_order_payment','Satu modul untuk semua PO (Non Material dan Material): dua tipe: DP dan Incoming (aktual diterima, potongan DP proporsional). Request Payment yang ditolak dapat diajukan ulang.'],
+  ['kartu_hutang.html','Kartu Hutang','kartu_hutang (usulan)','Sisa hutang per invoice supplier: hutang, sudah dibayar, sedang diajukan, sisa; riwayat cicilan dan tombol Ajukan Pembayaran (boleh sebagian).'],
   ['request_payment_index.html','Dashboard Pembayaran (Finance)','request_payment/index','Baca-saja: jumlah dan nominal pengajuan per status (Waiting Checker, Waiting Management, Menunggu Pembayaran, Sudah Dibayar, Ditolak), per kategori, dan jatuh tempo.'],
   ['request_payment_list_approve_checker.html','Request Payment - Checker','request_payment/list_approve_checker','Approval Checker per tipe (Transportasi, Kasbon, Expense, Periodik, PO, Direct).'],
   ['request_payment_list_approve_management.html','Request Payment - Management','request_payment/list_approve_management','Approval Management; yang disetujui masuk Payment List.'],
@@ -75,7 +80,7 @@ var items = [
 page.innerHTML = '<div class="cards">' + items.map(function (i) {
   return '<a class="card" href="' + i[0] + '"><h3>' + i[1] + '</h3><small>modul <code>' + i[2] + '</code></small><p>' + i[3] + '</p></a>'; }).join('') + '</div>' +
   '<div class="box" style="margin-top:18px"><div class="box-header"><h3>Catatan</h3></div><div class="box-body"><ul>' +
-  '<li>Modul master data & penjualan: data contoh dari <code>metalsindo_live</code> lokal; header penawaran/SPK/inquiry diturunkan (tabel tr_* tidak ada di DB lokal). Status Open/Closed/revisi pada peragaan bersifat ilustrasi.</li><li><b>Tahap 3 (To Be Product Costing)</b>: halaman PG-04 sampai PG-13 memakai data bersama yang disimpan di <code>localStorage</code> agar alur rate → costing → pricelist → penawaran terlihat lintas halaman; nilai contoh dari workbook (mis. Bottom Price Rp 342.532,87). Tombol <b>Reset data costing</b> ada di menu kiri. Penawaran (PG-14) dan Material (PG-02) sudah disesuaikan.</li><li>Data contoh diambil dari database lokal (hanya baris terpilih), disimpan di memori browser; reload mengembalikan data awal.</li>' +
+  '<li>Modul master data & penjualan: data contoh dari <code>metalsindo_live</code> lokal; header penawaran/SPK/inquiry diturunkan (tabel tr_* tidak ada di DB lokal). Status Open/Closed/revisi pada peragaan bersifat ilustrasi.</li><li><b>Tahap 3 (To Be Product Costing)</b>: halaman PG-04 sampai PG-13 memakai data bersama yang disimpan di <code>localStorage</code> agar alur rate → costing → pricelist → penawaran terlihat lintas halaman; nilai contoh dari workbook (mis. Pricelist Rp 342.532,87). Tombol <b>Reset data costing</b> ada di menu kiri. Penawaran (PG-14) dan Material (PG-02) sudah disesuaikan.</li><li>Data contoh diambil dari database lokal (hanya baris terpilih), disimpan di memori browser; reload mengembalikan data awal.</li>' +
   '<li>Tombol "Simulasi hak akses" di pojok kanan atas meniru <code>has_permission()</code> (Add / View / Manage / Delete).</li>' +
   '<li>Buka langsung lewat file (double-click); tidak perlu server atau koneksi internet.</li></ul></div></div>';
 </script>

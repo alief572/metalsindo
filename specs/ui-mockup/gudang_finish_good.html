@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Finish Good</title>
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+  .fg-sum{display:flex;gap:10px;margin:0}
+  .fg-sum div{border:1px solid #d6e4ee;background:#f6fafd;border-radius:4px;padding:6px 14px;min-width:170px}
+  .fg-sum dt{font-size:11px;color:#666}
+  .fg-sum dd{margin:2px 0 0;font-size:18px;font-weight:700;color:#1f3b57}
+  .fg-sum dd small{font-size:12px;font-weight:400;color:#666}
+  .fg-err{color:#c0392b;font-size:12px;margin:-4px 0 8px}
+  .fg-th{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0}
+  .fg-th h3{margin:0;font-size:15px}
+  .fg-th p{margin:0;font-size:12px;color:#777}
+  .fg-foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px;color:#555;flex-wrap:wrap;gap:8px}
+  .fg-foot select{height:28px;border:1px solid #d2d6de}
+  .fg-pg button{min-width:32px}
+  .fg-pg button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+  .fg-tot{text-align:right}
+  .fg-tot small{display:block;font-weight:400;color:#888;font-size:11px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/mock.js"></script>
+<script src="assets/seed_sales.js"></script>
+<script src="assets/seed_po.js"></script>
+<script src="assets/seed_proc.js"></script>
+<script src="assets/ros.js"></script>
+<script src="assets/stock.js"></script>
+<script>
+(function () {
+  /* Mengikuti application/modules/stock_material, GudangFinishGood: view gudang_fg.php + date_filter.php, JS assets/js/stock_material_date.js,
+     model Warehouse_stock_date_model (id_gudang 3, nama gudang GUDANG FINISH GOOD).
+     - Tanggal Stok diterapkan lewat tombol Terapkan; Cari / Width / Thickness langsung menyaring saat diketik.
+     - Jumlah item = qty + nama bentuk (kosong untuk Sheet); Berat total = berat satuan x qty; Total sheet = hanya untuk bentuk Sheet.
+     - Export Excel aktif setelah data termuat.
+     Sumber data mockup: coil hasil Incoming Based on ROS dengan gudang tujuan Gudang Finish Good (Mock.ros.stock),
+     ditambah beberapa baris CONTOH stok barang jadi agar tabel tidak kosong.
+     Revisi: kolom ukuran dipecah Thickness / Lebar / Panjang. Revisi: tabel dipisah per bentuk material (tab Roll, Sheet, dst.); kolom Jumlah item hanya di Roll / bentuk lain, Total sheet hanya di Sheet. */
+  var M = Mock, esc = M.esc;
+  var page = M.shell({key:'gudang_finish_good', title:'Stock Material FG', sub:'', module:'stock_material/GudangFinishGood', crumb:'Gudang'});
+  var today = new Date().toISOString().slice(0, 10);
+  /* Panjang: Sheet = panjang lembar (mm, dari Master Material); Roll = panjang coil (m, dari packing list / incoming). */
+  function pj(x) { return x.bentuk === 'SHEET' ? (x.l ? n(x.l, 0) + ' mm' : '-') : (x.len ? n(x.len, 2) + ' m' : '-'); }
+  function n(v, d) { return Number(v || 0).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d}); }
+
+  var lots = M.stock.fg(); /* data bersama assets/stock.js (dipakai juga Report Stock Value) */
+
+  /* Dipisah per bentuk material (permintaan user): tab per bentuk dari Master Bentuk. ROLL dan SHEET selalu tampil, bentuk lain hanya bila ada stoknya. */
+  var BT = M.seed.bentuk.map(function (b) { return b.nama; }).filter(function (b) { return b === 'ROLL' || b === 'SHEET' || lots.some(function (x) { return x.bentuk === b; }); });
+  function label(b) { return b.charAt(0) + b.slice(1).toLowerCase(); }
+  var applied = today, pageNo = 0, size = 10, dir = 'asc', tab = BT[0];
+  page.innerHTML = '<div class="note">Tampilan mengikuti <code>stock_material/GudangFinishGood</code> yang sekarang. Stok terisi dari <a href="incoming_from_ros.html">Incoming Based on ROS</a> untuk coil dengan gudang tujuan <b>Gudang Finish Good</b> ' +
+    '(tanda <span class="src-inc">dari Incoming</span>); baris <span class="src-ctoh">contoh</span> adalah ilustrasi.</div>' +
+    '<div class="box primary"><div class="box-body">' +
+    '<div class="stk-head"><div><h2>Stock Finish Good</h2><p>Persediaan barang jadi per lot di Gudang Finish Good.</p></div>' +
+    '<dl class="fg-sum"><div><dt>Berat total hasil filter (tab aktif)</dt><dd><span id="tw">Memuat…</span> <small>kg</small></dd></div><div><dt>Baris stok hasil filter (tab aktif)</dt><dd id="tr">Memuat…</dd></div></dl></div>' +
+    '<form class="stk-bar" id="ff" role="search"><div><label for="fg-stock-date">Tanggal Stok</label><input type="date" id="fg-stock-date" name="date" value="' + today + '" max="' + today + '" required></div>' +
+    '<div class="grow"><label for="fg-search">Cari persediaan</label><input type="search" id="fg-search" name="q" placeholder="Kode material, nama, lot, dokumen, atau customer" autocomplete="off"></div>' +
+    '<div><label for="series">Lebar / width (mm)</label><input type="number" id="series" name="w" min="0" step="any" placeholder="Semua lebar" style="width:140px"></div>' +
+    '<div><label for="fg-thickness">Tebal / thickness (mm)</label><input type="number" id="fg-thickness" name="th" min="0" step="any" placeholder="Semua tebal" style="width:140px"></div>' +
+    '<div><button class="btn btn-primary btn-sm" type="button" id="ap">Terapkan</button> <button class="btn btn-default btn-sm" type="button" id="rs">Reset filter</button> <button class="btn btn-success btn-sm" type="button" id="xl" disabled>Export Excel</button></div></form>' +
+    '<p class="fg-err" id="de" role="alert" hidden></p><p class="stk-status" id="st" role="status"></p>' +
+    '<ul class="tabs" id="bt">' + BT.map(function (b) { return '<li><a href="#" data-b="' + esc(b) + '"' + (b === tab ? ' class="on"' : '') + '>Finish Good ' + esc(label(b)) + ' <b data-c="' + esc(b) + '"></b></a></li>'; }).join('') + '</ul>' +
+    '<div class="fg-th"><h3>Rincian persediaan <span id="btn"></span></h3><p>Berat dalam kg · Geser tabel untuk melihat seluruh kolom.</p></div><div id="tb"></div></div></div>';
+  var f = M.$('#ff');
+
+  function base() {
+    var q = f.q.value.trim().toLowerCase(), w = f.w.value, th = f.th.value;
+    return lots.filter(function (x) { return x.tgl <= applied && (w === '' || +x.w === +w) && (th === '' || +x.th === +th) && (!q || [x.idm, x.nm, x.lot, x.ket, x.cust].join(' ').toLowerCase().indexOf(q) > -1); });
+  }
+  function data() {
+    var l = base().filter(function (x) { return x.bentuk === tab; });
+    return dir === 'asc' ? l : l.slice().reverse();
+  }
+  function draw() {
+    var l = data(), tot = l.reduce(function (s, x) { return s + x.total; }, 0), pages = Math.max(1, Math.ceil(l.length / size));
+    if (pageNo >= pages) pageNo = pages - 1;
+    var cur = l.slice(pageNo * size, pageNo * size + size), num = function (i) { return dir === 'asc' ? pageNo * size + i + 1 : l.length - pageNo * size - i; };
+    var b0 = base(); BT.forEach(function (b) { M.$('[data-c="' + b + '"]').textContent = '(' + b0.filter(function (x) { return x.bentuk === b; }).length + ')'; });
+    M.$('#btn').textContent = '- ' + label(tab); var sh = tab === 'SHEET';
+    M.$('#tw').textContent = n(tot, 2); M.$('#tr').textContent = n(l.length, 0);
+    M.$('#st').textContent = 'Tanggal stok: ' + applied + (applied === today ? ' | Stok aktif saat ini' : ' | Snapshot: ' + applied + ' 23:59:00 WIB');
+    M.$('#xl').disabled = false;
+    M.$('#tb').innerHTML = '<div class="tbl-wrap"><table class="tbl" aria-label="Persediaan Finish Good per lot"><thead><tr><th style="cursor:pointer" id="so">No. ' + (dir === 'asc' ? '▲' : '▼') + '</th><th>ID material</th><th>Lot number</th><th>Nama material</th><th>Supplier</th><th class="num">Thickness (mm)</th><th class="num">Lebar (mm)</th><th class="num">Panjang</th>' + (sh ? '' : '<th class="num">Jumlah item</th>') + '<th class="num">Berat satuan (kg)</th><th class="num">Berat total (kg)</th>' + (sh ? '<th class="num">Total sheet</th>' : '') + '<th>Keterangan</th><th>Gudang</th><th>Customer</th><th>Tanggal Stok</th></tr></thead><tbody>' +
+      (cur.length ? cur.map(function (x, i) {
+        return '<tr><td align="center">' + num(i) + '</td><td>' + esc(x.idm) + '</td><td>' + esc(x.lot) + (x.coil ? '<br><small>Coil: ' + esc(x.coil) + '</small>' : '') + '</td><td>' + esc(x.nm) + ' ' + (x.src === 'inc' ? '<span class="src-inc">dari Incoming</span>' : '<span class="src-ctoh">contoh</span>') + '</td><td>' + esc(x.sup) + '</td>' +
+          '<td class="num">' + n(x.th, 2) + '</td><td class="num">' + n(x.w, 2) + '</td><td class="num">' + pj(x) + '</td>' + (sh ? '' : '<td class="num">' + n(x.qty, 2) + ' ' + esc(x.bentuk) + '</td>') + '<td class="num">' + n(x.berat, 2) + '</td><td class="num">' + n(x.total, 2) + '</td>' + (sh ? '<td class="num">' + n(x.sheet, 0) + '</td>' : '') +
+          '<td>' + esc(x.ket) + '</td><td>GUDANG FINISH GOOD</td><td>' + esc(x.cust) + '</td><td>' + esc(applied) + '</td></tr>';
+      }).join('') : '<tr><td class="empty" colspan="15">Belum ada stok ' + esc(label(tab)) + ' yang sesuai pada tanggal ini. Coba ubah tanggal, filter, atau Reset filter.</td></tr>') +
+      '</tbody><tfoot><tr><td colspan="' + (sh ? 9 : 10) + '" class="fg-tot">Total berat hasil filter <small>Seluruh halaman, ' + esc(label(tab)) + '</small></td><td class="num"><b>' + n(tot, 2) + '</b></td><td colspan="' + (sh ? 5 : 4) + '"></td></tr></tfoot></table></div>' +
+      '<div class="fg-foot"><div>Tampilkan <select id="sz">' + [10, 20, 50, 100, 150].map(function (v) { return '<option' + (v === size ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select> baris &nbsp; ' +
+      (l.length ? (pageNo * size + 1) + '–' + Math.min(l.length, pageNo * size + size) + ' dari ' + l.length + ' baris stok' : '0 baris stok') + '</div>' +
+      '<div class="fg-pg"><button class="btn btn-default btn-sm" data-p="' + (pageNo - 1) + '"' + (pageNo ? '' : ' disabled') + '>Previous</button> ' +
+      Array.apply(null, {length:pages}).map(function (_, i) { return '<button class="btn btn-default btn-sm' + (i === pageNo ? ' on' : '') + '" data-p="' + i + '">' + (i + 1) + '</button>'; }).join(' ') +
+      ' <button class="btn btn-default btn-sm" data-p="' + (pageNo + 1) + '"' + (pageNo < pages - 1 ? '' : ' disabled') + '>Next</button></div></div>';
+    M.$('#so').onclick = function () { dir = dir === 'asc' ? 'desc' : 'asc'; draw(); };
+    M.$('#sz').onchange = function () { size = +this.value; pageNo = 0; draw(); };
+    M.$('#tb').querySelectorAll('[data-p]').forEach(function (b) { b.onclick = function () { pageNo = +b.dataset.p; draw(); }; });
+  }
+  function err(msg) { M.$('#de').textContent = msg; M.$('#de').hidden = !msg; }
+  M.$('#ap').onclick = function () {
+    var d = f.date.value;
+    if (!d || d > today) return err('Tanggal stok harus valid dan tidak melebihi hari ini.');
+    err(''); applied = d; pageNo = 0; draw();
+  };
+  f.onsubmit = function (e) { e.preventDefault(); M.$('#ap').click(); };
+  var timer; [f.q, f.w, f.th].forEach(function (i) { i.oninput = function () { clearTimeout(timer); timer = setTimeout(function () { pageNo = 0; draw(); }, 450); }; });
+  M.$('#rs').onclick = function () { clearTimeout(timer); f.date.value = today; applied = today; f.q.value = ''; f.w.value = ''; f.th.value = ''; err(''); dir = 'asc'; pageNo = 0; draw(); };
+  M.$('#xl').onclick = function () { M.toast('Peragaan: Export Excel Stock Finish Good ' + label(tab) + ' tanggal ' + applied + '.', 'ok'); };
+  M.$('#bt').onclick = function (e) { var a = e.target.closest('a'); if (!a) return; e.preventDefault(); tab = a.dataset.b; pageNo = 0; M.$('#bt').querySelectorAll('a').forEach(function (x) { x.classList.toggle('on', x === a); }); draw(); };
+  draw();
+})();
+</script>
+</body>
+</html>

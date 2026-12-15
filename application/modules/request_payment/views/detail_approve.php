@@ -115,12 +115,10 @@ if ($type == 'expense') {
 					<div class="col-md-6">
 						<input type="text" name="date" class="form-control" style="margin-bottom: 1rem;" readonly value="<?= $tgl_doc; ?>">
 					</div>
-<?php if ($type != 'po') : ?>
 					<div class="col-md-4 text-right" style="margin-bottom: 1rem;"><label for="" class="control-label">Reject Reason</label></div>
 					<div class="col-md-6" style="margin-bottom: 1rem;">
 						<input type="text" name="reject_reason" class="form-control reject_reason" value="">
 					</div>
-					<?php endif; ?>
 				</div>
 
 			</div>
@@ -648,9 +646,7 @@ if ($type == 'expense') {
 			<div class="col-md-12"></div>
 			<div class="">
 				<button type="button" class="btn btn-success btn-sm text-right pull-right" id="process"><i class="fa fa-save">&nbsp;</i>Process</button>
-<?php if ($type != 'po') : ?>
 				<button type="button" class="btn btn-danger btn-sm text-right pull-right" style="margin-right: 0.5em;" id="reject"><i class="fa fa-close">&nbsp;</i>Reject</button>
-				<?php endif; ?>
 				<a href="<?= base_url($this->uri->segment(1) . '/list_approve_management'); ?>" class="btn btn-default btn-sm pull-right" style="margin-right: 0.5em;"><i class="fa fa-reply">&nbsp;</i>Back</a>
 			</div>
 		</div>

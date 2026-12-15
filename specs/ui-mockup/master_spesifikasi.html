@@ -19,6 +19,13 @@
   var fa = M.$('#fa'); fa.innerHTML = M.opts(S.cat2, '', 'id', 'nama', 'Semua');
 
   function alloy(id) { return (S.cat2.filter(function (x) { return x.id === id; })[0] || {}).nama || '-'; }
+  function nmAlloy(x) { return x.nama + ' (' + alloy(x.id_cat2) + ')'; }
+  function ekvNama(r) { return (r.ekv || []).map(function (i) { return rows.filter(function (x) { return x.id === i; })[0]; }).filter(Boolean); }
+  /* Ekuivalen dua arah: pilihan pada satu spesifikasi ikut tercatat di spesifikasi pasangannya. Tidak berantai. */
+  function setEkv(r, ids) {
+    rows.forEach(function (x) { if (x === r) return; var l = x.ekv || [], i = l.indexOf(r.id), mau = ids.indexOf(x.id) > -1; if (mau && i < 0) l.push(r.id); else if (!mau && i > -1) l.splice(i, 1); x.ekv = l; });
+    r.ekv = ids.slice();
+  }
   function used(r) { return S.material.filter(function (m) { return m.id_spek === r.id; }); }
 
   function addBtn() { M.$('#addwrap').innerHTML = M.perm.Add ? '<button class="btn btn-success btn-sm" id="add">＋ Add</button>' : ''; if (M.perm.Add) M.$('#add').onclick = function () { form(); }; }
@@ -30,6 +37,7 @@
       {key:'id', label:'Id Spesifikasi', width:'14%'},
       {label:'Type Alloy', text: function (r) { return alloy(r.id_cat2); }},
       {key:'nama', label:'Nama Spesifikasi'},
+      {label:'Spesifikasi Ekuivalen', text: function (r) { return ekvNama(r).map(function (x) { return x.nama; }).join(', ') || '-'; }},
       {label:'Dipakai (material)', text: function (r) { return used(r).length; }},
       {label:'Status', html: function (r) { return M.badge(r.aktif); }, text: function (r) { return r.aktif === 'aktif' ? 'Aktif' : 'Non Aktif'; }}
     ],
@@ -38,7 +46,7 @@
       var r = rows.filter(function (x) { return x.id === id; })[0];
       if (a === 'view') view(r); else if (a === 'edit') form(r);
       else if (used(r).length) M.swal({title:'Tidak bisa dihapus', text:'Spesifikasi ' + r.nama + ' masih dipakai ' + used(r).length + ' material. Non-aktifkan saja.', type:'error'});
-      else M.delFlow('Data Spesifikasi akan di hapus.', 'Data Spesifikasi berhasil dihapus.', function () { rows.splice(rows.indexOf(r), 1); t.refresh(); });
+      else M.delFlow('Data Spesifikasi akan di hapus.', 'Data Spesifikasi berhasil dihapus.', function () { setEkv(r, []); rows.splice(rows.indexOf(r), 1); t.refresh(); });
     }
   });
   fa.onchange = function () { t.refresh(); };
@@ -47,6 +55,7 @@
     var u = used(r);
     M.modal('Detail Spesifikasi', '<dl class="dl"><dt>Id Spesifikasi</dt><dd>' + M.esc(r.id) + '</dd><dt>Type Alloy</dt><dd>' + M.esc(alloy(r.id_cat2)) + '</dd>' +
       '<dt>Nama Spesifikasi</dt><dd>' + M.esc(r.nama) + '</dd><dt>Status</dt><dd>' + M.badge(r.aktif) + '</dd></dl>' +
+      '<div class="fsec">Spesifikasi Ekuivalen</div>' + (ekvNama(r).length ? M.esc(ekvNama(r).map(nmAlloy).join(', ')) : '<em>Belum ada.</em>') +
       '<div class="fsec">Dipakai di material (' + u.length + ')</div>' +
       (u.length ? '<table class="mini"><thead><tr><th>Id Material</th><th>Nama Material</th></tr></thead><tbody>' + u.map(function (m) { return '<tr><td>' + M.esc(m.id) + '</td><td>' + M.esc(m.nama) + '</td></tr>'; }).join('') + '</tbody></table>' : '<em>Belum dipakai.</em>'), {size:'sm'});
   }
@@ -59,7 +68,19 @@
       M.fg('Nama Spesifikasi', '<input type="text" name="nama" required placeholder="Contoh: C2680, 304, SPCC-SD" value="' + M.esc(edit ? r.nama : '') + '">') +
       (edit ? M.fg('Status', '<div class="radio-row"><label><input type="radio" name="aktif" value="aktif"' + (r.aktif === 'aktif' ? ' checked' : '') + '> Aktif</label>' +
         '<label><input type="radio" name="aktif" value="nonaktif"' + (r.aktif !== 'aktif' ? ' checked' : '') + '> Non Aktif</label></div>') : '') +
+      '<div class="fsec">Spesifikasi Ekuivalen</div><div class="eqnote">Pilih spesifikasi yang dianggap setara (boleh lebih dari satu, boleh beda Type Alloy). Berlaku dua arah.</div>' +
+      '<div id="ekvsel" style="margin-bottom:6px"></div><input type="text" id="ekvq" placeholder="Cari spesifikasi atau type alloy..." style="width:100%;border:1px solid #d2d6de;padding:6px 10px"><div id="ekvlist" style="max-height:180px;overflow:auto;border:1px solid #eee;padding:4px 8px;margin-bottom:10px"></div>' +
       '<div class="form-actions"><button class="btn btn-primary" type="submit">💾 Save</button></div></form>', {size:'sm'});
+    var pilih = edit ? (r.ekv || []).slice() : [];
+    function drawEkv() {
+      var q = b.querySelector('#ekvq').value.trim().toLowerCase();
+      b.querySelector('#ekvsel').innerHTML = 'Dipilih: ' + (pilih.length ? rows.filter(function (x) { return pilih.indexOf(x.id) > -1; }).map(function (x) { return '<b>' + M.esc(nmAlloy(x)) + '</b>'; }).join(', ') : '<em>belum ada</em>');
+      b.querySelector('#ekvlist').innerHTML = rows.filter(function (x) { return x !== r && (x.aktif === 'aktif' || pilih.indexOf(x.id) > -1) && (!q || nmAlloy(x).toLowerCase().indexOf(q) > -1); })
+        .sort(function (a, c) { return nmAlloy(a).localeCompare(nmAlloy(c)); })
+        .map(function (x) { return '<label style="display:block;font-weight:400"><input type="checkbox" style="width:auto" data-ekv="' + M.esc(x.id) + '"' + (pilih.indexOf(x.id) > -1 ? ' checked' : '') + '> ' + M.esc(nmAlloy(x)) + '</label>'; }).join('') || '<em>Tidak ada yang cocok.</em>';
+    }
+    drawEkv(); b.querySelector('#ekvq').oninput = drawEkv;
+    b.querySelector('#ekvlist').onchange = function (e) { var id = e.target.dataset.ekv; if (!id) return; var i = pilih.indexOf(id); if (e.target.checked && i < 0) pilih.push(id); else if (!e.target.checked && i > -1) pilih.splice(i, 1); drawEkv(); };
     b.querySelector('form').onsubmit = function (e) {
       e.preventDefault(); var f = e.target; if (!M.validate(f)) return;
       var nm = f.nama.value.trim().toUpperCase();
@@ -70,6 +91,7 @@
           var o = r;
           if (edit) { r.id_cat2 = f.id_cat2.value; r.nama = nm; r.aktif = f.aktif.value; used(r).forEach(function (m) { m.spek = nm; m.id_cat2 = r.id_cat2; }); }
           else { o = {id:M.nextId('I20', rows), id_cat2:f.id_cat2.value, nama:nm, aktif:'aktif'}; rows.push(o); }
+          setEkv(o, pilih);
           t.refresh();
         }});
     };

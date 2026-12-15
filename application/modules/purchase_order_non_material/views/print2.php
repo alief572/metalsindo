@@ -144,9 +144,9 @@
                     <td style="width: 8%; font-size: 8px;"><?= $row->idmaterial ?></td>
                     <td style="width: 32%; font-size: 8px;"><?= $row->nama ?></td>
                     <td style="width: 6%; font-size: 8px;" align="center"><?= ucfirst($row->satuan) ?></td>
-                    <td style="width: 7%; font-size: 8px;" align="right"><?= number_format($row->qty / $konversi) ?></td>
+                    <td style="width: 7%; font-size: 8px;" align="right"><?= rtrim(rtrim(number_format($row->qty / $konversi, 2), '0'), '.') ?></td>
                     <td style="width: 15%; font-size: 8px; white-space: nowrap;" align="right"><?= $h->matauang ?> <?= number_format($row->hargasatuan, 2) ?></td>
-                    <td style="width: 6%; font-size: 8px;" align="right"><?= number_format($row->qty) ?></td>
+                    <td style="width: 6%; font-size: 8px;" align="right"><?= rtrim(rtrim(number_format($row->qty, 2), '0'), '.') ?></td>
                     <td style="width: 8%; font-size: 8px;" align="right"><?= number_format($row->nilai_disc) ?></td>
                     <td style="width: 18%; font-size: 8px; white-space: nowrap;" align="right"><?= $h->matauang ?> <?= number_format($JH, 2) ?></td>
                 </tr>

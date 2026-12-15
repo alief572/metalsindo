@@ -109,6 +109,7 @@ class Inventory_4 extends Admin_Controller
 			'eq'             => $eq,
 			'id_spesifikasi' => $sid_edit,
 			'thickness'      => (string)($row0->thickness ?? ''),
+			'list_hscode'    => $this->Inventory_4_model->list_hscode($row0->hscode ?? ''),
 		];
 		$this->template->set('results', $data);
 		$this->template->title('Add Inventory');
@@ -147,7 +148,8 @@ class Inventory_4 extends Admin_Controller
 			'supl' => $supl,
 			'id_surface' => $id_surface,
 			'id_supplier' => $id_supplier,
-			'dt_suplier' => $dt_suplier
+			'dt_suplier' => $dt_suplier,
+			'list_hscode' => $this->Inventory_4_model->list_hscode(isset($inven[0]->hscode) ? $inven[0]->hscode : ''),
 		];
 		$this->template->set('results', $data);
 		$this->template->title('Add Inventory');
@@ -238,6 +240,7 @@ class Inventory_4 extends Admin_Controller
 			'id_spesifikasi' => '',
 			'thickness'      => '',
 			'is_roll'        => ($id === 'B2000001'),
+			'list_hscode'    => $this->Inventory_4_model->list_hscode(),
 		];
 		$this->template->set('results', $data);
 		$this->template->title('Add Inventory');
@@ -417,6 +420,7 @@ class Inventory_4 extends Admin_Controller
 				'total_weight'				=> $weight_kg
 			);
 			//Add Data
+			$header1 = array_merge($header1, $this->hs_alias_cols(isset($h1['nm_alias']) ? $h1['nm_alias'] : null, isset($h1['hscode']) ? $h1['hscode'] : null));
 			$this->db->insert('ms_inventory_category3', $header1);
 			$bookp =  array(
 				'id_category3'	 		=> $code,
@@ -564,6 +568,7 @@ class Inventory_4 extends Admin_Controller
 				'alloy'		        	=> $alloy,
 				'total_weight'				=> $weight_kg
 			);
+			$header1 = array_merge($header1, $this->hs_alias_cols(isset($h1['nm_alias']) ? $h1['nm_alias'] : null, isset($h1['hscode']) ? $h1['hscode'] : null));
 			$this->db->where('id_category3', $id)->update("ms_inventory_category3", $header1);
 			$bookp =  array(
 				'alloy'		        	=> $alloy,
@@ -1057,6 +1062,7 @@ class Inventory_4 extends Admin_Controller
 			'komposisi' => $M->kompos($id),
 			'surface'   => $surf,
 			'eq_html'   => $this->eq_html($res, false, false, $row->thickness, $eq['manual']),
+			'hs_info'   => $M->hscode_info(isset($row->hscode) ? $row->hscode : ''),
 		);
 		$this->template->set('results', $data);
 		$this->template->render('view_roll');
@@ -1100,6 +1106,7 @@ class Inventory_4 extends Admin_Controller
 			'speks'     => $row ? $M->opsi('spek', $row->id_category2, (string) $row->id_spesifikasi) : array(),
 			'suppliers' => $this->db->where('deleted', 0)->order_by('name_suplier', 'ASC')->get('master_supplier')->result(),
 			'dimensi'   => $M->dimensi_sheet(),
+			'list_hscode' => $M->list_hscode($row && isset($row->hscode) ? $row->hscode : ''),
 		);
 		$this->template->set('results', $data);
 		$this->template->title($mode === 'edit' ? 'Edit Material' : 'Tambah Material');
@@ -1123,6 +1130,7 @@ class Inventory_4 extends Admin_Controller
 			'sup'    => $M->supl($id),
 			'berat'  => $M->berat_sheet(isset($dim['THICKNESS']) ? $dim['THICKNESS'] : 0, isset($dim['WIDTH']) ? $dim['WIDTH'] : 0, isset($dim['LENGTH']) ? $dim['LENGTH'] : 0, $row->density),
 			'eq_html' => $this->eq_html($res, false, true, $row->thickness, $eq['manual']),
+			'hs_info' => $M->hscode_info(isset($row->hscode) ? $row->hscode : ''),
 		);
 		$this->template->set('results', $data);
 		$this->template->render('view_sheet');
@@ -1351,7 +1359,33 @@ class Inventory_4 extends Admin_Controller
 			'mountly_forecast' => $d['stok']['forecast'], 'safety_stock' => $d['stok']['safety'],
 			'order_point' => $d['stok']['order'], 'maksimum' => $d['stok']['max'],
 			'thickness' => $d['dim']['THICKNESS'], 'nama' => $d['nama'], 'total_weight' => $d['berat'],
-		);
+		) + $this->hs_alias_cols($this->input->post('nm_alias'), $this->input->post('hscode'));
+	}
+
+	/*
+	 * Kolom Alias Name dan HS Code material (dipakai ROS). Hanya diisi bila kolomnya sudah ada,
+	 * jadi form tetap bisa menyimpan sebelum migrasi ms_inventory_category3 dijalankan.
+	 * NULL (field tidak terkirim) = biarkan nilai lama.
+	 */
+	private function hs_alias_cols($alias, $hscode)
+	{
+		static $ada = null;
+		if ($ada === null) {
+			$ada = $this->db->field_exists('nm_alias', 'ms_inventory_category3') && $this->db->field_exists('hscode', 'ms_inventory_category3');
+		}
+		if (!$ada) {
+			return array();
+		}
+		$out = array();
+		if ($alias !== null) {
+			$alias = trim((string) $alias);
+			$out['nm_alias'] = ($alias === '') ? null : mb_substr($alias, 0, 255);
+		}
+		if ($hscode !== null) {
+			$hscode = trim((string) $hscode);
+			$out['hscode'] = ($hscode === '') ? null : $hscode;
+		}
+		return $out;
 	}
 
 	public function saveNewSheet()

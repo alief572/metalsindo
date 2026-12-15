@@ -579,7 +579,7 @@ class Purchase_order_non_material extends Admin_Controller
 			
 			<th id='totalwidth_" . $loop . "'	><input  type='number' style='font-size:90%'	class='form-control' id='dt_totalwidth_" . $loop . "' 	required name='dt[" . $loop . "][totalwidth]' onblur='HitungHarga(" . $loop . ")' ></th>
 			
-			<th id='qty_" . $loop . "'			hidden style='font-size:90%'><input style='font-size:90%' type='number' 			class='form-control' id='dt_qty_" . $loop . "' 			required name='dt[" . $loop . "][qty]' onkeyup='HitungUP(" . $loop . ")' ></th>
+			<th id='qty_" . $loop . "'			hidden style='font-size:90%'><input style='font-size:90%' type='number' step='any' 			class='form-control' id='dt_qty_" . $loop . "' 			required name='dt[" . $loop . "][qty]' onkeyup='HitungUP(" . $loop . ")' ></th>
 			
 			<th 							style='font-size:90%' ><select		style='font-size:90%'				class='form-control' id='dt_ratelme_" . $loop . "' 		required name='dt[" . $loop . "][ratelme]' onchange='CariPrice(" . $loop . ")'>
 			<option value=''>-Pilih-</option>
@@ -623,7 +623,7 @@ class Purchase_order_non_material extends Admin_Controller
 			<th id='description_" . $loop . "'	style='font-size:90%'><input style='font-size:90%' type='text' 			class='form-control' id='dt_description_" . $loop . "' 	required name='dt[" . $loop . "][description]' ></th>
 			<th id='width_" . $loop . "'		><input  type='number' style='font-size:90%'	class='form-control' id='dt_width_" . $loop . "' 		required name='dt[" . $loop . "][width]' onkeyup='HitungHarga(" . $loop . ")' ></th>
 			<th id='totalwidth_" . $loop . "'	><input  type='number' style='font-size:90%'	class='form-control' id='dt_totalwidth_" . $loop . "' 	required name='dt[" . $loop . "][totalwidth]' onkeyup='HitungHarga(" . $loop . ")' ></th>
-			<th id='qty_" . $loop . "'			hidden style='font-size:90%'><input style='font-size:90%' type='number' 			class='form-control' id='dt_qty_" . $loop . "' 			required name='dt[" . $loop . "][qty]' onkeyup='HitungUP(" . $loop . ")' ></th>
+			<th id='qty_" . $loop . "'			hidden style='font-size:90%'><input style='font-size:90%' type='number' step='any' 			class='form-control' id='dt_qty_" . $loop . "' 			required name='dt[" . $loop . "][qty]' onkeyup='HitungUP(" . $loop . ")' ></th>
 			<th 							style='font-size:90%' ><select		style='font-size:90%'		class='form-control' id='dt_ratelme_" . $loop . "' 		required name='dt[" . $loop . "][ratelme]' onchange='CariPrice(" . $loop . ")'>
 			<option value=''>-Pilih-</option>
 			<option value='Hari Ini'>Hari ini</option>
@@ -745,7 +745,7 @@ class Purchase_order_non_material extends Admin_Controller
 		
 		<td ><input		readonly  	type='number' 	value='" . $totalwidth . "'	class='form-control' id='dt_totalwidth_" . $loop . "' 			required name='dt[" . $loop . "][totalwidth]'  ></td>
 		
-		<td hidden><input		readonly  	type='number' 	value='" . $qty . "'				class='form-control' id='dt_qty_" . $loop . "' 			required name='dt[" . $loop . "][qty]'  ></td>
+		<td hidden><input		readonly  	type='number' step='any' 	value='" . $qty . "'				class='form-control' id='dt_qty_" . $loop . "' 			required name='dt[" . $loop . "][qty]'  ></td>
 		
 		<td ><input		readonly  	type='text' 	value='" . $ratelme . "'			class='form-control' id='dt_ratelme_" . $loop . "' 			required name='dt[" . $loop . "][ratelme]'  ></td>
 		
