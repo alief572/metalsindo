@@ -384,7 +384,11 @@ class Asset extends Admin_Controller
 			$date_now_real 	= date('Y-m-d');
 
 			if (!empty($data['tanggal'])) {
-				$date_now 	= $data['tanggal'];
+				// normalisasi ke Y-m-d agar substr() bulan/tahun selalu numerik
+				$ts_tanggal = strtotime($data['tanggal']);
+				if ($ts_tanggal !== false) {
+					$date_now = date('Y-m-d', $ts_tanggal);
+				}
 			}
 
 			for ($x = 1; $x <= $jmlx; $x++) {
@@ -394,7 +398,7 @@ class Asset extends Admin_Controller
 				// $Tanggal 	= date('Y-m', mktime(0,0,0,substr($date_now,5,2)+ $x,1,substr($date_now,0,4)));
 				//bulan sekarang langsung disusutkan
 				$TglNow		= date('Y-m', strtotime($date_now_real));
-				$Tanggal 	= date('Y-m', mktime(0, 0, 0, substr($date_now, 5, 2) + $x, 0, substr($date_now, 0, 4)));
+				$Tanggal 	= date('Y-m', mktime(0, 0, 0, (int) substr($date_now, 5, 2) + $x, 0, (int) substr($date_now, 0, 4)));
 				$flagx		= 'X';
 				if ($penyusutan == 'Y') {
 					$flagx		= 'N';
