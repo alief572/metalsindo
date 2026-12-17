@@ -412,6 +412,23 @@ class Retur_pmb_cn extends Admin_Controller
 			'po' => $get_po
 		];
 
+		// Length diambil dengan logika yang sama seperti Print SJ (dt_incoming per PO detail + lot).
+		// Baris hasil get_sj_print_data berurutan sama dengan detail DN (order by id).
+		$detail_lengths = [];
+		if (!empty($get_dn_detail)) {
+			usort($get_dn_detail, function ($a, $b) {
+				return (int) $a->id - (int) $b->id;
+			});
+			$data['detail'] = $get_dn_detail;
+			$sj_data = $this->Retur_pmb_cn_model->get_sj_print_data($get_dn_header, $get_retur_header);
+			if (count($sj_data['detail']) === count($get_dn_detail)) {
+				foreach ($sj_data['detail'] as $idx => $sj_row) {
+					$detail_lengths[$idx] = isset($sj_row->print_length) ? $sj_row->print_length : null;
+				}
+			}
+		}
+		$data['detail_lengths'] = $detail_lengths;
+
 		$this->load->view('print', $data);
 	}
 }

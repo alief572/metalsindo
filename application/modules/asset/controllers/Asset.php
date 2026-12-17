@@ -959,4 +959,618 @@ class Asset extends Admin_Controller
 		//unduh file
 		$objWriter->save("php://output");
 	}
+
+	/**
+	 * Template Excel untuk upload data asset.
+	 * Kolom mengikuti form Tambah Asset (modal.php -> saved()).
+	 * Nilai pilihan berformat "ID | Nama"; ID = bagian sebelum "|".
+	 */
+	public function download_template_upload()
+	{
+		set_time_limit(0);
+		ini_set('memory_limit', '512M');
+
+		$this->load->library("PHPExcel");
+		$objPHPExcel = new PHPExcel();
+
+		$maxRow = 501; // header baris 1, data baris 2..501
+
+		$style_header = array(
+			'borders' => array('allborders' => array('style' => PHPExcel_Style_Border::BORDER_THIN, 'color' => array('rgb' => '000000'))),
+			'fill' => array('type' => PHPExcel_Style_Fill::FILL_SOLID, 'color' => array('rgb' => 'BDD7EE')),
+			'font' => array('bold' => true),
+			'alignment' => array(
+				'horizontal' => PHPExcel_Style_Alignment::HORIZONTAL_CENTER,
+				'vertical' => PHPExcel_Style_Alignment::VERTICAL_CENTER,
+				'wrap' => true
+			)
+		);
+
+		// ===== Data referensi (sumber sama dengan form Tambah Asset) =====
+		$refs = array();
+
+		$rows = array();
+		foreach ($this->Asset_model->getList('asset_branch') as $r) {
+			$rows[] = array($r['id_branch'] . ' | ' . strtoupper($r['nm_alias']), $r['id_branch'], strtoupper($r['nm_alias']));
+		}
+		$refs['ASSET_MILIK'] = array('title' => 'REF_ASSET_MILIK', 'header' => array('PILIHAN', 'ID', 'NAMA'), 'rows' => $rows);
+
+		$rows = array();
+		foreach ($this->Asset_model->getList('asset_category') as $r) {
+			$rows[] = array($r['id'] . ' | ' . strtoupper($r['nm_category']), $r['id'], strtoupper($r['nm_category']));
+		}
+		$refs['KATEGORI'] = array('title' => 'REF_KATEGORI', 'header' => array('PILIHAN', 'ID', 'NAMA'), 'rows' => $rows);
+
+		$rows = array();
+		foreach ($this->Asset_model->getList('asset_category_pajak') as $r) {
+			$rows[] = array($r['id'] . ' | ' . strtoupper($r['nm_category']), $r['id'], strtoupper($r['nm_category']), $r['jangka_waktu']);
+		}
+		$refs['KATEGORI_PAJAK'] = array('title' => 'REF_KATEGORI_PAJAK', 'header' => array('PILIHAN', 'ID', 'NAMA', 'JANGKA WAKTU (TAHUN)'), 'rows' => $rows);
+
+		$rows = array();
+		foreach ($this->Asset_model->getList('department') as $r) {
+			$rows[] = array($r['id'] . ' | ' . strtoupper($r['nm_dept']), $r['id'], strtoupper($r['nm_dept']));
+		}
+		$refs['DEPARTMENT'] = array('title' => 'REF_DEPARTMENT', 'header' => array('PILIHAN', 'ID', 'NAMA'), 'rows' => $rows);
+
+		$rows = array();
+		$listCenter = $this->db->query("SELECT a.id, a.id_dept, a.cost_center, b.nm_dept FROM department_center a LEFT JOIN department b ON a.id_dept = b.id ORDER BY a.id_dept, a.cost_center")->result_array();
+		foreach ($listCenter as $r) {
+			$rows[] = array($r['id'] . ' | ' . strtoupper($r['cost_center']), $r['id'], strtoupper($r['cost_center']), $r['id_dept'], strtoupper($r['nm_dept']));
+		}
+		$refs['COST_CENTER'] = array('title' => 'REF_COST_CENTER', 'header' => array('PILIHAN', 'ID', 'COST CENTER', 'ID DEPARTMENT', 'DEPARTMENT'), 'rows' => $rows);
+
+		$rows = array();
+		foreach ($this->Asset_model->getList('acc_master_coa') as $r) {
+			$rows[] = array($r['no_perkiraan'] . ' | ' . $r['nama'], $r['no_perkiraan'], $r['nama']);
+		}
+		$refs['KELOMPOK'] = array('title' => 'REF_KELOMPOK_PENYUSUTAN', 'header' => array('PILIHAN', 'NO PERKIRAAN', 'NAMA'), 'rows' => $rows);
+
+		// ===== Sheet DATA_ASSET =====
+		$sheet = $objPHPExcel->getActiveSheet();
+		$sheet->setTitle('DATA_ASSET');
+
+		// kolom => array(header, lebar, key referensi dropdown)
+		$columns = array(
+			'A' => array('KODE ASSET', 18, null),
+			'B' => array('NAMA ASSET*', 35, null),
+			'C' => array('ASSET MILIK*', 20, 'ASSET_MILIK'),
+			'D' => array('KATEGORI*', 25, 'KATEGORI'),
+			'E' => array('KATEGORI PAJAK*', 28, 'KATEGORI_PAJAK'),
+			'F' => array('DEPARTMENT*', 20, 'DEPARTMENT'),
+			'G' => array('COST CENTER*', 35, 'COST_CENTER'),
+			'H' => array('NILAI ASSET*', 18, null),
+			'I' => array('TANGGAL PEROLEHAN (YYYY-MM-DD)', 20, null),
+			'J' => array('QTY*', 8, null),
+			'K' => array('PENYUSUTAN (Y/N)*', 12, null),
+			'L' => array('KELOMPOK PENYUSUTAN*', 40, 'KELOMPOK'),
+		);
+
+		foreach ($columns as $col => $cfg) {
+			$sheet->setCellValue($col . '1', $cfg[0]);
+			$sheet->getColumnDimension($col)->setWidth($cfg[1]);
+
+			if (!empty($cfg[2]) && count($refs[$cfg[2]]['rows']) > 0) {
+				$last = count($refs[$cfg[2]]['rows']) + 1;
+				$this->_template_list_validation($sheet, $col . '2:' . $col . $maxRow, "'" . $refs[$cfg[2]]['title'] . "'!\$A\$2:\$A\$" . $last);
+			}
+		}
+		$sheet->getStyle('A1:L1')->applyFromArray($style_header);
+		$sheet->getRowDimension(1)->setRowHeight(32);
+		$sheet->freezePane('A2');
+
+		$sheet->getStyle('A2:B' . $maxRow)->getNumberFormat()->setFormatCode(PHPExcel_Style_NumberFormat::FORMAT_TEXT);
+		$sheet->getStyle('H2:H' . $maxRow)->getNumberFormat()->setFormatCode('#,##0');
+		$sheet->getStyle('I2:I' . $maxRow)->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+
+		// Nilai asset > 0
+		$dv = $sheet->getDataValidation('H2:H' . $maxRow);
+		$dv->setType(PHPExcel_Cell_DataValidation::TYPE_DECIMAL);
+		$dv->setOperator(PHPExcel_Cell_DataValidation::OPERATOR_GREATERTHAN);
+		$dv->setFormula1('0');
+		$dv->setAllowBlank(true);
+		$dv->setShowErrorMessage(true);
+		$dv->setErrorTitle('Nilai Asset');
+		$dv->setError('Nilai asset harus angka lebih dari 0.');
+
+		// Tanggal perolehan
+		$dv = $sheet->getDataValidation('I2:I' . $maxRow);
+		$dv->setType(PHPExcel_Cell_DataValidation::TYPE_DATE);
+		$dv->setOperator(PHPExcel_Cell_DataValidation::OPERATOR_GREATERTHAN);
+		$dv->setFormula1('1');
+		$dv->setAllowBlank(true);
+		$dv->setShowErrorMessage(true);
+		$dv->setErrorTitle('Tanggal Perolehan');
+		$dv->setError('Isi tanggal dengan format yyyy-mm-dd. Kosongkan jika memakai tanggal hari ini.');
+
+		// Qty bilangan bulat >= 1
+		$dv = $sheet->getDataValidation('J2:J' . $maxRow);
+		$dv->setType(PHPExcel_Cell_DataValidation::TYPE_WHOLE);
+		$dv->setOperator(PHPExcel_Cell_DataValidation::OPERATOR_GREATERTHANOREQUAL);
+		$dv->setFormula1('1');
+		$dv->setAllowBlank(true);
+		$dv->setShowErrorMessage(true);
+		$dv->setErrorTitle('Qty');
+		$dv->setError('Qty harus bilangan bulat minimal 1.');
+
+		// Penyusutan Y/N
+		$this->_template_list_validation($sheet, 'K2:K' . $maxRow, '"Y,N"');
+
+		// ===== Sheet PETUNJUK =====
+		$help = $objPHPExcel->createSheet();
+		$help->setTitle('PETUNJUK');
+		$petunjuk = array(
+			array('PETUNJUK PENGISIAN TEMPLATE UPLOAD ASSET'),
+			array(''),
+			array('1. Isi data pada sheet DATA_ASSET mulai baris 2. Jangan mengubah urutan atau nama kolom di baris 1.'),
+			array('2. Kolom bertanda * wajib diisi.'),
+			array('3. Kolom pilihan (Asset Milik, Kategori, Kategori Pajak, Department, Cost Center, Kelompok Penyusutan) dipilih dari dropdown. Format "ID | Nama", sistem membaca ID sebelum tanda |.'),
+			array('4. Cost Center harus milik Department yang dipilih. Lihat kolom ID DEPARTMENT di sheet REF_COST_CENTER.'),
+			array('5. Nilai Asset adalah nilai per unit, isi angka tanpa titik/koma pemisah ribuan.'),
+			array('6. Tanggal Perolehan format yyyy-mm-dd. Jika kosong memakai tanggal hari ini.'),
+			array('7. Qty = jumlah unit. Satu baris dengan qty N akan membuat N kode asset (sama seperti Tambah Asset).'),
+			array('8. Penyusutan: Y = disusutkan, N = tidak disusutkan.'),
+			array('9. Jangka Waktu dan Depresiasi Perbulan dihitung otomatis dari Kategori Pajak: depresiasi perbulan = Nilai Asset / (Jangka Waktu x 12).'),
+			array('10. Foto asset tidak bisa diupload lewat Excel.'),
+			array('11. Data maksimal ' . ($maxRow - 1) . ' baris per file.'),
+		);
+		foreach ($petunjuk as $i => $line) {
+			$help->setCellValue('A' . ($i + 1), $line[0]);
+		}
+		$help->getStyle('A1')->getFont()->setBold(true)->setSize(13);
+		$help->getColumnDimension('A')->setWidth(130);
+
+		// Contoh baris
+		$exRow = count($petunjuk) + 2;
+		$help->setCellValue('A' . $exRow, 'CONTOH PENGISIAN:');
+		$help->getStyle('A' . $exRow)->getFont()->setBold(true);
+		$exRow++;
+		$first = function ($key) use ($refs) {
+			return !empty($refs[$key]['rows']) ? $refs[$key]['rows'][0][0] : '';
+		};
+		$exHeader = array();
+		foreach ($columns as $cfg) {
+			$exHeader[] = $cfg[0];
+		}
+		$exData = array('AST-001', 'LAPTOP DELL LATITUDE', $first('ASSET_MILIK'), $first('KATEGORI'), $first('KATEGORI_PAJAK'), $first('DEPARTMENT'), $first('COST_CENTER'), 15000000, date('Y-m-d'), 1, 'Y', $first('KELOMPOK'));
+		$help->fromArray($exHeader, null, 'A' . $exRow);
+		$help->fromArray($exData, null, 'A' . ($exRow + 1));
+		$help->getStyle('A' . $exRow . ':L' . $exRow)->applyFromArray($style_header);
+		$help->getStyle('A' . $exRow . ':A' . ($exRow + 1))->getAlignment()->setWrapText(false);
+
+		// ===== Sheet referensi =====
+		foreach ($refs as $ref) {
+			$rs = $objPHPExcel->createSheet();
+			$rs->setTitle($ref['title']);
+			$rs->fromArray($ref['header'], null, 'A1');
+			if (!empty($ref['rows'])) {
+				$rs->fromArray($ref['rows'], null, 'A2', true);
+			}
+			$lastCol = PHPExcel_Cell::stringFromColumnIndex(count($ref['header']) - 1);
+			$rs->getStyle('A1:' . $lastCol . '1')->applyFromArray($style_header);
+			for ($c = 0; $c < count($ref['header']); $c++) {
+				$rs->getColumnDimension(PHPExcel_Cell::stringFromColumnIndex($c))->setAutoSize(true);
+			}
+			$rs->getProtection()->setSheet(true);
+		}
+
+		$objPHPExcel->setActiveSheetIndex(0);
+
+		$objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007');
+		if (ob_get_length()) {
+			ob_end_clean();
+		}
+		header("Last-Modified: " . gmdate("D, d M Y H:i:s") . " GMT");
+		header("Cache-Control: no-store, no-cache, must-revalidate");
+		header("Pragma: no-cache");
+		header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+		header('Content-Disposition: attachment;filename="template-upload-asset.xlsx"');
+		$objWriter->save("php://output");
+		exit;
+	}
+
+	private function _template_list_validation($sheet, $range, $formula)
+	{
+		$dv = $sheet->getDataValidation($range);
+		$dv->setType(PHPExcel_Cell_DataValidation::TYPE_LIST);
+		$dv->setErrorStyle(PHPExcel_Cell_DataValidation::STYLE_STOP);
+		$dv->setAllowBlank(true);
+		$dv->setShowInputMessage(true);
+		$dv->setShowErrorMessage(true);
+		$dv->setShowDropDown(true);
+		$dv->setErrorTitle('Input tidak valid');
+		$dv->setError('Pilih nilai dari daftar dropdown.');
+		$dv->setFormula1($formula);
+	}
+
+	public function modal_upload()
+	{
+		$this->load->view('modal_upload');
+	}
+
+	/**
+	 * Upload bulk asset dari template Excel (download_template_upload).
+	 * Semua baris divalidasi dulu; jika ada satu error, tidak ada data yang disimpan.
+	 * Logika pembentukan asset & asset_generate mengikuti saved().
+	 */
+	public function upload_excel()
+	{
+		set_time_limit(0);
+		ini_set('memory_limit', '1024M');
+
+		if (empty($_FILES['file_excel']) || $_FILES['file_excel']['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($_FILES['file_excel']['tmp_name'])) {
+			echo json_encode(array('status' => 0, 'pesan' => 'File Excel belum dipilih atau gagal diupload.', 'errors' => array()));
+			return;
+		}
+
+		$file = $_FILES['file_excel'];
+		$ext  = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+		if (!in_array($ext, array('xls', 'xlsx'))) {
+			echo json_encode(array('status' => 0, 'pesan' => 'Format file harus .xls atau .xlsx.', 'errors' => array()));
+			return;
+		}
+		if ($file['size'] > 5 * 1024 * 1024) {
+			echo json_encode(array('status' => 0, 'pesan' => 'Ukuran file maksimal 5 MB.', 'errors' => array()));
+			return;
+		}
+
+		$result = $this->_process_upload_file($file['tmp_name']);
+		echo json_encode($result);
+	}
+
+	private function _process_upload_file($path)
+	{
+		$this->load->library("PHPExcel");
+		$maxData = 500;
+
+		try {
+			$reader = PHPExcel_IOFactory::createReader(PHPExcel_IOFactory::identify($path));
+			$reader->setReadDataOnly(true);
+			$excel = $reader->load($path);
+		} catch (Exception $e) {
+			return array('status' => 0, 'pesan' => 'File tidak bisa dibaca sebagai Excel.', 'errors' => array());
+		}
+
+		$sheet = $excel->getSheetByName('DATA_ASSET');
+		if (!$sheet) {
+			$sheet = $excel->getSheet(0);
+		}
+
+		$hB = strtoupper(trim((string) $sheet->getCell('B1')->getValue()));
+		$hL = strtoupper(trim((string) $sheet->getCell('L1')->getValue()));
+		if (strpos($hB, 'NAMA ASSET') !== 0 || strpos($hL, 'KELOMPOK PENYUSUTAN') !== 0) {
+			return array('status' => 0, 'pesan' => 'Format file tidak sesuai template. Gunakan tombol Download Template.', 'errors' => array());
+		}
+
+		// ===== Master data =====
+		$mBranch = $mCategory = $mPajak = $mDept = $mCenter = $mCoa = array();
+		foreach ($this->Asset_model->getList('asset_branch') as $r) {
+			$mBranch[(string) $r['id_branch']] = $r;
+		}
+		foreach ($this->Asset_model->getList('asset_category') as $r) {
+			$mCategory[(string) $r['id']] = $r;
+		}
+		foreach ($this->Asset_model->getList('asset_category_pajak') as $r) {
+			$mPajak[(string) $r['id']] = $r;
+		}
+		foreach ($this->Asset_model->getList('department') as $r) {
+			$mDept[(string) $r['id']] = $r;
+		}
+		foreach ($this->Asset_model->getList('department_center') as $r) {
+			$mCenter[(string) $r['id']] = $r;
+		}
+		foreach ($this->Asset_model->getList('acc_master_coa') as $r) {
+			$mCoa[(string) $r['no_perkiraan']] = $r;
+		}
+
+		// ===== Baca & validasi =====
+		$errors    = array();
+		$validRows = array();
+		$dataCount = 0;
+		$lastRow   = $sheet->getHighestDataRow();
+
+		for ($row = 2; $row <= $lastRow; $row++) {
+			$cells = array();
+			$allEmpty = true;
+			foreach (range('A', 'L') as $col) {
+				$v = $sheet->getCell($col . $row)->getValue();
+				if (is_string($v)) {
+					$v = trim($v);
+				}
+				if ($v !== null && $v !== '') {
+					$allEmpty = false;
+				}
+				$cells[$col] = $v;
+			}
+			if ($allEmpty) {
+				continue;
+			}
+
+			$dataCount++;
+			if ($dataCount > $maxData) {
+				$errors[] = array('baris' => $row, 'pesan' => 'Melebihi batas ' . $maxData . ' baris data per file.');
+				break;
+			}
+
+			$rowErr = array();
+
+			$kd_manual = (string) $cells['A'];
+			$nm_asset  = (string) $cells['B'];
+			if ($nm_asset === '') {
+				$rowErr[] = 'Nama Asset wajib diisi';
+			} elseif (strlen($nm_asset) > 255) {
+				$rowErr[] = 'Nama Asset maksimal 255 karakter';
+			}
+			if (strlen($kd_manual) > 255) {
+				$rowErr[] = 'Kode Asset maksimal 255 karakter';
+			}
+
+			$branch = $this->_upload_parse_id($cells['C']);
+			if ($branch === '') {
+				$rowErr[] = 'Asset Milik wajib diisi';
+			} elseif (!isset($mBranch[$branch])) {
+				$rowErr[] = 'Asset Milik "' . $cells['C'] . '" tidak ditemukan';
+			}
+
+			$category = $this->_upload_parse_id($cells['D']);
+			if ($category === '') {
+				$rowErr[] = 'Kategori wajib diisi';
+			} elseif (!isset($mCategory[$category])) {
+				$rowErr[] = 'Kategori "' . $cells['D'] . '" tidak ditemukan';
+			}
+
+			$category_pajak = $this->_upload_parse_id($cells['E']);
+			$depresiasi = 0;
+			if ($category_pajak === '') {
+				$rowErr[] = 'Kategori Pajak wajib diisi';
+			} elseif (!isset($mPajak[$category_pajak])) {
+				$rowErr[] = 'Kategori Pajak "' . $cells['E'] . '" tidak ditemukan';
+			} else {
+				$depresiasi = (int) $mPajak[$category_pajak]['jangka_waktu'];
+				if ($depresiasi <= 0) {
+					$rowErr[] = 'Jangka waktu Kategori Pajak "' . $cells['E'] . '" belum diatur';
+				}
+			}
+
+			$lokasi_asset = $this->_upload_parse_id($cells['F']);
+			if ($lokasi_asset === '') {
+				$rowErr[] = 'Department wajib diisi';
+			} elseif (!isset($mDept[$lokasi_asset])) {
+				$rowErr[] = 'Department "' . $cells['F'] . '" tidak ditemukan';
+			}
+
+			$cost_center = $this->_upload_parse_id($cells['G']);
+			if ($cost_center === '') {
+				$rowErr[] = 'Cost Center wajib diisi';
+			} elseif (!isset($mCenter[$cost_center])) {
+				$rowErr[] = 'Cost Center "' . $cells['G'] . '" tidak ditemukan';
+			} elseif (isset($mDept[$lokasi_asset]) && (string) $mCenter[$cost_center]['id_dept'] !== $lokasi_asset) {
+				$rowErr[] = 'Cost Center "' . $cells['G'] . '" bukan milik Department "' . $cells['F'] . '"';
+			}
+
+			$nilaiRaw = str_replace(',', '', (string) $cells['H']);
+			$nilai_asset = 0;
+			if ($nilaiRaw === '') {
+				$rowErr[] = 'Nilai Asset wajib diisi';
+			} elseif (!is_numeric($nilaiRaw) || (float) $nilaiRaw <= 0) {
+				$rowErr[] = 'Nilai Asset harus angka lebih dari 0';
+			} else {
+				$nilai_asset = (float) $nilaiRaw;
+			}
+
+			$tgl_oleh = $this->_upload_parse_date($cells['I']);
+			if ($tgl_oleh === false) {
+				$rowErr[] = 'Tanggal Perolehan "' . $cells['I'] . '" tidak valid (format yyyy-mm-dd)';
+			}
+
+			$qtyRaw = (string) $cells['J'];
+			$qty = 0;
+			if ($qtyRaw === '') {
+				$rowErr[] = 'Qty wajib diisi';
+			} elseif (!is_numeric($qtyRaw) || (float) $qtyRaw != (int) $qtyRaw || (int) $qtyRaw < 1) {
+				$rowErr[] = 'Qty harus bilangan bulat minimal 1';
+			} elseif ((int) $qtyRaw > 127) {
+				// kolom asset.asset_ke bertipe tinyint (maks 127)
+				$rowErr[] = 'Qty maksimal 127 per baris';
+			} else {
+				$qty = (int) $qtyRaw;
+			}
+
+			$penyusutan = strtoupper((string) $cells['K']);
+			if ($penyusutan === 'YES') {
+				$penyusutan = 'Y';
+			} elseif ($penyusutan === 'NO') {
+				$penyusutan = 'N';
+			}
+			if (!in_array($penyusutan, array('Y', 'N'), true)) {
+				$rowErr[] = 'Penyusutan harus Y atau N';
+			}
+
+			$kelompok = $this->_upload_parse_id($cells['L']);
+			if ($kelompok === '') {
+				$rowErr[] = 'Kelompok Penyusutan wajib diisi';
+			} elseif (!isset($mCoa[$kelompok])) {
+				$rowErr[] = 'Kelompok Penyusutan "' . $cells['L'] . '" tidak ditemukan';
+			}
+
+			if (!empty($rowErr)) {
+				$errors[] = array('baris' => $row, 'pesan' => implode('; ', $rowErr));
+				continue;
+			}
+
+			$validRows[] = array(
+				'baris'          => $row,
+				'kd_manual'      => $kd_manual,
+				'nm_asset'       => $nm_asset,
+				'branch'         => $branch,
+				'category'       => $category,
+				'nm_category'    => $mCategory[$category]['nm_category'],
+				'category_pajak' => $category_pajak,
+				'lokasi_asset'   => $lokasi_asset,
+				'cost_center'    => $cost_center,
+				'nilai_asset'    => $nilai_asset,
+				'tgl_oleh'       => $tgl_oleh,
+				'qty'            => $qty,
+				'depresiasi'     => $depresiasi,
+				// sama dengan get_depresiasi() di form: nilai / (jangka waktu * 12), dibulatkan
+				'value'          => round($nilai_asset / ($depresiasi * 12)),
+				'penyusutan'     => $penyusutan,
+				'kelompok'       => $kelompok,
+			);
+		}
+
+		if (!empty($errors)) {
+			return array(
+				'status' => 0,
+				'pesan'  => 'Ditemukan ' . count($errors) . ' baris bermasalah. Tidak ada data yang disimpan, perbaiki file lalu upload ulang.',
+				'errors' => $errors
+			);
+		}
+		if (empty($validRows)) {
+			return array('status' => 0, 'pesan' => 'Tidak ada data di sheet DATA_ASSET.', 'errors' => array());
+		}
+
+		// ===== Bentuk data (mengikuti saved()) =====
+		$username      = $this->session->userdata['app_session']['username'];
+		$now           = date('Y-m-d H:i:s');
+		$TglNow        = date('Y-m');
+		$lastUrut      = array();
+		$detailData    = array();
+		$detailDataDash = array();
+		$kodeList      = array();
+
+		$this->db->trans_start();
+
+		foreach ($validRows as $d) {
+			$Ym     = date('ym', strtotime($d['tgl_oleh']));
+			$prefix = $d['branch'] . '-' . $Ym . sprintf('%02s', $d['category']) . sprintf('%02s', $d['category_pajak']) . '-';
+
+			// Nomor urut per prefix: ambil MAX dari DB sekali, lanjutkan di memori untuk baris berikutnya
+			if (!isset($lastUrut[$prefix])) {
+				$max = $this->db->query(
+					"SELECT MAX(kd_asset) AS maxP FROM asset WHERE category = ? AND kd_asset LIKE ?",
+					array($d['category'], $prefix . '%')
+				)->result_array();
+				$lastUrut[$prefix] = (int) substr((string) $max[0]['maxP'], strlen($prefix), 3);
+			}
+			$lastUrut[$prefix]++;
+			$kode_assets = $prefix . sprintf('%03s', $lastUrut[$prefix]);
+
+			$nm_asset  = strtolower($d['nm_asset']);
+			$kd_manual = strtolower($d['kd_manual']);
+			$nmCat     = strtoupper($d['nm_category']);
+			$jmlx      = $d['depresiasi'] * 12;
+			$blnOleh   = (int) substr($d['tgl_oleh'], 5, 2);
+			$thnOleh   = (int) substr($d['tgl_oleh'], 0, 4);
+
+			for ($no = 1; $no <= $d['qty']; $no++) {
+				$kd_asset   = $kode_assets . sprintf('%03s', $no);
+				$kodeList[] = $kd_asset;
+
+				$detailData[] = array(
+					'kd_asset'       => $kd_asset,
+					'nm_asset'       => $nm_asset,
+					'kd_manual'      => $kd_manual,
+					'tgl_perolehan'  => $d['tgl_oleh'],
+					'category'       => $d['category'],
+					'category_pajak' => $d['category_pajak'],
+					'nm_category'    => $nmCat,
+					'nilai_asset'    => $d['nilai_asset'],
+					'qty'            => $d['qty'],
+					'asset_ke'       => $no,
+					'depresiasi'     => $d['depresiasi'],
+					'value'          => $d['value'],
+					'kdcab'          => $d['branch'],
+					'foto'           => null,
+					'penyusutan'     => $d['penyusutan'],
+					'id_coa'         => $d['kelompok'],
+					'lokasi_asset'   => $d['lokasi_asset'],
+					'cost_center'    => $d['cost_center'],
+					'created_by'     => $username,
+					'created_date'   => $now
+				);
+
+				for ($x = 1; $x <= $jmlx; $x++) {
+					// bulan pertama penyusutan = bulan perolehan (sama dengan saved())
+					$Tanggal = date('Y-m', mktime(0, 0, 0, $blnOleh + $x, 0, $thnOleh));
+					$flagx   = 'X';
+					if ($d['penyusutan'] == 'Y') {
+						$flagx = ($Tanggal < $TglNow) ? 'Y' : 'N';
+					}
+
+					$detailDataDash[] = array(
+						'kd_asset'       => $kd_asset,
+						'nm_asset'       => $nm_asset,
+						'kd_manual'      => $kd_manual,
+						'category'       => $d['category'],
+						'category_pajak' => $d['category_pajak'],
+						'nm_category'    => $nmCat,
+						'bulan'          => substr($Tanggal, 5, 2),
+						'tahun'          => substr($Tanggal, 0, 4),
+						'lokasi_asset'   => $d['lokasi_asset'],
+						'cost_center'    => $d['cost_center'],
+						'nilai_susut'    => $d['value'],
+						'kdcab'          => $d['branch'],
+						'flag'           => $flagx
+					);
+				}
+			}
+		}
+
+		$this->db->insert_batch('asset', $detailData);
+		$this->db->insert_batch('asset_generate', $detailDataDash);
+		$this->db->trans_complete();
+
+		if ($this->db->trans_status() === FALSE) {
+			return array('status' => 0, 'pesan' => 'Asset gagal disimpan ke database. Tidak ada data yang tersimpan.', 'errors' => array());
+		}
+
+		return array(
+			'status'      => 1,
+			'pesan'       => count($validRows) . ' baris berhasil diupload (' . count($detailData) . ' asset).',
+			'errors'      => array(),
+			'total_baris' => count($validRows),
+			'total_asset' => count($detailData),
+			'kode_asset'  => $kodeList
+		);
+	}
+
+	/** "3 | NAMA" -> "3"; angka 3.0 -> "3"; nilai polos dikembalikan apa adanya. */
+	private function _upload_parse_id($value)
+	{
+		if ($value === null) {
+			return '';
+		}
+		if (is_float($value) && floor($value) == $value) {
+			return (string) (int) $value;
+		}
+		$value = (string) $value;
+		if (strpos($value, '|') !== false) {
+			$value = substr($value, 0, strpos($value, '|'));
+		}
+		return trim($value);
+	}
+
+	/** Kosong -> hari ini; serial Excel atau teks (yyyy-mm-dd, yyyy/mm/dd, dd/mm/yyyy, dd-mm-yyyy) -> Y-m-d; selain itu false. */
+	private function _upload_parse_date($value)
+	{
+		if ($value === null || $value === '') {
+			return date('Y-m-d');
+		}
+		if (is_numeric($value)) {
+			$num = (float) $value;
+			if ($num < 1 || $num > 2958465) {
+				return false;
+			}
+			return gmdate('Y-m-d', PHPExcel_Shared_Date::ExcelToPHP($num));
+		}
+		$value = trim((string) $value);
+		foreach (array('Y-m-d', 'Y/m/d', 'd/m/Y', 'd-m-Y') as $fmt) {
+			$dt = DateTime::createFromFormat('!' . $fmt, $value);
+			if ($dt && $dt->format($fmt) === $value && (int) $dt->format('Y') >= 1900) {
+				return $dt->format('Y-m-d');
+			}
+		}
+		return false;
+	}
 }

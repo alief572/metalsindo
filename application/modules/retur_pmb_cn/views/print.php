@@ -139,6 +139,8 @@
         <tr>
             <th colspan="2" style="border: 1px solid black; text-align: center;">QUANTITY</th>
             <th style="border: 1px solid black; text-align: center;">DESCRIPTION</th>
+            <th style="border: 1px solid black; text-align: center;">WIDTH</th>
+            <th style="border: 1px solid black; text-align: center;">LENGTH</th>
             <th style="border: 1px solid black; text-align: center;">PER Piece</th>
             <th style="border: 1px solid black; text-align: center;">AMOUNT</th>
         </tr>
@@ -151,13 +153,18 @@
                 <span style="font-weight: bold; text-decoration: underline;">RETURN MATERIAL</span>
             </td>
             <td style="border-left: 1px solid black;"></td>
+            <td style="border-left: 1px solid black;"></td>
+            <td style="border-left: 1px solid black;"></td>
             <td style="border-right: 1px solid black; border-left: 1px solid black;"></td>
         </tr>
         <?php
         $no = 0;
         $grand_ttl = 0;
-        foreach ($detail as $item_detail) {
+        foreach ($detail as $idx_detail => $item_detail) {
             $no++;
+
+            $width_val = (isset($item_detail->width) && $item_detail->width !== '') ? number_format((float) $item_detail->width, 2) : '';
+            $length_val = isset($detail_lengths[$idx_detail]) && $detail_lengths[$idx_detail] !== null ? number_format((float) $detail_lengths[$idx_detail], 2) : '';
 
             $get_material = $this->db->get_where('ms_inventory_category3', ['id_category3' => $item_detail->id_material])->row();
 
@@ -171,6 +178,8 @@
                     <td style="border-left: 1px solid black; text-align: right">' . number_format($item_detail->qty, 2) . '</td>
                     <td style="border-left: 1px solid black; text-align: center">' . $satuan . '</td>
                     <td style="border-left: 1px solid black; text-align: left;">' . wordwrap($item_detail->nama_material, 45, "<br>\n", true) . '</td>
+                    <td style="border-left: 1px solid black; text-align: right;">' . $width_val . '</td>
+                    <td style="border-left: 1px solid black; text-align: right;">' . $length_val . '</td>
                     <td style="border-left: 1px solid black; text-align: right;">' . strtoupper($po->matauang) . ' ' . number_format($item_detail->unit_price) . '</td>
                     <td style="border-left: 1px solid black; border-right: 1px solid black; text-align: right;">' . strtoupper($po->matauang) . ' ' . number_format($item_detail->grand_total) . '</td>
                 </tr>';
@@ -179,6 +188,8 @@
         }
         ?>
         <tr>
+            <td style="border-left: 1px solid black; height: 120px;"></td>
+            <td style="border-left: 1px solid black; height: 120px;"></td>
             <td style="border-left: 1px solid black; height: 120px;"></td>
             <td style="border-left: 1px solid black; height: 120px;"></td>
             <td style="border-left: 1px solid black; height: 120px;"></td>
@@ -195,15 +206,15 @@
         $ppn_persen = isset($retur_header->ppn_persen) && (float) $retur_header->ppn_persen > 0 ? (float) $retur_header->ppn_persen : ($dn_subtotal > 0 ? round($dn_ppn / $dn_subtotal * 100) : 0);
         ?>
         <tr>
-            <th colspan="4" style="border: 1px solid black; text-align: right;">SUB TOTAL</th>
+            <th colspan="6" style="border: 1px solid black; text-align: right;">SUB TOTAL</th>
             <th style="border: 1px solid black; text-align: right;"><?= $cur . ' ' . number_format($dn_subtotal, 2) ?></th>
         </tr>
         <tr>
-            <th colspan="4" style="border: 1px solid black; text-align: right;">PPN <?= rtrim(rtrim(number_format($ppn_persen, 2), '0'), '.') ?>%</th>
+            <th colspan="6" style="border: 1px solid black; text-align: right;">PPN <?= rtrim(rtrim(number_format($ppn_persen, 2), '0'), '.') ?>%</th>
             <th style="border: 1px solid black; text-align: right;"><?= $cur . ' ' . number_format($dn_ppn, 2) ?></th>
         </tr>
         <tr>
-            <th colspan="4" style="border: 1px solid black; text-align: center;">PAY THIS SIDE AMOUNT</th>
+            <th colspan="6" style="border: 1px solid black; text-align: center;">PAY THIS SIDE AMOUNT</th>
             <th style="border: 1px solid black; text-align: right;"><?= $cur . ' ' . number_format($dn_total, 2) ?></th>
         </tr>
     </tfoot>

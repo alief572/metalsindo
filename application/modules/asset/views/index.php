@@ -21,6 +21,12 @@ $ENABLE_DELETE = has_permission('Barang.Delete');
 				<a href="<?php echo site_url('asset/download_excel_all_default/0') ?>" target='_blank' class="btn btn-md btn-info" '>
 					<i class="fa fa-file-excel-o"></i> Download ALL
 				</a>
+				<a href="<?php echo site_url('asset/download_template_upload') ?>" class="btn btn-md btn-warning" title="Download Template Upload Asset">
+					<i class="fa fa-download"></i> Download Template
+				</a>
+				<button type="button" id="upload_excel" class="btn btn-md btn-primary" title="Upload Asset dari Excel">
+					<i class="fa fa-upload"></i> Upload Excel
+				</button>
 				<!--<button type=' button' id='jurnal' class="btn btn-primary" title="Buat Jurnal"><i class="fa fa-plus">&nbsp;</i>Buat Jurnal</button>-->
 
 			</div>
@@ -186,6 +192,92 @@ $ENABLE_DELETE = has_permission('Barang.Delete');
 		$("#head_title").html("<b>TAMBAHKAN ASET BARU</b>");
 		$("#view").load(siteurl + 'asset/modal');
 		$("#ModalView").modal();
+	});
+
+	$(document).on('click', '#upload_excel', function(e) {
+		e.preventDefault();
+		$("#head_title").html("<b>UPLOAD ASSET DARI EXCEL</b>");
+		$("#view").load(siteurl + 'asset/modal_upload');
+		$("#ModalView").modal();
+	});
+
+	function escapeHtml(text) {
+		return $('<div>').text(text == null ? '' : String(text)).html();
+	}
+
+	$(document).on('click', '#btn-upload-excel', function(e) {
+		e.preventDefault();
+		var btn = $(this);
+		var file = $('#file_excel')[0].files[0];
+		if (!file) {
+			swal({
+				title: "Error Message!",
+				text: 'File Excel belum dipilih ...',
+				type: "warning"
+			});
+			return false;
+		}
+
+		swal({
+				title: "Are you sure?",
+				text: "Data asset dari file Excel akan disimpan.",
+				type: "warning",
+				showCancelButton: true,
+				confirmButtonClass: "btn-danger",
+				confirmButtonText: "Yes, Upload it!",
+				cancelButtonText: "No, cancel!",
+				closeOnConfirm: true,
+				closeOnCancel: true
+			},
+			function(isConfirm) {
+				if (!isConfirm) {
+					return false;
+				}
+				var formData = new FormData();
+				formData.append('file_excel', file);
+				btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+				$('#upload-result').html('');
+
+				$.ajax({
+					url: siteurl + 'asset/upload_excel',
+					type: "POST",
+					data: formData,
+					cache: false,
+					dataType: 'json',
+					processData: false,
+					contentType: false,
+					success: function(data) {
+						btn.prop('disabled', false).html('<i class="fa fa-upload"></i> Upload');
+						if (data.status == 1) {
+							swal({
+								title: "Upload Success!",
+								text: data.pesan,
+								type: "success"
+							}, function() {
+								window.location.href = siteurl + 'asset';
+							});
+							return;
+						}
+						var html = "<div class='alert alert-danger'>" + escapeHtml(data.pesan) + "</div>";
+						if (data.errors && data.errors.length > 0) {
+							html += "<table class='table table-bordered table-condensed'><thead><tr class='bg-red'><th style='width:80px' class='text-center'>Baris</th><th>Keterangan</th></tr></thead><tbody>";
+							$.each(data.errors, function(i, er) {
+								html += "<tr><td class='text-center'>" + escapeHtml(er.baris) + "</td><td>" + escapeHtml(er.pesan) + "</td></tr>";
+							});
+							html += "</tbody></table>";
+						}
+						$('#upload-result').html(html);
+					},
+					error: function() {
+						btn.prop('disabled', false).html('<i class="fa fa-upload"></i> Upload');
+						swal({
+							title: "Error Message !",
+							text: 'An Error Occured During Process. Please try again..',
+							type: "warning"
+						});
+					}
+				});
+			});
 	});
 
 	$(document).on('click', '#jurnal', function(e) {
