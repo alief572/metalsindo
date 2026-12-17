@@ -298,7 +298,10 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 
 						echo '<tr>';
 						echo '<td class="text-center">' . $nm_supplier . '</td>';
-						echo '<td class="text-center"><input type="hidden" name="dt['.$no.'][id_payment]" value="'.$item->id.'">' . $item->no_doc . '</td>';
+						$sisa_doc = $results['sisa_map'][$item->no_doc] ?? null;
+						echo '<td class="text-center"><input type="hidden" name="dt['.$no.'][id_payment]" value="'.$item->id.'">' . $item->no_doc
+							. ($sisa_doc ? '<br><small>Hutang ' . $sisa_doc['cur'] . ' ' . number_format($sisa_doc['hutang'], 2) . ' &middot; dibayar ' . number_format($sisa_doc['paid'], 2)
+								. '<br><b>Sisa hutang ' . number_format($sisa_doc['sisa'], 2) . '</b></small>' : '') . '</td>';
 						echo '<td class="text-right">
 					<input type="hidden" class="jumlah_col_' . $item->id . '">
 					<input type="hidden" class="payment_bank_' . $item->id . '" value="' . $item->jumlah . '">

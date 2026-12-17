@@ -66,7 +66,10 @@ $err = $err ?? [];
         </table>
     </div>
 
-    <?php if (!empty($jurnal['ok'])) : ?>
+    <?php if (!empty($lokal)) : ?>
+        <div class="ros-note">PO Lokal: tidak ada jurnal ROS (barang lokal tidak melewati In Transit) dan tidak ada pembayaran PIB.
+            Jurnal dibuat saat <b>Submit Incoming</b> memakai template <b>JV003</b> (D Inventory Raw Material atau Finished Goods sesuai gudang tujuan / K Unbilled Purchase IDR).</div>
+    <?php elseif (!empty($jurnal['ok'])) : ?>
         <h4 style="margin:10px 0 6px">Jurnal ROS <small>template JV006 (Accounting &gt; Master Jurnal)</small></h4>
         <table class="table table-bordered table-condensed" style="font-size:12.5px">
             <thead><tr><th>No. Perkiraan</th><th>Akun</th><th>Keterangan</th><th class="text-right">Debit</th><th class="text-right">Kredit</th></tr></thead>
@@ -98,13 +101,17 @@ $err = $err ?? [];
     <?php if (!$err) : ?>
         <div class="row" style="margin-top:8px">
             <div class="col-md-4 form-group">
-                <label>Tanggal Jurnal <span class="text-danger">*</span></label>
+                <label><?= !empty($lokal) ? 'Tanggal Close' : 'Tanggal Jurnal' ?> <span class="text-danger">*</span></label>
                 <input type="date" id="tgl_jurnal" class="form-control" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>">
             </div>
         </div>
         <div class="ros-note" style="margin:0">
-            Setelah Close: status ROS = <b>Closed</b>, data tidak bisa diedit, jurnal JV006 dibuat,
-            packing list tersedia untuk <b>Incoming</b> (status incoming = open), dan pembayaran PIB siap diajukan (status payment = proses payment).
+            <?php if (!empty($lokal)) : ?>
+                Setelah Close: status ROS = <b>Closed</b>, data tidak bisa diedit, dan packing list tersedia untuk <b>Incoming</b>.
+            <?php else : ?>
+                Setelah Close: status ROS = <b>Closed</b>, data tidak bisa diedit, jurnal JV006 dibuat,
+                packing list tersedia untuk <b>Incoming</b> (status incoming = open), dan pembayaran PIB siap diajukan (status payment = proses payment).
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 <?php endif; ?>

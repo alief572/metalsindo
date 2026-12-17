@@ -335,8 +335,43 @@
 			</div>
 		</form>		  
 	</div>
-</div>	
-	
-				  
-				  
-				  
+</div>
+
+<!-- Lebar kolom tabel SPK bisa diatur: tarik garis di tepi kanan judul kolom -->
+<style>
+	.tbl-rs th { position: relative; }
+	.tbl-rs .col-rs { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: col-resize; user-select: none; }
+	.tbl-rs .col-rs:hover, .tbl-rs .col-rs.aktif { background: rgba(255,255,255,.6); }
+</style>
+<script type="text/javascript">
+	$(function() {
+		var $t = $('#list_spk').closest('table');
+		if (!$t.length) return;
+		$t.addClass('tbl-rs').parent().css('overflow-x', 'auto');
+		var $ths = $t.find('thead tr:first th');
+		$ths.each(function(i) {
+			$(this).css('width', Math.max(this.offsetWidth, i === 0 ? 40 : 90) + 'px');
+		});
+		function total() {
+			var sum = 0;
+			$ths.each(function() { sum += parseFloat($(this).css('width')) || 0; });
+			$t.css({ 'table-layout': 'fixed', 'width': sum + 'px', 'max-width': 'none' });
+		}
+		total();
+		$ths.each(function() {
+			var $th = $(this);
+			$('<span class="col-rs"></span>').appendTo($th).on('mousedown', function(e) {
+				e.preventDefault();
+				var $h = $(this).addClass('aktif');
+				var x0 = e.pageX, w0 = parseFloat($th.css('width'));
+				$(document).on('mousemove.rs', function(ev) {
+					$th.css('width', Math.max(40, w0 + ev.pageX - x0) + 'px');
+					total();
+				}).on('mouseup.rs', function() {
+					$(document).off('.rs');
+					$h.removeClass('aktif');
+				});
+			});
+		});
+	});
+</script>

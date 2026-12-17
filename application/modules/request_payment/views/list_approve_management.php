@@ -88,7 +88,7 @@ endforeach;
                     </div>
                 </div>
             </div>
-            <div class="col-md-4" style="margin-top: 2vh;">
+            <div class="col-md-4" style="margin-top: 2vh; display: none;"><!-- kotak Pembayaran PO disembunyikan: yang dipakai Pembayaran Invoice PO -->
                 <div class="panel panel-default">
                     <div class="panel-heading bg-light-blue">Pembayaran PO</div>
                     <div class="panel-body">

@@ -78,6 +78,18 @@
     var baseurl = "<?= base_url(); ?>";
     var siteurl = "<?php echo site_url(); ?>";
     var base_url = siteurl;
+  </script>
+  <script>
+    window.loadBell = function () {
+      $.getJSON(siteurl + 'notifikasi_costing/bell', function (r) {
+        var n = $('#bellN'); if (r.n > 0) { n.text(r.n).show(); } else { n.hide(); }
+        var h = ''; $.each(r.rows, function (i, x) {
+          h += '<li' + (x.dibaca == 0 ? ' style="background:#fff8e1"' : '') + '><a href="' + siteurl + (x.link || 'notifikasi_costing') + '" style="white-space:normal">' + $('<div>').text(x.pesan).html() + '</a></li>';
+        });
+        $('#bellList').html(h || '<li><a href="#">Tidak ada notifikasi</a></li>');
+      });
+    };
+    $(function () { window.loadBell(); setInterval(window.loadBell, 120000); });
     var active_controller = '<?php echo $this->uri->segment(1); ?>' + '/';
     var active_function = '<?php echo $this->uri->segment(2); ?>' + '/';
   </script>
@@ -109,6 +121,15 @@
         <!-- Navbar Right Menu -->
         <div class="navbar-custom-menu">
           <ul class="nav navbar-nav">
+            <!-- Lonceng notifikasi costing -->
+            <li class="dropdown notifications-menu" id="bellMenu">
+              <a href="#" class="dropdown-toggle" data-toggle="dropdown"><i class="fa fa-bell-o"></i><span class="label label-danger" id="bellN" style="display:none">0</span></a>
+              <ul class="dropdown-menu">
+                <li class="header">Notifikasi</li>
+                <li><ul class="menu" id="bellList" style="max-height:300px;overflow:auto"></ul></li>
+                <li class="footer"><a href="<?php echo site_url('notifikasi_costing'); ?>">Lihat semua notifikasi</a></li>
+              </ul>
+            </li>
             <!-- Notifications Menu -->
             <li>
               <a href="https://sendigs.com/helpdesk"

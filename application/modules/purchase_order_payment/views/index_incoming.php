@@ -20,8 +20,9 @@ $ENABLE_MANAGE = has_permission('Receive_Invoice_Non_Material.Manage');
     <div class="box-body">
         <p class="text-muted" style="margin-bottom:12px">
             Satu halaman untuk semua invoice PO: <b>DP</b> dan <b>Incoming</b> (Material &amp; Non Material).
-            Request Payment otomatis terbentuk saat invoice disimpan dan langsung masuk ke antrian
-            <a href="<?= base_url('request_payment/list_approve_checker') ?>">Checker</a>.
+            Saat invoice disimpan, <b>hutang diakui</b>. Pembayaran diajukan Finance lewat tombol <b>Ajukan</b> (boleh sebagian, maksimal sisa hutang),
+            lalu masuk ke antrian <a href="<?= base_url('request_payment/list_approve_checker') ?>">Checker</a>. Satu pengajuan berjalan per invoice.
+            Posisi hutang per supplier ada di <a href="<?= base_url('kartu_hutang') ?>">Kartu Hutang</a>.
         </p>
 
         <div id="radio_panel">
@@ -192,7 +193,7 @@ $(document).on('click', '.del_invoice', function () {
     var id = $(this).data('id');
     Swal.fire({
         title: 'Hapus Invoice?',
-        text: 'Invoice ' + id + ' dan Request Payment-nya akan dihapus.',
+        text: 'Invoice ' + id + ' akan dihapus dan pengajuan pembayaran yang masih Waiting Checker ditarik.',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Ya, Hapus',
@@ -227,7 +228,7 @@ $(document).on('submit', '#frm-data', function (e) {
     }
 
     // Validasi wajib
-    var required = ['invoice_date', 'invoice_date_real', 'nomor_invoice', 'nomor_faktur_pajak', 'bank', 'no_bank', 'nm_acc_bank'];
+    var required = ['invoice_date', 'invoice_date_real', 'nomor_invoice', 'nomor_faktur_pajak', 'bank', 'no_bank', 'nm_acc_bank', 'jatuh_tempo'];
     var missing = [];
     required.forEach(function (n) {
         var v = $('[name="' + n + '"]').val();
@@ -240,7 +241,7 @@ $(document).on('submit', '#frm-data', function (e) {
 
     Swal.fire({
         title: 'Simpan Invoice?',
-        text: 'Request Payment akan otomatis dibuat dan dikirim ke Checker.',
+        text: 'Hutang diakui saat disimpan. Pembayaran diajukan lewat tombol Ajukan.',
         icon: 'question',
         showCancelButton: true,
         confirmButtonText: 'Ya, Simpan',
@@ -306,6 +307,59 @@ function doUpdate(id) {
     });
 }
 
+/* ── Ajukan Pembayaran (boleh sebagian) - update mockup 15 Des 2026 ── */
+function fmtN(v) { return (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+$(document).on('click', '.ajukan_invoice', function () {
+    var id = $(this).data('id');
+    $.post(siteurl + active_controller + 'form_ajukan', { id: id }, function (r) {
+        if (r.status !== 1) { Swal.fire('Tidak dapat diajukan', r.pesan, 'warning'); return; }
+        var v = r.inv, b = r.bal, cur = v.cur;
+        var ro = function (l, x) { return fg(l, '<input type="text" class="form-control input-sm" readonly value="' + esc(x) + '">'); };
+        var h = '<form id="frm-ajukan" onsubmit="return false"><div class="row">'
+            + ro('Supplier', v.supplier) + ro('No. Invoice', v.no_invoice)
+            + ro('Hutang (' + cur + ')', fmtN(b.hutang)) + ro('Sudah dibayar', fmtN(b.paid))
+            + ro('Sisa hutang', fmtN(b.sisa)) + ro('Jatuh tempo', v.jatuh_tempo)
+            + fg('Nilai yang akan dibayar (' + cur + ') *', '<input type="text" id="aj_nilai" class="form-control input-sm" value="' + fmtN(b.avail) + '"><small class="text-muted">Boleh sebagian, maksimal sebesar sisa hutang</small>')
+            + fg('Sisa setelah pembayaran ini', '<input type="text" id="aj_sisa" class="form-control input-sm" readonly>')
+            + fg('Tanggal Rencana Bayar *', '<input type="date" id="aj_tgl" class="form-control input-sm" value="' + new Date().toISOString().slice(0, 10) + '">')
+            + fg('Keperluan *', '<textarea id="aj_kep" class="form-control input-sm" rows="2">Pembayaran ' + esc(v.tipe + ' ' + v.no_po) + '</textarea>')
+            + '</div>' + (cur !== 'IDR' ? '<div class="text-muted">Nilai Rupiah dihitung dengan kurs invoice ' + fmtN(v.kurs) + '; selisih kurs dicatat saat Payment.</div>' : '') + '</form>';
+        Swal.fire({
+            title: 'Ajukan Pembayaran - ' + v.id, html: h, width: 820, showCancelButton: true,
+            confirmButtonText: 'Ajukan Request Payment', cancelButtonText: 'Batal',
+            didOpen: function () {
+                var hit = function () {
+                    var n = Number(String($('#aj_nilai').val()).replace(/,/g, '')) || 0;
+                    $('#aj_sisa').val(n > b.avail + 0.001 ? 'Melebihi sisa hutang' : fmtN(b.sisa - n));
+                };
+                var sepFmt = function () {
+                    var el = this, pos = el.selectionStart, old = el.value;
+                    var raw = old.replace(/[^0-9.]/g, ''), dot = raw.indexOf('.');
+                    if (dot >= 0) { raw = raw.slice(0, dot + 1) + raw.slice(dot + 1).replace(/\./g, '').slice(0, 2); }
+                    var ip = (dot >= 0 ? raw.slice(0, dot) : raw).replace(/^0+(?=\d)/, ''), dp = dot >= 0 ? raw.slice(dot) : '';
+                    var nv = ip.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + dp;
+                    el.value = nv; var np = Math.max(0, pos + nv.length - old.length); try { el.setSelectionRange(np, np); } catch (e) {}
+                };
+                $('#aj_nilai').on('input', sepFmt);
+                $('#aj_nilai').on('input', hit); hit();
+            },
+            preConfirm: function () {
+                var n = Number(String($('#aj_nilai').val()).replace(/,/g, '')) || 0;
+                if (!(n > 0)) { Swal.showValidationMessage('Nilai yang akan dibayar wajib lebih dari 0.'); return false; }
+                if (n > b.avail + 0.001) { Swal.showValidationMessage('Nilai tidak boleh melebihi sisa hutang ' + fmtN(b.avail) + '.'); return false; }
+                if (!$('#aj_tgl').val()) { Swal.showValidationMessage('Tanggal Rencana Bayar wajib diisi.'); return false; }
+                if (!$.trim($('#aj_kep').val())) { Swal.showValidationMessage('Keperluan wajib diisi.'); return false; }
+                return $.post(siteurl + active_controller + 'save_ajukan', { id: v.id, nilai: n, tgl_bayar: $('#aj_tgl').val(), keperluan: $('#aj_kep').val() }, null, 'json');
+            }
+        }).then(function (res) {
+            if (!res.isConfirmed) { return; }
+            var x = res.value || {};
+            Swal.fire(x.status === 1 ? 'Berhasil' : 'Gagal', x.pesan, x.status === 1 ? 'success' : 'error');
+            if (x.status === 1) { loadPanel($('input[name="checkbx"]:checked').val()); }
+        });
+    }, 'json');
+});
+
 function initPanelTable(val) {
     // DataTable di-init oleh view masing-masing (list_dp, list_pro, list_inc, list_invoice)
 }
@@ -317,7 +371,7 @@ function initFormNumeric() {
 function renderEditForm(inv) {
     var rejected = inv.status === 'rejected';
     var warn = rejected
-        ? '<div class="alert alert-warning"><b>Request Payment sebelumnya ditolak.</b> Perbaiki lalu simpan — Request baru akan dikirim ulang ke Checker.</div>'
+        ? '<div class="alert alert-warning"><b>Request Payment ditolak' + (inv.reject_by ? ' oleh ' + esc(inv.reject_by) : '') + ':</b> ' + esc(inv.reject_reason) + '<br>Perbaiki bila perlu, simpan, lalu <b>ajukan ulang</b> lewat tombol Ajukan.</div>'
         : '<div class="alert alert-info">Hanya tanggal, nomor invoice, faktur pajak, bank, dan dokumen yang dapat diubah. Nilai tidak dapat diubah.</div>';
 
     var html = warn + '<div class="row">'
@@ -329,7 +383,7 @@ function renderEditForm(inv) {
         + fg('Bank', '<input type="text" name="bank" class="form-control input-sm" value="' + esc(inv.bank) + '">')
         + fg('No. Rekening', '<input type="text" name="no_bank" class="form-control input-sm" value="' + esc(inv.no_bank) + '">')
         + fg('Nama Pemilik Rekening', '<input type="text" name="nm_acc_bank" class="form-control input-sm" value="' + esc(inv.nm_acc_bank) + '">')
-        + fg('Tanggal Pembayaran *', '<input type="date" name="tgl_bayar" class="form-control input-sm" required value="' + esc(inv.tanggal || '') + '">')
+        + fg('Jatuh Tempo *', '<input type="date" name="jatuh_tempo" class="form-control input-sm" required value="' + esc(inv.jatuh_tempo || inv.invoice_date || '') + '">')
         + fg('Upload Invoice', '<input type="file" name="upload_invoice" class="form-control input-sm">' + (inv.link_doc ? '<small>File saat ini: ' + esc(inv.link_doc) + '</small>' : ''))
         + fg('Catatan', '<textarea name="notes" class="form-control input-sm" rows="2">' + esc(inv.notes) + '</textarea>')
         + '</div>';

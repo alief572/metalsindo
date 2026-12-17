@@ -538,6 +538,18 @@ class Pembayaran_material extends Admin_Controller
 		history('Request Payment List');
 		$this->load->view('Pembayaran_material/index_request_payment_new', $data);
 	}
+	/** Pilihan bank = akun COA bagian Bank di Master COA (1101-02-xx, level 5) */
+	private function _list_bank_coa()
+	{
+		return $this->db->select('a.no_perkiraan, a.nama')
+			->from('acc_master_coa a')
+			->like('a.no_perkiraan', '1101-02-', 'after')
+			->where('a.no_perkiraan <>', '1101-02-00')
+			->group_by('a.no_perkiraan')
+			->order_by('a.no_perkiraan', 'ASC')
+			->get()->result();
+	}
+
 	public function form_payment_new()
 	{
 
@@ -550,7 +562,7 @@ class Pembayaran_material extends Admin_Controller
 			->get()
 			->result();
 		$get_supplier = $this->db->get('master_supplier')->result();
-		$get_bank = $this->db->select('*')->from('acc_master_coa')->get()->result();
+		$get_bank = $this->_list_bank_coa();
 		$get_mata_uang = $this->db->get_where('mata_uang', ['deleted_by' => 0, 'activation' => 'active'])->result();
 
 		$data = [
@@ -1189,9 +1201,7 @@ class Pembayaran_material extends Admin_Controller
 		$get_supplier = $this->db->get('master_supplier')->result();
 		// $get_bank = $this->db->get_where('acc_master_coa', ['kode_bank <>' => '', 'kode_bank <>' => null])->result();
 		
-		$this->db->select('a.*');
-		$this->db->from('acc_master_coa a');
-		$get_bank = $this->db->get()->result();
+		$get_bank = $this->_list_bank_coa();
 
 		$get_mata_uang = $this->db->get_where('mata_uang', ['deleted_by' => 0, 'activation' => 'active'])->result();
 
@@ -1218,11 +1228,30 @@ class Pembayaran_material extends Admin_Controller
 			'list_mata_uang' => $get_mata_uang,
 			'bank_charge' => $bank_charge,
 			'list_pph' => $this->_list_pph(),
-			'jurnal_html' => $this->_html_jurnal_payment($id)
+			'jurnal_html' => $this->_html_jurnal_payment($id),
+			'sisa_map' => $this->_sisa_invoice($get_payment)
 		];
 		$this->template->set('results', $data);
 		$this->template->render('view_payment_new');
 	}
+	/** Pembayaran parsial (15 Des 2026): posisi hutang invoice tipe po untuk bukti bayar. [no_doc => bal] */
+	private function _sisa_invoice($rows)
+	{
+		$out = [];
+		foreach ($rows as $r) {
+			if ($r->tipe === 'po' && !isset($out[$r->no_doc])) {
+				$this->load->model('purchase_order_payment/Purchase_order_payment_model', 'pop_model');
+				$b = $this->pop_model->inv_bal($r->no_doc);
+				if ($b) {
+					$inv = $this->db->select('curr')->get_where('tr_invoice_po', ['id' => $r->no_doc])->row();
+					$b['cur'] = $inv ? ($inv->curr ?: 'IDR') : 'IDR';
+					$out[$r->no_doc] = $b;
+				}
+			}
+		}
+		return $out;
+	}
+
 	public function print_payment_new($id)
 	{
 		$controller	= "pembayaran_material/payment_list";
@@ -2754,16 +2783,18 @@ class Pembayaran_material extends Admin_Controller
 			exit;
 		}
 		
-		// Receive Invoice (tipe po): tandai invoice sudah dibayar
+		// Receive Invoice (tipe po): status invoice dihitung ulang. Pembayaran parsial (15 Des 2026):
+		// 'paid' hanya bila lunas, selain itu 'partial' (Dibayar Sebagian).
 		$rows_po = $this->db->select('no_doc')
 			->from('payment_approve')
 			->where_in('id', explode(',', $post['id_payment']))
 			->where('tipe', 'po')
 			->get()->result();
-		foreach ($rows_po as $row_po) {
-			$this->db->where('id', $row_po->no_doc);
-			$this->db->where('status', 'waiting_payment');
-			$this->db->update('tr_invoice_po', ['status' => 'paid']);
+		if ($rows_po) {
+			$this->load->model('purchase_order_payment/Purchase_order_payment_model', 'pop_model');
+			foreach ($rows_po as $row_po) {
+				$this->pop_model->refresh_status($row_po->no_doc);
+			}
 		}
 
 		if (!empty($post['dt'])) {

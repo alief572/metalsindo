@@ -19,17 +19,19 @@ $e = function ($x) {
 </head>
 <body>
     <div class="bar">
-        <b>Label QR per coil - ROS <?= $e($ros['id']) ?></b> (<?= count($coils) ?> coil) &nbsp;
+        <b>Label QR per isi pack - ROS <?= $e($ros['id']) ?></b> (<?= count($coils) ?> coil) &nbsp;
         <button onclick="window.print()">Print</button>
     </div>
     <div class="grid">
         <?php foreach ($coils as $c) : ?>
             <div class="lbl">
                 <?= $c['qr'] ?><br>
-                <b><?= $e($c['coil_no']) ?></b><br>
-                <?= $e($c['internal_code']) ?><br>
+                <b><?= $e(($c['pack_no'] ?: '-') . ' / ' . $c['coil_no']) ?></b><br>
+                Lot: <b><?= $e($c['lot_no'] ?: '-') ?></b><br>
+                <?= $c['name_customer'] ? 'Customer: ' . $e($c['name_customer']) . '<br>' : '' ?>
                 <?= $e($c['nm_material']) ?><br>
-                N.W. <?= number_format((float) $c['net_weight'], 2) ?> Kg &middot; <?= $e($c['pack_no'] ?: '-') ?><br>
+                N.W. <?= number_format((float) $c['net_weight'], 2) ?> Kg<br>
+                <?= $c['sheet'] && $c['qty_sheet'] ? 'Qty: <b>' . number_format($c['qty_sheet']) . ' lembar</b><br>' : '' ?>
                 <?= $e($c['nama_gudang'] ?: '-') ?>
             </div>
         <?php endforeach; ?>

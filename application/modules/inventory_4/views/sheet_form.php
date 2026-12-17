@@ -123,13 +123,7 @@ $opt = function ($list, $sel, $idk = 'id', $placeholder = '-- Pilih --') {
 				<tbody id="sup-body"></tbody>
 			</table>
 
-			<h4 class="page-header">Material Ekuivalen
-				<button type="button" class="btn btn-sm btn-success pull-right" id="eq-toggle"><i class="fa fa-plus"></i> Tambah Material Ekuivalen</button>
-			</h4>
-			<div id="eq-pick" class="well well-sm" style="display:none">
-				<input type="text" id="eq-q" class="form-control input-sm" placeholder="Cari id / nama / spesifikasi / maker...">
-				<div id="eq-res" style="margin-top:8px"></div>
-			</div>
+			<h4 class="page-header">Material Ekuivalen</h4>
 			<div id="eq-list"></div>
 
 			<hr>
@@ -147,8 +141,6 @@ $opt = function ($list, $sel, $idk = 'id', $placeholder = '-- Pilih --') {
 		var $f = $('#sheet-form');
 		var SELF = <?= json_encode($edit ? $v('id_category3') : '') ?>;
 		var MODE = <?= json_encode($mode) ?>;
-		var manual = <?= json_encode(array_values($results['eq']['manual'])) ?>;
-		var excl = <?= json_encode(array_values($results['eq']['exclude'])) ?>;
 		var suppliers = <?= json_encode(array_map(function ($s) {
 							return array('id' => $s->id_suplier, 'name' => strtoupper($s->name_suplier));
 						}, $results['suppliers'])) ?>;
@@ -242,59 +234,23 @@ $opt = function ($list, $sel, $idk = 'id', $placeholder = '-- Pilih --') {
 		}
 
 		// ---- Material Ekuivalen ----
-		function eqData(extra) {
-			return $.extend({
+		// Otomatis dari Master Spesifikasi (spesifikasi + ekuivalennya), Thickness sama; Sheet juga Width sama.
+		function showEq() {
+			$.post(siteurl + 'inventory_4/ekuivalen_list', {
 				self: SELF,
 				id_spek: $('#f_spek').val() || '',
 				thickness: dimVal('THICKNESS'),
 				is_sheet: '1',
-				manual: manual,
-				excl: excl
-			}, extra || {});
-		}
-
-		function showEq() {
-			$.post(siteurl + 'inventory_4/ekuivalen_list', eqData(), function(h) {
+				width: dimVal('WIDTH')
+			}, function(h) {
 				$('#eq-list').html(h);
 			});
-			pick();
 		}
 
 		function showEqSoon() {
 			clearTimeout(eqTimer);
 			eqTimer = setTimeout(showEq, 250);
 		}
-
-		function pick() {
-			if (!$('#eq-pick').is(':visible')) return;
-			$.post(siteurl + 'inventory_4/ekuivalen_cari', eqData({
-				q: $('#eq-q').val()
-			}), function(h) {
-				$('#eq-res').html(h);
-			});
-		}
-		$('#eq-toggle').on('click', function() {
-			$('#eq-pick').toggle();
-			pick();
-			if ($('#eq-pick').is(':visible')) $('#eq-q').focus();
-		});
-		$('#eq-q').on('input', pick);
-		$('#eq-res').on('click', '.eq-add', function() {
-			var id = String($(this).data('id'));
-			excl = $.grep(excl, function(x) {
-				return x !== id;
-			});
-			if ($.inArray(id, manual) < 0) manual.push(id);
-			showEq();
-		});
-		$('#eq-list').on('click', '.eq-rm', function() {
-			var id = String($(this).data('id'));
-			manual = $.grep(manual, function(x) {
-				return x !== id;
-			});
-			if ($.inArray(id, excl) < 0) excl.push(id);
-			showEq();
-		});
 
 		// ---- Kotak pencarian Spesifikasi ----
 		$('#f_spek').chosen({ width: '100%', search_contains: true, no_results_text: 'Spesifikasi tidak ditemukan' });
@@ -383,18 +339,6 @@ $opt = function ($list, $sel, $idk = 'id', $placeholder = '-- Pilih --') {
 				}, {
 					name: 'sup[' + i + '][min]',
 					value: $(this).find('[name=__min]').val()
-				});
-			});
-			$.each(manual, function(i, id) {
-				data.push({
-					name: 'eq_manual[]',
-					value: id
-				});
-			});
-			$.each(excl, function(i, id) {
-				data.push({
-					name: 'eq_excl[]',
-					value: id
 				});
 			});
 			// Field sementara tidak ikut dikirim

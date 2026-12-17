@@ -114,8 +114,8 @@
             <input type="date" name="tanggal_faktur_pajak" class="form-control input-sm">
         </div>
         <div class="form-group">
-            <label>Upload Invoice *</label>
-            <input type="file" name="upload_invoice" class="form-control input-sm" required>
+            <label>Upload Invoice</label>
+            <input type="file" name="upload_invoice" class="form-control input-sm">
         </div>
     </div>
     <div class="col-sm-6">
@@ -133,8 +133,9 @@
                 value="<?= htmlspecialchars($nm_supplier) ?>">
         </div>
         <div class="form-group">
-            <label>Tanggal Pembayaran *</label>
-            <input type="date" name="tgl_bayar" class="form-control input-sm" required value="<?= date('Y-m-d') ?>">
+            <label>Jatuh Tempo *</label>
+            <input type="date" name="jatuh_tempo" class="form-control input-sm" required value="<?= htmlspecialchars($due_default ?? date('Y-m-d')) ?>">
+            <small class="text-muted">Default: hari ini + TOP<?= isset($top_hari) ? ' (' . (int) $top_hari . ' hari)' : '' ?></small>
         </div>
         <div class="form-group">
             <label>Catatan</label>
@@ -145,6 +146,6 @@
 
 <div class="alert alert-info" style="margin-top:8px">
     <i class="fa fa-info-circle"></i>
-    Setelah disimpan, <b>Request Payment otomatis dibuat</b> dan langsung masuk ke antrian
-    <a href="<?= base_url('request_payment/list_approve_checker') ?>" target="_blank">Checker</a>.
+    Saat disimpan, <b>hutang diakui</b> (jurnal tercatat). Pembayaran diajukan Finance (boleh sebagian) lewat tombol <b>Ajukan</b>
+    di daftar Receive Invoice atau <a href="<?= base_url('kartu_hutang') ?>" target="_blank">Kartu Hutang</a>.
 </div>

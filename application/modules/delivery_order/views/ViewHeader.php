@@ -127,7 +127,7 @@
 			} ?>
 			</td>
 			<td width="60" align="center"><?= $detail->weight_mat   ?></td>
-			<td width="60" align="center"><?= $detail->remark ?></td> 
+			<td width="60" align="center"><?= $detail->remark ?><?= !empty($detail->is_ekuivalen) ? '<br><small style="color:#c00"><b>Ekuivalen:</b> ' . htmlspecialchars((string) $detail->nm_material_aktual) . '</small>' : '' ?></td> 
 			</tr>
 			<?php }
 			?>

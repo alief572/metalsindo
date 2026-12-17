@@ -18,6 +18,7 @@ $init = [
     'no_ros'      => $isNew ? '' : $ros['id'],
     'id_supplier' => $isNew ? '' : $ros['id_supplier'],
     'no_po'       => $isNew ? '' : $ros['no_po'],
+    'tipe_po'     => $isNew ? '' : ($ros['tipe_po'] ?? 'Import'),
     'details'     => array_map(function ($d) {
         return ['id_po_detail' => (string) $d['id_po_detail'], 'kg' => (float) $d['qty_packing_list'], 'ls_yn' => $d['ls_yn'] ?? 'N'];
     }, $details),
@@ -31,6 +32,7 @@ $init = [
             'net_weight' => (float) $c['net_weight'], 'gross_weight' => (float) $c['gross_weight'], 'length_m' => (float) $c['length_m'],
             'bpm' => $c['bpm'], 'qty_roll' => (int) $c['qty_roll'], 'pack_no' => $c['pack_no'], 'is_baby' => (int) $c['is_baby'],
             'parent_coil_no' => (string) $c['parent_coil_no'],
+            'qty_sheet_do' => isset($c['qty_sheet_do']) && $c['qty_sheet_do'] !== null ? (float) $c['qty_sheet_do'] : null,
         ];
     }, $coils),
 ];
@@ -51,7 +53,7 @@ $init = [
     .ros-mat { font-size: 12.5px; }
     .ros-mat th { text-align: center; vertical-align: middle !important; }
     .ros-mat tfoot td { background: #f4f8fb; font-weight: 700; }
-    .ros-g1 { background: #e6f0f7 !important; } .ros-g2 { background: #fdf3e1 !important; } .ros-g3 { background: #e6f6ec !important; }
+    .ros-g1 { background: #e6f0f7 !important; color: #000 !important; } .ros-g2 { background: #fdf3e1 !important; color: #000 !important; } .ros-g3 { background: #e6f6ec !important; color: #000 !important; }
     .ros-bar { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #ddd; padding: 10px 14px; margin: 14px -10px -10px; z-index: 5; }
     .ros-note { background: #f4f8fb; border-left: 3px solid #3c8dbc; padding: 8px 12px; font-size: 13px; color: #456; margin: 6px 0; }
     .ros-warn { background: #fff8e5; border-left: 3px solid #f39c12; padding: 8px 12px; font-size: 13px; margin: 6px 0; }
@@ -68,7 +70,7 @@ $init = [
 
 <div class="box box-primary">
     <div class="box-header with-border">
-        <h3 class="box-title"><?= $isNew ? 'New' : 'Edit' ?> ROS &mdash; Import Material Cost Calculation</h3>
+        <h3 class="box-title"><?= $isNew ? 'New' : 'Edit' ?> ROS &mdash; <span id="ttl">Import Material Cost Calculation</span></h3>
     </div>
     <div class="box-body">
         <form id="frmRos" class="ros-form" autocomplete="off" onsubmit="return false;">
@@ -110,7 +112,7 @@ $init = [
             </div>
 
             <!-- ============ 1. PIB Data -->
-            <div class="ros-step">
+            <div class="ros-step imp-only">
                 <div class="ros-step-h"><span class="n">1</span>PIB Data <small>dokumen PIB, kurs, nilai PIB</small></div>
                 <div class="ros-step-b">
                     <div class="row">
@@ -196,7 +198,7 @@ $init = [
             </div>
 
             <!-- ============ 2. LS -->
-            <div class="ros-step">
+            <div class="ros-step imp-only">
                 <div class="ros-step-h"><span class="n">2</span>LS Cost (Surveyor) <small>dan material yang dibebankan LS</small></div>
                 <div class="ros-step-b">
                     <div class="row">
@@ -226,7 +228,7 @@ $init = [
             </div>
 
             <!-- ============ 3. Insurance -->
-            <div class="ros-step">
+            <div class="ros-step imp-only">
                 <div class="ros-step-h"><span class="n">3</span>Insurance <small>jika ada; diprorata per Kg</small></div>
                 <div class="ros-step-b">
                     <div class="row">
@@ -243,7 +245,7 @@ $init = [
             </div>
 
             <!-- ============ 4. Other Costs -->
-            <div class="ros-step">
+            <div class="ros-step imp-only">
                 <div class="ros-step-h"><span class="n">4</span>Other Costs <small>jika ada; diprorata per Kg ke material</small></div>
                 <div class="ros-step-b">
                     <table class="table table-bordered table-condensed" style="max-width:900px">
@@ -281,7 +283,7 @@ $init = [
 
             <!-- ============ 5. Packing List -->
             <div class="ros-step">
-                <div class="ros-step-h"><span class="n">5</span>Upload Packing List (Coil Data) <small>per coil via Excel</small></div>
+                <div class="ros-step-h"><span class="n" id="plno">5</span>Upload Packing List (Coil Data) <small>per coil via Excel</small></div>
                 <div class="ros-step-b">
                     <div class="row">
                         <div class="col-md-6 form-group">
@@ -293,8 +295,9 @@ $init = [
                                     <button type="button" class="btn btn-default btnTpl"><i class="fa fa-download"></i> Template</button>
                                 </span>
                             </div>
-                            <small class="text-muted">Pilih PO dahulu. Unduh template, isi per coil (COIL NO., N.W., G.W., LENGTH, BPM, Qty Roll, Pack), lalu upload.
-                                Hasil ditampilkan untuk review sebelum dipakai. Qty Roll &gt; 1 dipecah menjadi baby coil.
+                            <small class="text-muted">Pilih PO dahulu. Unduh template, isi per coil (COIL NO., N.W., G.W., LENGTH, BPM, Qty Roll, Pack; Sheet: Qty Sheet sesuai DO supplier), lalu upload.
+                                Hasil ditampilkan untuk review sebelum dipakai. Qty Roll &gt; 1 dipecah menjadi baby coil; untuk Sheet 1 baris = 1 palet.
+                                <span id="lokNote" style="display:none"><b>PO Lokal: COIL NO. boleh dikosongkan</b>, nomor dibuat otomatis berurutan; isi minimal N.W. per baris.</span>
                                 Packing list boleh menyusul (ROS tetap bisa disimpan sebagai Draft).</small>
                         </div>
                     </div>
@@ -337,7 +340,7 @@ $init = [
             <div class="modal-body">
                 <p class="text-muted">Tentukan jumlah baris coil per material yang disiapkan di template Excel.</p>
                 <table class="table table-bordered table-condensed">
-                    <thead><tr><th>Alias Name</th><th>Item Name</th><th width="120" class="text-center">Coil Count</th></tr></thead>
+                    <thead><tr><th>Original Name</th><th width="120" class="text-center">Coil Count</th></tr></thead>
                     <tbody id="tplBody"></tbody>
                 </table>
             </div>
@@ -368,6 +371,16 @@ $init = [
         var INIT = <?= json_encode($init) ?>;
         var S = { mats: [], coils: INIT.coils || [], others: INIT.others || [], fwd: 0, cur: 'USD', dp: null, poLoaded: '' };
         var parsed = [];
+        S.lokal = INIT.tipe_po === 'Lokal';
+
+        /* Import: semua langkah; Lokal: hanya Supplier/PO, Material, Hasil, dan Upload Packing List (mockup new_ros, 11 Des 2026). */
+        function mode() {
+            var L = !!S.lokal;
+            $('.imp-only').toggle(!L);
+            $('#ttl').text(L ? 'PO Material Lokal (Packing List)' : 'Import Material Cost Calculation');
+            $('#plno').text(L ? '1' : '5');
+            $('#lokNote').toggle(L);
+        }
 
         /* ---------- angka: koma = ribuan, titik = desimal */
         function num(v) { return parseFloat(String(v == null ? '' : v).replace(/,/g, '')) || 0; }
@@ -411,15 +424,18 @@ $init = [
             $.post(siteurl + 'ros/get_po_materials', { no_po: no, no_ros: INIT.no_ros }, function (res) {
                 if (res.status != 1) { msg('Gagal', res.msg, 'error'); return; }
                 S.cur = res.currency || 'USD'; $('.cur').text(S.cur);
+                S.lokal = res.loi === 'Lokal'; mode();
                 S.fwd = Number(res.fwd_rate) || 0; $('#fwdrate').text(fmt(S.fwd, 2));
                 S.dp = res.dp;
                 if (res.dp.ada_dp && !res.dp.dibayar) {
-                    $('#dpw').html('<div class="ros-warn"><b>PO ' + esc(no) + ' memiliki term DP ' + fmt(res.dp.persen, 2) + '% yang belum dibayar.</b> ' +
+                    $('#dpw').html('<div class="ros-warn"><b>PO ' + esc(no) + ' memiliki term DP yang belum lunas: ' + esc((res.dp.belum || []).join(', ')) + '.</b> DP harus lunas sebelum ROS. ' +
                         'Proses pembayaran DP terlebih dahulu (Receive Invoice DP &rarr; Request Payment &rarr; Payment). Material PO belum dimuat.</div>');
                     draw(); return;
                 }
-                $('#dpw').html('<div class="ros-ok"><b>' + esc(no) + '</b>: ' + (res.dp.ada_dp
-                    ? 'DP ' + fmt(res.dp.persen, 2) + '% sudah dibayar.'
+                $('#dpw').html('<div class="ros-ok"><b>' + esc(no) + '</b>: ' + (S.lokal
+                    ? '<b>PO Lokal</b>: cukup upload Packing List. Kg per material = sisa PO yang belum diterima; nilai = Kg × harga PO (Rp). Tanpa jurnal ROS; jurnal JV003 dibuat saat Submit Incoming. '
+                    : '') + (res.dp.ada_dp
+                    ? 'DP ' + fmt(res.dp.persen, 2) + '% sudah lunas.'
                     : 'tanpa termin DP.') + '</div>');
                 var lama = {};
                 $.each(INIT.details, function (i, d) { lama[d.id_po_detail] = d; });
@@ -464,7 +480,7 @@ $init = [
                 '<th width="150">Kg Unit ROS</th><th>Unit Price (' + esc(S.cur) + ')</th><th>BM %</th></tr></thead><tbody>';
             $.each(S.mats, function (i, m) {
                 var lock = hasCoil(m.id_po_detail);
-                h += '<tr><td>' + (i + 1) + '</td><td><b>' + esc(m.nm_alias || m.nm_barang) + '</b><br><small>' + esc(m.nm_barang) + '</small></td>' +
+                h += '<tr><td>' + (i + 1) + '</td><td><b>' + esc(m.nm_barang) + '</b></td>' +
                     '<td class="nw">' + (m.hs ? esc(m.hs) : '<span class="text-red">Belum ada</span>') + '</td>' +
                     '<td class="num">' + fmt(m.po_kg, 2) + '</td><td class="num">' + fmt(m.used_kg, 2) + '</td><td class="num">' + fmt(m.sisa_kg, 2) + '</td>' +
                     '<td><input class="form-control r kgin" data-id="' + esc(m.id_po_detail) + '" value="' + fmt(m.kg, 2) + '"' + (lock ? ' readonly title="Mengikuti total N.W. coil packing list"' : '') + '></td>' +
@@ -477,7 +493,7 @@ $init = [
             var b = '<h4 style="margin:14px 0 6px">Bea Masuk (BM) per Material</h4><table class="table table-bordered table-condensed" style="max-width:760px"><thead><tr>' +
                 '<th width="40">No</th><th>Material (PO)</th><th>HS Code</th><th>Sumber BM</th><th width="100" class="num">BM %</th></tr></thead><tbody>';
             $.each(S.mats, function (i, m) {
-                b += '<tr><td>' + (i + 1) + '</td><td>' + esc(m.nm_alias || m.nm_barang) + '</td><td>' +
+                b += '<tr><td>' + (i + 1) + '</td><td>' + esc(m.nm_barang) + '</td><td>' +
                     (m.hs ? esc(m.hs) + '<br><small>' + esc(m.hs_desc) + '</small>' : '<span class="text-red">Belum ada HS Code</span><br><small>pilih di Master Material</small>') +
                     '</td><td><small>' + esc(m.bm_sumber) + '</small></td><td class="num"><b>' + fmt(m.bm_persen, 2) + '%</b></td></tr>';
             });
@@ -517,16 +533,16 @@ $init = [
 
         /* ---------- hitung (sama dengan Ros_model::hitung) */
         function calc() {
-            var kurs = num($('#kurs').val()), kgTot = 0, kgLs = 0;
+            var L = !!S.lokal, kurs = L ? 1 : num($('#kurs').val()), kgTot = 0, kgLs = 0;
             $.each(S.mats, function (i, m) { kgTot += m.kg; if (m.ls_yn === 'Y') { kgLs += m.kg; } });
-            var lsTot = num($('#ls').val()) + num($('#ppn_ls').val()) - num($('#pph_ls').val());
-            var ins = num($('#ins').val()), oth = 0;
-            $.each(S.others, function (i, o) { oth += num(o.nilai); });
+            var lsTot = L ? 0 : num($('#ls').val()) + num($('#ppn_ls').val()) - num($('#pph_ls').val());
+            var ins = L ? 0 : num($('#ins').val()), oth = 0;
+            if (!L) { $.each(S.others, function (i, o) { oth += num(o.nilai); }); }
             var T = { kg: 0, usd: 0, rp: 0, bm: 0, ls: 0, fwd: 0, ins: 0, oth: 0, inv: 0 };
             $.each(S.mats, function (i, m) {
-                var kg = m.kg, usd = kg * m.price_unit, rp = usd * kurs, bm = rp * m.bm_persen / 100;
-                var pls = (kgLs > 0 && m.ls_yn === 'Y') ? lsTot * kg / kgLs : 0;
-                var fwd = S.fwd * kg, pin = kgTot > 0 ? ins * kg / kgTot : 0, pot = kgTot > 0 ? oth * kg / kgTot : 0;
+                var kg = m.kg, usd = kg * m.price_unit, rp = usd * kurs, bm = L ? 0 : rp * m.bm_persen / 100;
+                var pls = (!L && kgLs > 0 && m.ls_yn === 'Y') ? lsTot * kg / kgLs : 0;
+                var fwd = (L ? 0 : S.fwd) * kg, pin = kgTot > 0 ? ins * kg / kgTot : 0, pot = kgTot > 0 ? oth * kg / kgTot : 0;
                 var inv = rp + bm + pls + fwd + pin + pot;
                 m.c = { usd: usd, rp: rp, bm: bm, pls: pls, fwd: fwd, pin: pin, pot: pot, inv: inv, cb: kg > 0 ? inv / kg : 0 };
                 T.kg += kg; T.usd += usd; T.rp += rp; T.bm += bm; T.ls += pls; T.fwd += fwd; T.ins += pin; T.oth += pot; T.inv += inv;
@@ -557,7 +573,7 @@ $init = [
             var l = '<h4 style="margin:12px 0 6px">LS Prorate Calculation</h4><table class="table table-bordered table-condensed" style="max-width:760px"><thead><tr>' +
                 '<th>Material (PO)</th><th class="num">Net Weight (Kg)</th><th width="120">LS (Yes/No)</th><th class="num">Prorate LS (Rp)</th></tr></thead><tbody>';
             $.each(ada, function (i, m) {
-                l += '<tr><td>' + esc(m.nm_alias || m.nm_barang) + '</td><td class="num">' + fmt(m.kg, 2) + '</td><td><select class="form-control lsy" data-id="' + esc(m.id_po_detail) + '">' +
+                l += '<tr><td>' + esc(m.nm_barang) + '</td><td class="num">' + fmt(m.kg, 2) + '</td><td><select class="form-control lsy" data-id="' + esc(m.id_po_detail) + '">' +
                     '<option value="Y"' + (m.ls_yn === 'Y' ? ' selected' : '') + '>Yes</option><option value="N"' + (m.ls_yn !== 'Y' ? ' selected' : '') + '>No</option></select></td>' +
                     '<td class="num">' + fmt(m.c.pls) + '</td></tr>';
             });
@@ -570,7 +586,7 @@ $init = [
                 '<th class="ros-g3">Total Inventory (Rp)</th><th class="ros-g3">Cost Book (Rp/Kg)</th></tr></thead><tbody>';
             $.each(ada, function (i, m) {
                 var c = m.c;
-                h += '<tr><td>' + (i + 1) + '</td><td><b>' + esc(m.nm_alias || m.nm_barang) + '</b></td><td class="num">' + fmt(m.kg, 2) + '</td>' +
+                h += '<tr><td>' + (i + 1) + '</td><td><b>' + esc(m.nm_barang) + '</b></td><td class="num">' + fmt(m.kg, 2) + '</td>' +
                     '<td class="num">' + fmt(m.price_unit, 4) + '</td><td class="num">' + fmt(c.usd, 2) + '</td><td class="num">' + fmt(c.rp) + '</td>' +
                     '<td class="num">' + fmt(c.bm) + '<br><small>' + fmt(m.bm_persen, 2) + '%</small></td><td class="num">' + fmt(c.pls) + '</td><td class="num">' + fmt(c.fwd) + '</td>' +
                     '<td class="num">' + fmt(c.pin) + '</td><td class="num">' + fmt(c.pot) + '</td><td class="num"><b>' + fmt(c.inv) + '</b></td><td class="num">' + fmt(c.cb, 2) + '</td></tr>';
@@ -594,7 +610,7 @@ $init = [
             var h = '';
             $.each(S.mats, function (i, m) {
                 if (m.kg <= 0) { return; }
-                h += '<tr><td>' + esc(m.nm_alias || '-') + '</td><td>' + esc(m.nm_barang) + '</td>' +
+                h += '<tr><td>' + esc(m.nm_barang) + '</td>' +
                     '<td><input type="number" class="form-control text-center ccin" data-id="' + esc(m.id_po_detail) + '" value="1" min="1" max="500"></td></tr>';
             });
             $('#tplBody').html(h || '<tr><td colspan="3" class="text-muted">Isi Kg Unit ROS dahulu.</td></tr>');
@@ -635,20 +651,20 @@ $init = [
                 if (c.is_mother) { return; }
                 n++; nw += Number(c.net_weight) || 0;
                 if (c.id_po_detail) { ok++; }
-                rows += '<tr><td class="nw">' + esc(c.coil_no) + '</td><td>' + esc(c.nm_alias) + '</td><td>' + esc(c.original_name || '-') + '</td>' +
+                rows += '<tr><td class="nw">' + esc(c.coil_no) + '</td><td>' + esc(c.original_name || c.nm_alias || '-') + '</td>' +
                     '<td>' + (c.match ? esc(c.match) : '<span class="text-red">-</span>') + '</td><td><small>' + esc(c.internal_code) + '</small></td>' +
                     '<td class="num">' + fmt(c.net_weight, 2) + '</td><td class="num">' + fmt(c.gross_weight, 2) + '</td><td class="num">' + fmt(c.length_m, 2) + '</td>' +
-                    '<td>' + esc(c.pack_no || '-') + '</td><td>' + (c.is_baby ? '<span class="label label-warning">baby</span>' : '-') + '</td>' +
+                    '<td>' + esc(c.pack_no || '-') + '</td><td class="num">' + (c.qty_sheet_do ? fmt(c.qty_sheet_do, 0) : '-') + '</td><td>' + (c.is_baby ? '<span class="label label-warning">baby</span>' : '-') + '</td>' +
                     '<td>' + (c.id_po_detail ? '<span class="label label-success">Matched</span>' : '<span class="label label-danger">Not Match</span>') + '</td></tr>';
             });
             var cocokKg = Math.abs(nw - kgRos) < 0.01, semua = ok === n;
             var h = '<div class="' + (cocokKg ? 'ros-ok' : 'ros-warn') + '"><b>Total Net Weight Excel:</b> ' + fmt(nw, 2) + ' Kg &nbsp; <b>Total Kg Unit ROS:</b> ' + fmt(kgRos, 2) + ' Kg &nbsp; ' +
                 (cocokKg ? '<span class="label label-success">Match</span>' : '<span class="label label-danger">Not Match</span>') + '</div>';
             if (!cocokKg) { h += '<div class="ros-note">Total Net Weight Excel harus sama dengan total Kg Unit ROS. Perbaiki file (atau Kg Unit ROS) lalu upload ulang.</div>'; }
-            if (!semua) { h += '<div class="ros-note">Ada coil yang Alias / Original Name-nya tidak cocok dengan material PO. Samakan dengan nama di template lalu upload ulang.</div>'; }
+            if (!semua) { h += '<div class="ros-note">Ada coil yang Original Name-nya tidak cocok dengan material PO. Samakan dengan nama di template lalu upload ulang.</div>'; }
             h += '<small>File ' + esc(fname) + ': ' + n + ' coil terbaca, ' + ok + ' cocok dengan material PO, ' + (n - ok) + ' tidak cocok.</small>' +
-                '<div class="table-responsive" style="max-height:420px;overflow:auto"><table class="table table-bordered table-condensed"><thead><tr><th>Coil No.</th><th>Alias Name</th><th>Original Name</th><th>Match Material</th>' +
-                '<th>Internal Code</th><th class="num">N.W.</th><th class="num">G.W.</th><th class="num">Length</th><th>Pack</th><th>Baby</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+                '<div class="table-responsive" style="max-height:420px;overflow:auto"><table class="table table-bordered table-condensed"><thead><tr><th>Coil No.</th><th>Original Name</th><th>Match Material</th>' +
+                '<th>Internal Code</th><th class="num">N.W.</th><th class="num">G.W.</th><th class="num">Length</th><th>Pack</th><th class="num">Qty Sheet (DO)</th><th>Baby</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
             $('#revBody').html(h);
             $('#btnRevOk').prop('disabled', !(cocokKg && semua));
             $('#mdlRev').modal('show');
@@ -669,19 +685,19 @@ $init = [
                 return;
             }
             var nama = {};
-            $.each(S.mats, function (i, m) { nama[m.id_po_detail] = m.nm_alias || m.nm_barang; });
+            $.each(S.mats, function (i, m) { nama[m.id_po_detail] = m.nm_barang; });
             var nw = 0, gw = 0, h = '';
             $.each(S.coils, function (i, c) {
                 nw += Number(c.net_weight) || 0; gw += Number(c.gross_weight) || 0;
                 h += '<tr><td>' + (i + 1) + '</td><td>' + esc(nama[c.id_po_detail] || c.nm_alias) + '</td><td class="nw">' + esc(c.coil_no) + '</td><td class="nw"><small>' + esc(c.internal_code) + '</small></td>' +
                     '<td class="num">' + fmt(c.net_weight, 2) + '</td><td class="num">' + fmt(c.gross_weight, 2) + '</td><td class="num">' + fmt(c.length_m, 2) + '</td>' +
-                    '<td>' + esc(c.bpm) + '</td><td>' + esc(c.pack_no || '-') + '</td><td>' + (c.is_baby ? 'Y (' + esc(c.parent_coil_no) + ')' : 'N') + '</td></tr>';
+                    '<td>' + esc(c.bpm) + '</td><td>' + esc(c.pack_no || '-') + '</td><td class="num">' + (c.qty_sheet_do ? fmt(c.qty_sheet_do, 0) : '-') + '</td><td>' + (c.is_baby ? 'Y (' + esc(c.parent_coil_no) + ')' : 'N') + '</td></tr>';
             });
             $('#coilw').html('<h4 style="margin:6px 0">Coil Detail per Material &mdash; ' + S.coils.length + ' coil ' +
                 '<button type="button" class="btn btn-xs btn-danger" id="btnClearCoil"><i class="fa fa-trash"></i> Hapus semua coil</button></h4>' +
-                '<div class="table-responsive" style="max-height:420px;overflow:auto"><table class="table table-bordered table-condensed"><thead><tr><th>No</th><th>Alias Name</th><th>Coil No.</th><th>Internal Code</th>' +
-                '<th class="num">N.W. (Kg)</th><th class="num">G.W. (Kg)</th><th class="num">Length (M)</th><th>BPM</th><th>Pack</th><th>Baby</th></tr></thead><tbody>' + h +
-                '</tbody><tfoot><tr><td colspan="4"><b>Total</b></td><td class="num"><b>' + fmt(nw, 2) + '</b></td><td class="num"><b>' + fmt(gw, 2) + '</b></td><td colspan="4"></td></tr></tfoot></table></div>');
+                '<div class="table-responsive" style="max-height:420px;overflow:auto"><table class="table table-bordered table-condensed"><thead><tr><th>No</th><th>Material</th><th>Coil No.</th><th>Internal Code</th>' +
+                '<th class="num">N.W. (Kg)</th><th class="num">G.W. (Kg)</th><th class="num">Length (M)</th><th>BPM</th><th>Pack</th><th class="num">Qty Sheet (DO)</th><th>Baby</th></tr></thead><tbody>' + h +
+                '</tbody><tfoot><tr><td colspan="4"><b>Total</b></td><td class="num"><b>' + fmt(nw, 2) + '</b></td><td class="num"><b>' + fmt(gw, 2) + '</b></td><td colspan="5"></td></tr></tfoot></table></div>');
         }
         $(document).on('click', '#btnClearCoil', function () {
             swal({ title: 'Hapus semua coil?', text: 'Data coil dari packing list akan dikosongkan (Kg Unit ROS bisa diisi manual lagi).', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya', cancelButtonText: 'Batal' }, function () {
@@ -693,11 +709,11 @@ $init = [
         $('#btnSave').on('click', function () {
             if (!$('#sup').val()) { msg('Notice', 'Supplier wajib dipilih.'); return; }
             if (!S.poLoaded) { msg('PO belum dipilih', 'Pilih PO sesuai packing list (PO ber-DP harus sudah dibayar DP-nya).'); return; }
-            if (num($('#kurs').val()) <= 0) { msg('Notice', 'PIB Exchange Rate wajib diisi.'); return; }
-            if (num($('#nw').val()) <= 0) { msg('Notice', 'Total Net KG PIB wajib diisi.'); return; }
+            if (!S.lokal && num($('#kurs').val()) <= 0) { msg('Notice', 'PIB Exchange Rate wajib diisi.'); return; }
+            if (!S.lokal && num($('#nw').val()) <= 0) { msg('Notice', 'Total Net KG PIB wajib diisi.'); return; }
             if (!S.mats.some(function (m) { return m.kg > 0; })) { msg('Notice', 'Isi Kg Unit ROS minimal untuk satu material.'); return; }
             var lebih = S.mats.filter(function (m) { return m.kg > m.sisa_kg + 0.01; })[0];
-            if (lebih) { msg('Notice', 'Kg ' + (lebih.nm_alias || lebih.nm_barang) + ' melebihi sisa PO (' + fmt(lebih.sisa_kg, 2) + ' Kg).'); return; }
+            if (lebih) { msg('Notice', 'Kg ' + (lebih.nm_barang) + ' melebihi sisa PO (' + fmt(lebih.sisa_kg, 2) + ' Kg).'); return; }
 
             swal({
                 title: 'Simpan ROS?', text: 'Data ROS akan disimpan sebagai Draft.', type: 'warning',
@@ -727,7 +743,7 @@ $init = [
         });
 
         /* ---------- mulai */
-        drawOth(); drawCoils(); draw();
+        mode(); drawOth(); drawCoils(); draw();
         if (INIT.id_supplier) { loadPO(INIT.no_po); }
     });
 </script>

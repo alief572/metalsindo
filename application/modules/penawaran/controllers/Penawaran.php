@@ -133,7 +133,8 @@ class Penawaran extends Admin_Controller
 		// exit();
 		$data = [
 			'detail' => $detail,
-			'header' => $header
+			'header' => $header,
+			'diskon' => $this->_diskon_state($id)
 		];
 		$this->template->set('results', $data);
 		$this->template->title('Penawaran');
@@ -170,9 +171,10 @@ class Penawaran extends Admin_Controller
 			'penawaran' => $penawaran,
 			'inventory_3' => $inventory_3,
 		];
+		$this->template->set('cfg', $this->_cfg_item(null, $this->db->get_where('child_penawaran', ['id_child_penawaran' => $id])->row(), 'saveEditPenawaran', "''"));
 		$this->template->set('results', $data);
 		$this->template->title('Edit Penawaran');
-		$this->template->render('editPenawaran');
+		$this->template->render('item_pl');
 	}
 
 	public function editRevisiPenawaran($id)
@@ -186,9 +188,10 @@ class Penawaran extends Admin_Controller
 			'penawaran' => $penawaran,
 			'inventory_3' => $inventory_3,
 		];
+		$this->template->set('cfg', $this->_cfg_item(null, $this->db->get_where('child_penawaran', ['id_child_penawaran' => $id])->row(), 'saveEditRevisiPenawaran', "''"));
 		$this->template->set('results', $data);
 		$this->template->title('Edit Revisi Penawaran');
-		$this->template->render('editRevisiPenawaran');
+		$this->template->render('item_pl');
 	}
 
 
@@ -341,9 +344,10 @@ class Penawaran extends Admin_Controller
 			'inventory_3' => $inventory_3,
 			'headpenawaran' => $headpenawaran
 		];
+		$this->template->set('cfg', $this->_cfg_item($headpenawaran, null, 'saveNewPenawaran', "'/detail/' + data.code"));
 		$this->template->set('results', $data);
 		$this->template->title('Add Penawaran');
-		$this->template->render('AddPenawaran');
+		$this->template->render('item_pl');
 	}
 
 	public function addRevisiPenawaran($id)
@@ -357,9 +361,10 @@ class Penawaran extends Admin_Controller
 			'inventory_3' => $inventory_3,
 			'headpenawaran' => $headpenawaran
 		];
+		$this->template->set('cfg', $this->_cfg_item($headpenawaran, null, 'saveRevisiPenawaran', "'/detailrevisi/' + data.code"));
 		$this->template->set('results', $data);
 		$this->template->title('Add Revisi Penawaran');
-		$this->template->render('AddRevisiPenawaran');
+		$this->template->render('item_pl');
 	}
 
 
@@ -808,6 +813,7 @@ class Penawaran extends Admin_Controller
 				'created_by'			=> $this->auth->user_id()
 			];
 			//Add Data
+			$data = $this->_pl_apply($data, $post);
 			$idtes = $this->db->insert('child_penawaran', $data);
 		} else {
 			$idtes = 0;
@@ -901,6 +907,7 @@ class Penawaran extends Admin_Controller
 				'ket_detail'			=> $post['ket_detail'],
 			];
 			//Add Data
+			$data = $this->_pl_apply($data, $post);
 			$idtes = $this->db->insert('child_penawaran', $data);
 		} else {
 			$idtes = 0;
@@ -1097,7 +1104,7 @@ class Penawaran extends Admin_Controller
 					'created_by'			=> $this->auth->user_id()
 				];
 				//Add Data
-				$idtes = $this->db->insert('child_penawaran', $data);
+			$idtes = $this->db->insert('child_penawaran', $data);
 			}
 		}
 
@@ -1206,6 +1213,7 @@ class Penawaran extends Admin_Controller
 			'created_by'			=> $this->auth->user_id()
 		];
 		//Add Data
+		$data = $this->_pl_apply($data, $post);
 		$this->db->where('id_child_penawaran', $id)->update("child_penawaran", $data);
 
 		if ($this->db->trans_status() === FALSE) {
@@ -1292,6 +1300,7 @@ class Penawaran extends Admin_Controller
 			'ket_detail'			=> $post['ket_detail'],
 		];
 		//Add Data
+		$data = $this->_pl_apply($data, $post);
 		$this->db->where('id_child_penawaran', $id)->update("child_penawaran", $data);
 
 		if ($this->db->trans_status() === FALSE) {
@@ -1862,6 +1871,11 @@ class Penawaran extends Admin_Controller
 		$this->auth->restrict($this->addPermission);
 		$post = $this->input->post();
 		$code		= $post['no_penawaran'];
+		$sd = $this->_diskon_state($code);
+		if ($sd['need'] && $sd['status'] !== 'DISETUJUI') {
+			echo json_encode(['pesan' => 'Penawaran memerlukan Approval Diskon Direktur (diskon lebih dari 5% atau ada item di bawah Pricelist) dan belum disetujui.', 'code' => $code, 'status' => 0]);
+			return;
+		}
 		$this->db->trans_begin();
 		$data = [
 			'no_penawaran'			=> $code,
@@ -2042,6 +2056,197 @@ class Penawaran extends Admin_Controller
 	public function get_data_penawaran()
 	{
 		echo json_encode($this->Inventory_4_model->get_data_penawaran());
+	}
+
+	// ---------- A6: item penawaran dari Pricelist dirilis (15 Des 2026) ----------
+	private function _cfg_item($head, $item, $save, $redirect)
+	{
+		$this->load->model('pricelist_dasar/pricelist_model', 'plm');
+		$bentuk = $this->db->query("SELECT id_bentuk, nm_bentuk FROM ms_bentuk ORDER BY nm_bentuk")->result();
+		if (is_array($head)) {
+			$head = $head[0] ?? null;
+		}
+		if ($item && !$head) {
+			$head = $this->db->get_where('tr_penawaran', ['no_penawaran' => $item->no_penawaran])->row();
+		}
+		return ['head' => $head, 'item' => $item, 'save' => $save, 'redirect' => $redirect, 'bentuk' => $bentuk];
+	}
+
+	/** Pricelist Roundup: dibulatkan ke atas kelipatan Rp100 */
+	private function _roundup($v)
+	{
+		return ceil(round($v * 100) / 10000) * 100;
+	}
+
+	private function _kurs_map()
+	{
+		$spot = $this->db->query("SELECT kurs FROM mata_uang WHERE kode = 'IDR'")->row();
+		$h10 = $this->db->query("SELECT AVG(nominal) n FROM perubahan_kurs WHERE tanggal_ubah BETWEEN DATE_SUB(CURDATE(), INTERVAL 10 DAY) AND CURDATE() AND kode_kurs='IDR'")->row();
+		$h30 = $this->db->query("SELECT AVG(nominal) n FROM perubahan_kurs WHERE YEAR(tanggal_ubah) = YEAR(DATE_SUB(CURDATE(), INTERVAL 1 MONTH)) AND MONTH(tanggal_ubah) = MONTH(DATE_SUB(CURDATE(), INTERVAL 1 MONTH)) AND kode_kurs='IDR'")->row();
+		return ['spot' => (float) ($spot->kurs ?? 0), '10' => (float) ($h10->n ?? 0), '30' => (float) ($h30->n ?? 0)];
+	}
+
+	public function materials_by_bentuk()
+	{
+		$this->auth->restrict($this->viewPermission);
+		$this->load->model('pricelist_dasar/pricelist_model', 'plm');
+		$rows = $this->db->query("SELECT id_category3 AS id, nama FROM ms_inventory_category3 WHERE deleted = '0' AND id_bentuk = ? ORDER BY nama", [(string) $this->input->get('id_bentuk')])->result_array();
+		foreach ($rows as &$r) {
+			$r['pl'] = $this->plm->dirilis($r['id']) ? 1 : 0;
+		}
+		echo json_encode($rows);
+	}
+
+	public function item_info()
+	{
+		$this->auth->restrict($this->viewPermission);
+		$this->load->model('pricelist_dasar/pricelist_model', 'plm');
+		$this->load->model('product_costing/pc_model', 'pcm');
+		$id = (string) $this->input->get('id_category3');
+		$m = $this->db->get_where('ms_inventory_category3', ['id_category3' => $id])->row();
+		if (!$m) {
+			echo json_encode(['ok' => 0]);
+			return;
+		}
+		$pm = $this->pcm->material($id);
+		$d = [];
+		foreach ($this->db->query("SELECT id_dimensi, nilai_dimensi FROM child_inven_dimensi WHERE id_category3 = ? AND id_dimensi IN (32,33)", [$id])->result() as $x) {
+			$d[(int) $x->id_dimensi] = $x->nilai_dimensi;
+		}
+		$pl = $this->plm->dirilis($id);
+		$out = ['ok' => 1, 'id_bentuk' => $m->id_bentuk, 'inven1' => $m->id_category1, 'thickness' => $m->thickness, 'density' => $m->density,
+			'width' => $d[32] ?? '', 'length' => $d[33] ?? '', 'berat' => $pm ? $pm['berat'] : null, 'kurs' => $this->_kurs_map(), 'pl' => null];
+		if ($pl) {
+			$out['pl'] = ['id_line' => (int) $pl['id_line'], 'bottom' => (float) $pl['bottom'], 'roundup' => $this->_roundup((float) $pl['bottom']), 'no_pl' => $pl['no_pl'], 'tgl' => $pl['tgl_rilis']];
+		}
+		echo json_encode($out);
+	}
+
+	/** Validasi server: harga diambil dari pricelist dirilis, bukan dari kiriman browser */
+	private function _pl_apply($data, $post)
+	{
+		$this->load->model('pricelist_dasar/pricelist_model', 'plm');
+		$pl = $this->plm->dirilis((string) ($post['id_category3'] ?? ''));
+		if (!$pl) {
+			show_error('Material ini belum punya Pricelist hasil Update Costing (Product Costing). Item tidak dapat disimpan.', 400);
+		}
+		$pq = (float) str_replace(',', '', (string) $post['harga_penawaran_cust']);
+		$ru = $this->_roundup((float) $pl['bottom']);
+		$old = (float) $data['harga_penawaran'];
+		$data['bottom'] = round((float) $pl['bottom'], 2);
+		$data['roundup'] = $ru;
+		$data['id_pl_line'] = (int) $pl['id_line'];
+		$data['no_pl'] = $pl['no_pl'];
+		$data['di_bawah_pl'] = $pq < (float) $pl['bottom'] ? 1 : 0;
+		$data['dasar_harga'] = 'Pricelist Dirilis';
+		$data['komisi'] = 0;
+		$data['profit'] = 0;
+		$data['harga_penawaran'] = $ru;
+		$data['harga_penawaran_cust'] = $pq;
+		if ($old > 0 && isset($data['harga_dolar'])) {
+			$data['harga_dolar'] = $data['harga_dolar'] / $old * $pq;
+		}
+		$data['qty_kg'] = isset($post['qty_kg']) && $post['qty_kg'] !== '' ? (float) str_replace(',', '', $post['qty_kg']) : null;
+		return $data;
+	}
+
+	// ---------- A6: Diskon dan Approval Direktur (K43) ----------
+	private function _nilai_item($r)
+	{
+		$pq = (float) $r->harga_penawaran_cust;
+		if ($r->id_bentuk === 'B2000002') {
+			return (float) $r->price_sheet * (float) $r->qty_sheet;
+		}
+		return $pq * (float) ($r->qty_kg !== null ? $r->qty_kg : $r->forecast);
+	}
+
+	private function _diskon_state($no)
+	{
+		$h = $this->db->get_where('tr_penawaran', ['no_penawaran' => $no])->row();
+		$tot = 0;
+		$below = [];
+		foreach ($this->db->get_where('child_penawaran', ['no_penawaran' => $no])->result() as $r) {
+			$tot += $this->_nilai_item($r);
+			if ($r->di_bawah_pl) {
+				$below[] = $r->id_category3;
+			}
+		}
+		$mode = ($h && $h->diskon_mode) ? $h->diskon_mode : 'pct';
+		if ($mode === 'rp') {
+			$rp = $h ? (float) $h->diskon_rp : 0;
+			$pct = $tot ? $rp / $tot * 100 : 0;
+		} else {
+			$pct = $h ? (float) $h->diskon_pct : 0;
+			$rp = round($tot * $pct / 100);
+		}
+		$pct = round($pct, 2);
+		$need = $pct > 5 || count($below) > 0;
+		return ['mode' => $mode, 'tot' => $tot, 'pct' => $pct, 'rp' => $rp, 'net' => $tot - $rp, 'below' => count($below), 'need' => $need,
+			'status' => $h ? $h->apv_dir_status : null, 'cat' => $h ? $h->apv_dir_cat : null, 'snap' => round($tot) . '|' . $pct . '|' . count($below)];
+	}
+
+	public function simpan_diskon()
+	{
+		$this->auth->restrict($this->managePermission);
+		$no = (string) $this->input->post('no_penawaran');
+		$mode = $this->input->post('mode') === 'rp' ? 'rp' : 'pct';
+		$val = max(0, (float) str_replace(',', '', (string) $this->input->post('nilai')));
+		$this->db->update('tr_penawaran', ['diskon_mode' => $mode, 'diskon_pct' => $mode === 'pct' ? $val : 0, 'diskon_rp' => $mode === 'rp' ? $val : 0], ['no_penawaran' => $no]);
+		$s = $this->_diskon_state($no);
+		if ($s['status'] === 'DISETUJUI' && $this->db->get_where('tr_penawaran', ['no_penawaran' => $no])->row()->apv_dir_snap !== $s['snap']) {
+			$this->db->update('tr_penawaran', ['apv_dir_status' => null], ['no_penawaran' => $no]);
+			$s = $this->_diskon_state($no);
+		}
+		echo json_encode($s);
+	}
+
+	public function ajukan_direktur()
+	{
+		$this->auth->restrict($this->managePermission);
+		$no = (string) $this->input->post('no_penawaran');
+		$s = $this->_diskon_state($no);
+		if (!$s['need']) {
+			echo json_encode(['status' => 0, 'pesan' => 'Penawaran ini tidak memerlukan approval Direktur.']);
+			return;
+		}
+		$this->db->update('tr_penawaran', ['apv_dir_status' => 'DIAJUKAN', 'apv_dir_snap' => $s['snap'], 'apv_dir_by' => null, 'apv_dir_on' => null, 'apv_dir_cat' => null], ['no_penawaran' => $no]);
+		echo json_encode(['status' => 1, 'pesan' => 'Pengajuan approval diskon terkirim ke Direktur.']);
+	}
+
+	public function approval_diskon()
+	{
+		$this->auth->restrict($this->managePermission);
+		$rows = $this->db->query("SELECT p.no_penawaran, p.no_surat, p.tgl_penawaran, c.name_customer AS nm_customer FROM tr_penawaran p LEFT JOIN master_customers c ON c.id_customer = p.id_customer WHERE p.apv_dir_status = 'DIAJUKAN' ORDER BY p.tgl_penawaran DESC")->result();
+		foreach ($rows as $r) {
+			$r->st = $this->_diskon_state($r->no_penawaran);
+		}
+		$this->template->set('rows', $rows);
+		$this->template->title('Approval Diskon Penawaran');
+		$this->template->render('approval_diskon');
+	}
+
+	public function periksa_diskon($no = '')
+	{
+		$this->auth->restrict($this->managePermission);
+		$h = $this->db->query("SELECT p.*, c.name_customer AS nm_customer FROM tr_penawaran p LEFT JOIN master_customers c ON c.id_customer = p.id_customer WHERE p.no_penawaran = ?", [$no])->row();
+		if (!$h) {
+			redirect('penawaran/approval_diskon');
+		}
+		$items = $this->db->query("SELECT d.*, m.nama FROM child_penawaran d LEFT JOIN ms_inventory_category3 m ON m.id_category3 = d.id_category3 WHERE d.no_penawaran = ? AND d.di_bawah_pl = 1", [$no])->result();
+		$this->template->set('h', $h);
+		$this->template->set('items', $items);
+		$this->template->set('st', $this->_diskon_state($no));
+		$this->template->title('Periksa Approval Diskon');
+		$this->template->render('periksa_diskon');
+	}
+
+	public function putus_diskon()
+	{
+		$this->auth->restrict($this->managePermission);
+		$no = (string) $this->input->post('no_penawaran');
+		$ok = $this->input->post('keputusan') === 'setuju';
+		$this->db->update('tr_penawaran', ['apv_dir_status' => $ok ? 'DISETUJUI' : 'DITOLAK', 'apv_dir_by' => $this->auth->user_id(), 'apv_dir_on' => date('Y-m-d H:i:s'), 'apv_dir_cat' => (string) $this->input->post('cat')], ['no_penawaran' => $no, 'apv_dir_status' => 'DIAJUKAN']);
+		redirect('penawaran/approval_diskon');
 	}
 
 	public function get_last_sheet_price()

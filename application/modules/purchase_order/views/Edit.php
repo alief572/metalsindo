@@ -25,7 +25,7 @@ foreach ($results['head'] as $head) {
 											<?php foreach ($results['supplier'] as $supplier) {
 												$selected = ($supplier->id_suplier == $head->id_suplier) ? 'selected' : '';
 											?>
-												<option value="<?= $supplier->id_suplier ?>" <?= $selected; ?>><?= strtoupper(strtolower($supplier->name_suplier)) ?></option>
+												<option value="<?= $supplier->id_suplier ?>" data-loc="<?= htmlspecialchars($supplier->suplier_location ?? '') ?>" <?= $selected; ?>><?= strtoupper(strtolower($supplier->name_suplier)) ?></option>
 											<?php } ?>
 										</select>
 									</div>
@@ -1389,4 +1389,33 @@ foreach ($results['head'] as $head) {
 			changeYear: true,
 		});
 	});
+</script>
+<?php $this->load->view('purchase_order/po_multi_pr', array('po_bentuk' => '', 'pr_terpilih' => $results['pr_terpilih'])); ?>
+
+<script>
+	// 15 Des 2026: pilihan Supplier mengikuti Local / Import
+	// Lokal = master supplier "Local Supplier"; Import = master supplier "International Supplier".
+	(function() {
+		var allSupp = $('#id_suplier option').not(':first').clone();
+
+		function filterSupplier() {
+			var loi = $('#loi').val();
+			var loc = (loi == 'Import') ? 'international' : ((loi == 'Lokal') ? 'local' : '');
+			var $s = $('#id_suplier'), cur = $s.val();
+			$s.html('<option value="">--Pilih--</option>');
+			allSupp.filter(function() {
+				return !loc || String($(this).data('loc')) == loc;
+			}).clone().appendTo($s);
+			if (cur && $s.find('option[value="' + cur + '"]').length) {
+				$s.val(cur);
+			} else {
+				$s.val('');
+			}
+			$s.trigger('chosen:updated').trigger('liszt:updated');
+		}
+		$(document).on('change', '#loi', filterSupplier);
+		$(function() {
+			setTimeout(filterSupplier, 0);
+		});
+	})();
 </script>

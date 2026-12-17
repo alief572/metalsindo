@@ -13,6 +13,170 @@ class Purchase_order_payment_model extends CI_Model
     }
 
     // ─────────────────────────────────────────────
+    // PEMBAYARAN PARSIAL (update mockup 15 Des 2026)
+    // Satu invoice bisa dibayar lewat beberapa Request Payment (tipe po, no_doc = id invoice).
+    // Nilai pengajuan / cicilan dalam mata uang invoice: request_payment.nilai_valas dan payment_approve.nilai_valas
+    // (data lama: jumlah Rupiah / kurs invoice). Pengajuan yang ditolak tidak mengurangi sisa.
+    // ─────────────────────────────────────────────
+
+    /** Subquery saldo per invoice (alias tabel invoice: inv). */
+    public static function sql_paid()
+    {
+        return "(SELECT COALESCE(SUM(COALESCE(p.nilai_valas, p.jumlah / NULLIF(inv.kurs, 0))), 0) FROM payment_approve p
+                 WHERE p.tipe = 'po' AND p.no_doc = inv.id AND p.status = 2)";
+    }
+
+    public static function sql_pend()
+    {
+        return "((SELECT COALESCE(SUM(COALESCE(p.nilai_valas, p.jumlah / NULLIF(inv.kurs, 0))), 0) FROM payment_approve p
+                  WHERE p.tipe = 'po' AND p.no_doc = inv.id AND p.status <> 2)
+               + (SELECT COALESCE(SUM(COALESCE(r.nilai_valas, r.jumlah / NULLIF(inv.kurs, 0))), 0) FROM request_payment r
+                  WHERE r.tipe = 'po' AND r.no_doc = inv.id AND r.status <> 2
+                    AND COALESCE(r.sts_reject, '0') <> '1' AND COALESCE(r.sts_reject_manage, '0') <> '1'))";
+    }
+
+    /** Posisi hutang satu invoice: hutang, paid, pend (sedang diajukan), sisa, avail (boleh diajukan). */
+    public function inv_bal($id)
+    {
+        $r = $this->db->query("SELECT inv.total_invoice, inv.curr, " . self::sql_paid() . " AS paid, " . self::sql_pend() . " AS pend
+                               FROM tr_invoice_po inv WHERE inv.id = ?", [$id])->row_array();
+        if (!$r) {
+            return null;
+        }
+        $hutang = round((float) $r['total_invoice'], 2);
+        $paid   = round((float) $r['paid'], 2);
+        $pend   = round((float) $r['pend'], 2);
+        $sisa   = max(0, round($hutang - $paid, 2));
+        return ['hutang' => $hutang, 'paid' => $paid, 'pend' => $pend, 'sisa' => $sisa, 'avail' => max(0, round($sisa - $pend, 2))];
+    }
+
+    /** Pengajuan yang sedang berjalan (belum disetujui Management, tidak ditolak). */
+    public function req_aktif($id)
+    {
+        return $this->db->query("SELECT * FROM request_payment WHERE tipe = 'po' AND no_doc = ? AND status <> 2
+                                 AND COALESCE(sts_reject, '0') <> '1' AND COALESCE(sts_reject_manage, '0') <> '1'
+                                 ORDER BY id DESC LIMIT 1", [$id])->row_array();
+    }
+
+    /** Riwayat pengajuan / cicilan satu invoice (termasuk yang ditolak beserta alasan dan penolak). */
+    public function riwayat($id)
+    {
+        return $this->db->query("
+            SELECT r.id, r.no_request, r.created_on, r.tanggal AS tgl_rencana, r.jumlah, r.nilai_valas, r.status, r.app_checker,
+                   r.sts_reject, r.sts_reject_manage, r.reject_reason, r.reject_by, r.reject_date, r.created_by,
+                   p.id AS id_approve, p.status AS pay_status, p.id_payment, p.tgl_bayar
+            FROM request_payment r
+            LEFT JOIN payment_approve p ON p.tipe = 'po' AND p.id_request = r.id
+            WHERE r.tipe = 'po' AND r.no_doc = ?
+            ORDER BY r.id", [$id])->result_array();
+    }
+
+    /** Label status satu baris riwayat. */
+    public static function status_req($r)
+    {
+        if ((string) $r['sts_reject'] === '1') {
+            return ['Ditolak Checker', 'danger'];
+        }
+        if ((string) $r['sts_reject_manage'] === '1') {
+            return ['Ditolak Management', 'danger'];
+        }
+        if ((int) $r['status'] !== 2) {
+            return $r['app_checker'] ? ['Waiting Management', 'primary'] : ['Waiting Checker', 'info'];
+        }
+        return (int) $r['pay_status'] === 2 ? ['Dibayar', 'success'] : ['Menunggu Pembayaran', 'warning'];
+    }
+
+    /**
+     * Hitung ulang tr_invoice_po.status dari data pengajuan dan pembayaran:
+     * waiting_checker / waiting_management / waiting_payment (pengajuan berjalan), paid (lunas),
+     * rejected (pengajuan terakhir ditolak), partial (dibayar sebagian), open (belum diajukan).
+     */
+    public function refresh_status($id)
+    {
+        $b = $this->inv_bal($id);
+        if (!$b) {
+            return null;
+        }
+        $aktif = $this->req_aktif($id);
+        $tunggu = $this->db->where(['tipe' => 'po', 'no_doc' => $id])->where('status <>', 2)->count_all_results('payment_approve');
+        if ($aktif) {
+            $st = $aktif['app_checker'] ? 'waiting_management' : 'waiting_checker';
+        } elseif ($tunggu > 0) {
+            $st = 'waiting_payment';
+        } elseif ($b['sisa'] <= 0.005) {
+            $st = 'paid';
+        } else {
+            $last = $this->db->query("SELECT sts_reject, sts_reject_manage FROM request_payment WHERE tipe = 'po' AND no_doc = ? ORDER BY id DESC LIMIT 1", [$id])->row_array();
+            if ($last && ((string) $last['sts_reject'] === '1' || (string) $last['sts_reject_manage'] === '1')) {
+                $st = 'rejected';
+            } else {
+                $st = $b['paid'] > 0 ? 'partial' : 'open';
+            }
+        }
+        $this->db->update('tr_invoice_po', ['status' => $st], ['id' => $id]);
+        return $st;
+    }
+
+    /**
+     * Ajukan pembayaran (boleh sebagian). $nilai dalam mata uang invoice, maksimal sisa yang belum diajukan.
+     * Hasil: [ok, pesan]
+     */
+    public function ajukan($inv, $nilai, $tgl_bayar, $keperluan, $user_id, $user_name, $nm_lengkap)
+    {
+        $b = $this->inv_bal($inv['id']);
+        if ($b['pend'] > 0) {
+            return [false, 'Masih ada pengajuan yang berjalan untuk invoice ini. Tunggu sampai dibayar atau ditolak.'];
+        }
+        $nilai = round((float) $nilai, 2);
+        if ($nilai <= 0) {
+            return [false, 'Nilai yang akan dibayar wajib lebih dari 0.'];
+        }
+        if ($nilai > $b['avail'] + 0.001) {
+            return [false, 'Nilai yang akan dibayar tidak boleh melebihi sisa hutang ' . number_format($b['avail'], 2) . ' ' . $inv['curr'] . '.'];
+        }
+        $cur  = strtoupper($inv['curr'] ?: 'IDR');
+        $kurs = $cur === 'IDR' ? 1 : (float) $inv['kurs'];
+        $req = [
+            'no_request'  => $this->generate_id_request_payment(),
+            'no_doc'      => $inv['id'],
+            'nama'        => $nm_lengkap ?: $user_name,
+            'tgl_doc'     => date('Y-m-d'),
+            'keperluan'   => mb_substr($keperluan, 0, 150),
+            'tipe'        => 'po',
+            'jumlah'      => round($nilai * $kurs),
+            'nilai_valas' => $nilai,
+            'status'      => 0,
+            'tanggal'     => $tgl_bayar,
+            'bank_id'     => $inv['bank'] ?? '',
+            'accnumber'   => $inv['no_bank'] ?? '',
+            'accname'     => $inv['nm_acc_bank'] ?? '',
+            'currency'    => $cur,
+            'bank_name'   => $inv['bank'] ?? '',
+            'ids_inv'     => $inv['id'],
+            'no_invoice'  => $inv['invoice_no'],
+            'created_by'  => $user_name,
+            'created_on'  => date('Y-m-d H:i:s'),
+        ];
+        $this->db->trans_begin();
+        $this->db->insert('request_payment', $req);
+        $id_rp = $this->db->insert_id();
+        $this->db->update('tr_invoice_po', ['id_request_payment' => $id_rp], ['id' => $inv['id']]);
+        $this->refresh_status($inv['id']);
+        if ($this->db->trans_status() === false) {
+            $this->db->trans_rollback();
+            return [false, 'Gagal menyimpan pengajuan.'];
+        }
+        $this->db->trans_commit();
+        return [true, 'Request Payment ' . $req['no_request'] . ' sebesar ' . number_format($nilai, 2) . ' ' . $cur . ' dikirim ke Checker.'];
+    }
+
+    /** Jumlah hari TOP dari tr_top_po (tipe_top 1-5: CBD, 2 Minggu, 30, 45, 60 Hari). */
+    public function top_hari($tipe_top)
+    {
+        return [1 => 0, 2 => 14, 3 => 30, 4 => 45, 5 => 60][(int) $tipe_top] ?? 0;
+    }
+
+    // ─────────────────────────────────────────────
     // GENERATE ID
     // ─────────────────────────────────────────────
 
@@ -189,7 +353,16 @@ class Purchase_order_payment_model extends CI_Model
         $ros_join = $ros_ok ? "LEFT JOIN tr_ros r ON r.no_incoming = a.id_incoming AND r.status_incoming = 'closed'" : '';
         return $this->db->query("
             SELECT a.id_incoming, a.tanggal, a.sj_supplier, a.id_suplier,
-                   b.name_suplier AS nm_supplier, 'mat' AS src, $ros_sel AS no_ros
+                   b.name_suplier AS nm_supplier, 'mat' AS src, $ros_sel AS no_ros,
+                   (SELECT GROUP_CONCAT(DISTINCT c.no_surat SEPARATOR ', ') FROM dt_incoming di
+                      JOIN dt_trans_po dp ON dp.id_dt_po = di.id_dt_po
+                      JOIN tr_purchase_order c ON c.no_po = dp.no_po
+                     WHERE di.id_incoming = a.id_incoming) AS no_po_surat
+,
+                   (SELECT GROUP_CONCAT(DISTINCT c.no_surat SEPARATOR ', ') FROM dt_incoming di
+                      JOIN dt_trans_po dp ON dp.id_dt_po = di.id_dt_po
+                      JOIN tr_purchase_order c ON c.no_po = dp.no_po
+                     WHERE di.id_incoming = a.id_incoming) AS no_po_surat
             FROM tr_incoming a
             LEFT JOIN master_supplier b ON b.id_suplier = a.id_suplier
             $ros_join
@@ -370,9 +543,10 @@ class Purchase_order_payment_model extends CI_Model
                    inv.total_invoice, inv.nilai_ppn, inv.dpp, inv.ppn_amount,
                    inv.id_top, inv.id_request_payment, inv.no_jurnal,
                    inv.nm_supplier, inv.id_supplier,
-                   inv.created_date,
+                   inv.created_date, inv.jatuh_tempo, inv.curr,
                    rp.no_request AS no_payment,
-                   rp.sts_reject, rp.reject_reason
+                   rp.sts_reject, rp.reject_reason,
+                   " . self::sql_paid() . " AS paid, " . self::sql_pend() . " AS pend
             FROM tr_invoice_po inv
             LEFT JOIN request_payment rp ON rp.id = inv.id_request_payment
             WHERE $where_sql
@@ -400,7 +574,7 @@ class Purchase_order_payment_model extends CI_Model
     {
         $sql = "
             SELECT inv.*, rp.no_request AS no_payment, rp.status AS rp_status,
-                   rp.app_checker, rp.sts_reject, rp.sts_reject_manage, rp.reject_reason,
+                   rp.app_checker, rp.sts_reject, rp.sts_reject_manage, rp.reject_reason, rp.reject_by,
                    rp.tanggal AS rp_tgl_bayar
             FROM tr_invoice_po inv
             LEFT JOIN request_payment rp ON rp.id = inv.id_request_payment
@@ -463,7 +637,7 @@ class Purchase_order_payment_model extends CI_Model
      * @param array $req_pay   Data request payment
      * @return array ['status'=>bool, 'id_invoice'=>string, 'id_rp'=>int, 'pesan'=>string]
      */
-    public function save_invoice_with_request($invoice, $req_pay)
+    public function save_invoice_with_request($invoice, $req_pay = null)
     {
         $this->db->trans_begin();
 
@@ -473,18 +647,19 @@ class Purchase_order_payment_model extends CI_Model
             return ['status' => false, 'pesan' => 'Gagal simpan invoice: ' . $this->db->error()['message']];
         }
 
-        // 2. Insert request payment
-        if (!$this->db->insert('request_payment', $req_pay)) {
-            $this->db->trans_rollback();
-            return ['status' => false, 'pesan' => 'Gagal simpan request payment: ' . $this->db->error()['message']];
+        // 2-3. Update 15 Des 2026: Request Payment tidak dibuat otomatis lagi. Hutang diakui saat Save;
+        // Finance mengajukan pembayaran (boleh sebagian) lewat tombol Ajukan. $req_pay hanya untuk pemanggil lama.
+        $id_rp = null;
+        if (!empty($req_pay)) {
+            if (!$this->db->insert('request_payment', $req_pay)) {
+                $this->db->trans_rollback();
+                return ['status' => false, 'pesan' => 'Gagal simpan request payment: ' . $this->db->error()['message']];
+            }
+            $id_rp = $this->db->insert_id();
+            $this->db->update('tr_invoice_po', ['id_request_payment' => $id_rp, 'status' => 'waiting_checker'], ['id' => $invoice['id']]);
+        } else {
+            $this->db->update('tr_invoice_po', ['status' => 'open'], ['id' => $invoice['id']]);
         }
-        $id_rp = $this->db->insert_id();
-
-        // 3. Update invoice dengan id_request_payment dan set status waiting_checker
-        $this->db->update('tr_invoice_po', [
-            'id_request_payment' => $id_rp,
-            'status'             => 'waiting_checker',
-        ], ['id' => $invoice['id']]);
 
         // 4. Jika Incoming Material: tandai tr_incoming sudah di-invoice
         if (isset($invoice['tipe']) && $invoice['tipe'] === 'Incoming'
@@ -538,8 +713,8 @@ class Purchase_order_payment_model extends CI_Model
             'nomor_jurnal' => $nomor_jv,
             'id_invoice' => $invoice['id'],
             'id_rp'      => $id_rp,
-            'pesan'      => 'Invoice berhasil disimpan dan Request Payment otomatis dibuat.'
-                . ($nomor_jv ? ' Jurnal ' . $nomor_jv . ' tercatat.' : ''),
+            'pesan'      => 'Invoice berhasil disimpan, hutang diakui.' . ($nomor_jv ? ' Jurnal ' . $nomor_jv . ' tercatat.' : '')
+                . ($id_rp ? '' : ' Ajukan pembayaran (boleh sebagian) lewat tombol Ajukan.'),
         ];
     }
 
@@ -577,18 +752,20 @@ class Purchase_order_payment_model extends CI_Model
         if (empty($inv)) {
             return ['status' => false, 'pesan' => 'Invoice tidak ditemukan.'];
         }
-        if (!in_array($inv['status'], ['waiting_checker', 'draft'])) {
-            return ['status' => false, 'pesan' => 'Invoice hanya bisa dihapus saat status Draft atau Waiting Checker.'];
+        if (!in_array($inv['status'], ['waiting_checker', 'draft', 'open'])) {
+            return ['status' => false, 'pesan' => 'Invoice hanya bisa dihapus saat belum diajukan atau pengajuan masih Waiting Checker.'];
+        }
+        $lewat = $this->db->query("SELECT COUNT(*) n FROM request_payment WHERE tipe = 'po' AND no_doc = ? AND (status = 2 OR app_checker IS NOT NULL AND app_checker <> '')", [$id])->row()->n;
+        if ($lewat > 0) {
+            return ['status' => false, 'pesan' => 'Invoice sudah punya pengajuan yang disetujui / dibayar, tidak dapat dihapus.'];
         }
 
         $this->load->model('Purchase_order_payment/Jurnal_model');
 
         $this->db->trans_begin();
 
-        // Hapus request payment
-        if (!empty($inv['id_request_payment'])) {
-            $this->db->delete('request_payment', ['id' => $inv['id_request_payment']]);
-        }
+        // Hapus pengajuan yang masih Waiting Checker (dan riwayat yang ditolak)
+        $this->db->delete('request_payment', ['tipe' => 'po', 'no_doc' => $id]);
 
         // Kembalikan flag incoming material
         if ($inv['tipe'] === 'Incoming' && $inv['src'] === 'mat' && !empty($inv['no_po'])) {

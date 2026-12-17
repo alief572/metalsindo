@@ -19,13 +19,17 @@ class Finalize_jurnal_model extends CI_Model
     const KODE_TPL = 'JV007';
     const JENIS    = 'INCOMING';
 
-    public function template()
+    /** Kode template: JV007 (Import, K In Transit) atau JV003 (Lokal, D Inventory RM / FG, K Unbilled Purchase IDR). */
+    public $kode = self::KODE_TPL;
+
+    public function template($kode = null)
     {
+        $kode = $kode ?: $this->kode;
         $rows = $this->db->query("
             SELECT t.parameter_no, t.no_perkiraan, t.posisi, c.nama
             FROM acc_master_oto_jurnal_detail t
             LEFT JOIN acc_master_coa c ON c.no_perkiraan = t.no_perkiraan AND c.level = '5'
-            WHERE t.kode_master_jurnal = ?", [self::KODE_TPL])->result_array();
+            WHERE t.kode_master_jurnal = ?", [$kode])->result_array();
         $tpl = [];
         foreach ($rows as $r) {
             $tpl[(int) $r['parameter_no']] = ['coa' => $r['no_perkiraan'], 'posisi' => $r['posisi'], 'nama' => $r['nama']];
@@ -36,18 +40,22 @@ class Finalize_jurnal_model extends CI_Model
     /**
      * $per_mat = [[nm_material, nilai]]. Hasil: [ok, message, lines, total, ket]
      */
-    public function siapkan($per_mat, $no_ros, $no_po)
+    public function siapkan($per_mat, $no_ros, $no_po, $lokal = false)
     {
+        // Lokal: JV003 "Saat Incoming ke Mat/Finished Goods Lokal": parameter 2 (D Inventory Raw Material) bila masuk Gudang Material,
+        // parameter 1 (D Inventory Finished Goods) bila masuk Gudang Finish Good, parameter 4 (K Unbilled Purchase IDR); parameter 3 (Advance) tidak dipakai
+        $this->kode = $lokal ? 'JV003' : self::KODE_TPL;
+        $pk  = $lokal ? 4 : 2;
         $tpl = $this->template();
-        foreach ([1, 2] as $p) {
+        foreach (($lokal ? [1, 2, $pk] : [1, $pk]) as $p) {
             if (empty($tpl[$p]['coa'])) {
-                return ['ok' => false, 'message' => 'Template jurnal ' . self::KODE_TPL . ' parameter ' . $p . ' belum ada di Master Jurnal.'];
+                return ['ok' => false, 'message' => 'Template jurnal ' . $this->kode . ' parameter ' . $p . ' belum ada di Master Jurnal.'];
             }
             if (empty($tpl[$p]['nama'])) {
-                return ['ok' => false, 'message' => 'COA ' . $tpl[$p]['coa'] . ' (template ' . self::KODE_TPL . ' parameter ' . $p . ') tidak ada di COA level 5.'];
+                return ['ok' => false, 'message' => 'COA ' . $tpl[$p]['coa'] . ' (template ' . $this->kode . ' parameter ' . $p . ') tidak ada di COA level 5.'];
             }
         }
-        $ket = 'Finalize Incoming ROS ' . $no_ros . ' PO ' . $no_po;
+        $ket = 'Incoming ROS ' . $no_ros . ' PO ' . $no_po;
         $lines = [];
         $total = 0;
         foreach ($per_mat as $m) {
@@ -55,14 +63,25 @@ class Finalize_jurnal_model extends CI_Model
             if ($nilai <= 0) {
                 continue;
             }
-            $lines[] = $this->line($tpl[1], $ket . ' - ' . $m['nm_material'], $nilai, 0);
+            if ($lokal) {
+                $fg  = min($nilai, (int) round((float) ($m['nilai_fg'] ?? 0)));
+                $mat = $nilai - $fg;
+                if ($mat > 0) {
+                    $lines[] = $this->line($tpl[2], $ket . ' - ' . $m['nm_material'], $mat, 0);
+                }
+                if ($fg > 0) {
+                    $lines[] = $this->line($tpl[1], $ket . ' - ' . $m['nm_material'], $fg, 0);
+                }
+            } else {
+                $lines[] = $this->line($tpl[1], $ket . ' - ' . $m['nm_material'], $nilai, 0);
+            }
             $total += $nilai;
         }
                 if ($total <= 0) {
             return ['ok' => false, 'message' => 'Nilai persediaan nol: cek cost book material di ROS.'];
         }
-        // In Transit dikreditkan (lihat catatan posisi di atas)
-        $lines[] = $this->line($tpl[2], $ket, 0, $total);
+        // Import: In Transit dikreditkan; Lokal: Unbilled Purchase IDR dikreditkan
+        $lines[] = $this->line($tpl[$pk], $ket, 0, $total);
 
         return ['ok' => true, 'message' => '', 'lines' => $lines, 'total' => $total, 'ket' => $ket];
     }

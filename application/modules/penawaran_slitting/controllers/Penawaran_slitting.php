@@ -372,6 +372,13 @@ class Penawaran_slitting extends Admin_Controller
 	}
 
 
+	public function item_info()
+	{
+		$this->auth->restrict($this->viewPermission);
+		$this->load->model('pricelist_dasar/pricelist_model', 'plm');
+		echo json_encode($this->plm->item_info((string) $this->input->get('id_category3')));
+	}
+
 	function cari_pricelist()
 	{
 		$id_category3 = $_GET['id_category3'];
@@ -807,6 +814,8 @@ class Penawaran_slitting extends Admin_Controller
 				'type'			        => 'slitting'
 			];
 			//Add Data
+			$this->load->model('pricelist_dasar/pricelist_model', 'plm');
+			$data = $this->plm->apply_item($data, $post);
 			$idtes = $this->db->insert('child_penawaran', $data);
 		} else {
 			$idtes = 0;
@@ -900,6 +909,8 @@ class Penawaran_slitting extends Admin_Controller
 				'type'			        => 'slitting',
 			];
 			//Add Data
+			$this->load->model('pricelist_dasar/pricelist_model', 'plm');
+			$data = $this->plm->apply_item($data, $post);
 			$idtes = $this->db->insert('child_penawaran', $data);
 		} else {
 			$idtes = 0;
@@ -1181,6 +1192,8 @@ class Penawaran_slitting extends Admin_Controller
 			'created_by'			=> $this->auth->user_id()
 		];
 		//Add Data
+		$this->load->model('pricelist_dasar/pricelist_model', 'plm');
+		$data = $this->plm->apply_item($data, $post);
 		$this->db->where('id_child_penawaran', $id)->update("child_penawaran", $data);
 
 		if ($this->db->trans_status() === FALSE) {
@@ -1268,6 +1281,8 @@ class Penawaran_slitting extends Admin_Controller
 			'ket_detail'			=> $post['ket_detail'],
 		];
 		//Add Data
+		$this->load->model('pricelist_dasar/pricelist_model', 'plm');
+		$data = $this->plm->apply_item($data, $post);
 		$this->db->where('id_child_penawaran', $id)->update("child_penawaran", $data);
 
 		if ($this->db->trans_status() === FALSE) {

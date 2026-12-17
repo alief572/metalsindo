@@ -24,5 +24,6 @@
 		<label class="radio-inline"><input type="radio" name="aktif" value="aktif" <?= $row->aktif === 'aktif' ? 'checked' : '' ?>> Aktif</label>
 		<label class="radio-inline"><input type="radio" name="aktif" value="nonaktif" <?= $row->aktif !== 'aktif' ? 'checked' : '' ?>> Non Aktif</label>
 	</div>
+	<?php $this->load->view('master_spesifikasi/ekv_picker', array('results' => $results)); ?>
 	<button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Save</button>
 </form>

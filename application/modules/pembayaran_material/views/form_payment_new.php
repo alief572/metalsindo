@@ -206,6 +206,10 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 						$pph = 0;
 						if (!empty($get_rec_invoice)) {
 							$ppn = $get_rec_invoice->nilai_ppn;
+							// Pembayaran parsial (15 Des 2026): PPN proporsional terhadap porsi cicilan
+							if (isset($item->nilai_valas) && $item->nilai_valas !== null && (float) $get_rec_invoice->total_invoice > 0) {
+								$ppn = round($ppn * (float) $item->nilai_valas / (float) $get_rec_invoice->total_invoice, 2);
+							}
 						}
 
 						if ($item->tipe == 'po_material') {

@@ -13,5 +13,6 @@
 		<label>Nama Spesifikasi <span class="text-red">*</span></label>
 		<input type="text" name="nama" class="form-control" maxlength="50" required placeholder="Contoh: C2680, 304, SPCC-SD" style="text-transform:uppercase">
 	</div>
+	<?php $this->load->view('master_spesifikasi/ekv_picker', array('results' => $results)); ?>
 	<button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Save</button>
 </form>

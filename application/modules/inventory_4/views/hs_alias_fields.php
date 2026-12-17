@@ -1,6 +1,8 @@
 <?php
 /*
- * Field Alias Name + HS Code material (dipakai ROS).
+ * Field HS Code material (dipakai ROS).
+ * Alias Name tidak ditampilkan lagi (keputusan 14 Des 2026: master material hanya punya satu nama).
+ * Isian nm_alias tidak dikirim, jadi nilai lama di database tetap (hs_alias_cols: NULL = biarkan).
  * Dimuat dari add_inventory, edit_inventory (layout 'row') dan sheet_form (layout 'stack').
  * Variabel: $hsf = [
  *   'alias_name' => nama field alias, 'hs_name' => nama field HS Code,
@@ -12,10 +14,7 @@ $hsf     = isset($hsf) ? $hsf : array();
 $layout  = isset($hsf['layout']) ? $hsf['layout'] : 'row';
 $list_hs = isset($hsf['list']) ? $hsf['list'] : array();
 $cur_hs  = isset($hsf['hs']) ? (string) $hsf['hs'] : '';
-$cur_al  = isset($hsf['alias']) ? (string) $hsf['alias'] : '';
 
-$alias_input = '<input type="text" class="form-control" id="f_nm_alias" name="' . html_escape($hsf['alias_name']) . '" maxlength="255" placeholder="Nama di Packing List supplier" value="' . html_escape($cur_al) . '">';
-$alias_help  = 'Nama material versi supplier. ROS memakainya untuk mencocokkan baris Packing List.';
 
 $hs_select = '<select class="form-control" id="f_hscode" name="' . html_escape($hsf['hs_name']) . '"><option value="">-- Pilih HS Code --</option>';
 foreach ($list_hs as $h) {
@@ -28,25 +27,11 @@ $hs_help = '<span id="f_hs_bm"></span> BM % untuk ROS diambil dari baris BM pert
 ?>
 <?php if ($layout === 'stack') : ?>
 	<div class="form-group">
-		<label for="f_nm_alias">Alias Name</label>
-		<?= $alias_input ?>
-		<span class="help-block"><?= $alias_help ?></span>
-	</div>
-	<div class="form-group">
 		<label for="f_hscode">HS Code</label>
 		<?= $hs_select ?>
 		<span class="help-block"><?= $hs_help ?></span>
 	</div>
 <?php else : ?>
-	<div class="form-group row">
-		<div class="col-md-4">
-			<label for="f_nm_alias">Alias Name</label>
-		</div>
-		<div class="col-md-6">
-			<?= $alias_input ?>
-			<small class="text-muted"><?= $alias_help ?></small>
-		</div>
-	</div>
 	<div class="form-group row">
 		<div class="col-md-4">
 			<label for="f_hscode">HS Code</label>

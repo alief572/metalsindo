@@ -754,9 +754,9 @@ class Incoming extends Admin_Controller
 				<select id='dt_nopo_" . $id . "' name='dt[" . $id . "][nopo]' class='form-control input-md chosen-select check_ros' onchange='return TambahMaterial(" . $id . ")' required>
 						<option value=''>--Pilih--</option>";
 		foreach ($listpo as $listpo) {
-			// ROS Import (Tahap 7, 2026-12-11): PO Import diterima lewat ROS -> Incoming dari ROS -> Finalize Incoming
-			// (stok, qty PO, dan jurnal JV007 dibuat di sana). Di sini hanya PO Lokal, supaya barang import tidak di-incoming dua kali.
-			if ($listpo->loi == 'Import') {
+			// Update mockup 15 Des 2026: semua PO Material (Import dan Lokal) diterima lewat ROS -> Incoming Based on ROS
+			// (stok, qty PO, dan jurnal JV007/JV002 dibuat di sana). Menu Incoming lama tidak lagi menerima PO Material.
+			if (in_array($listpo->loi, ['Import', 'Lokal'], true) || $listpo->loi === null || $listpo->loi === '') {
 				continue;
 			}
 			echo "<option value='$listpo->no_po' >$listpo->no_surat</option>";
@@ -1104,6 +1104,14 @@ class Incoming extends Admin_Controller
 	{
 		$Arr_Kembali	= array();
 		$post = $this->input->post();
+
+		// Update mockup 15 Des 2026: PO Material (Import dan Lokal) wajib lewat ROS -> Incoming Based on ROS
+		foreach ((array) ($post['dt'] ?? []) as $d) {
+			if (!empty($d['nopo'])) {
+				echo json_encode(['status' => 0, 'pesan' => 'PO Material tidak lagi diterima di menu ini. Gunakan ROS lalu Incoming Based on ROS.']);
+				return;
+			}
+		}
 
 
 		// print_r($post);

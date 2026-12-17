@@ -215,6 +215,7 @@
 								echo"<input type='hidden' value='0' name='dp[$loop$numb][bantuan]' readonly>
 								
 								<input type='text' class='form-control' value='$lot->lotno' id='dp_lot_$loop$numb' name='dp[$loop$numb][lot]' readonly>			
+								".(!empty($lot->is_ekuivalen) ? "<small class='text-red'><b>Ekuivalen:</b> ".htmlspecialchars((string) $lot->nm_material_aktual, ENT_QUOTES)."</small>" : '')."
 								
 								</td>
 								<td><input type='text' class='form-control input-sm text-right autoNumeric' value='$lot->qty_mat' placeholder='Qty' id='dp_qty_mat_$loop$numb' required name='dp[$loop$numb][qty_mat]'></td>

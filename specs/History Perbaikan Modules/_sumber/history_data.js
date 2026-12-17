@@ -232,4 +232,11 @@ module.exports = [
     "penyebab": "Data template jurnal dan tipe kolom di database lokal.",
     "perbaikan": "Atas izin user, di database lokal: BUK004 p3 = D; JV008 p1 = 2106-01-02; BUK010 p2 = 7401-01-03; JV007 p2 = K; migrasi purchase_order_non_material/001_qty_desimal.sql dijalankan (jumlah data tidak berubah). Backup C:/Users/sensi/Downloads/backup_2026-12-15/backup_sebelum_perbaikan.sql. Server lain perlu perubahan yang sama."
   },
+  {
+    "tanggal": "2026-12-16",
+    "modul": "Expense: Approval Expense By Management",
+    "problem": "Halaman expense/list_expense_approval_manage menampilkan Database Error 1054: Unknown column 'a.sts_finance'.",
+    "penyebab": "Tabel tr_expense belum punya kolom approval Finance yang dipakai kode (ada di database acuan hfg_dev).",
+    "perbaikan": "Migrasi expense/migrations/001_tr_expense_approval_finance.sql (+down) menambah total_kasbon, sts_finance, app_finance_date, reject_reason_finance. Sudah dijalankan di database lokal; server lain perlu dijalankan juga."
+  }
 ];

@@ -39,6 +39,8 @@
         <p class="text-muted" id="dp_info"></p>
 
         <div class="dp-cards" id="dp_cards"></div>
+        <!-- Pembayaran parsial (15 Des 2026): posisi hutang dari Kartu Hutang, tidak terpengaruh filter periode -->
+        <div class="dp-cards" id="dp_hutang"></div>
 
         <h4>Kategori x Status</h4>
         <div class="table-responsive">
@@ -198,5 +200,16 @@ $(function () {
     });
 
     load();
+});
+
+$(function () {
+    $.getJSON(siteurl + 'kartu_hutang/ringkasan', function (r) {
+        var f = function (v) { return (Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }); };
+        var c = function (cls, lbl, x, url) {
+            return '<a class="dp-card ' + cls + '" href="' + url + '" style="display:block;color:inherit;text-decoration:none"><div class="lbl">' + lbl + '</div><div class="cnt">' + x.n +
+                ' <small style="font-size:12px;font-weight:normal">invoice</small></div><div class="rp">Rp ' + f(x.idr) + '</div></a>';
+        };
+        $('#dp_hutang').html(c('', 'TOTAL SISA HUTANG', r.total, siteurl + 'kartu_hutang') + c('dp-od', 'HUTANG LEWAT JATUH TEMPO', r.lewat, siteurl + 'kartu_hutang?st=due'));
+    });
 });
 </script>

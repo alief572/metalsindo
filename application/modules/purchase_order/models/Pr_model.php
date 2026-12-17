@@ -442,6 +442,50 @@ class Pr_model extends BF_Model
 	}
 
 	// Nomor PR asal sebuah PO, diambil dari baris material (dt_trans_po.idpr -> dt_trans_pr)
+	/** Group TOP untuk PO Material: Uang Muka dan Progress. Retensi tidak dipakai (keputusan 14 Des 2026). */
+	public function top_groups()
+	{
+		return $this->db->where('group_by', 'top')->where('sts', 'Y')
+			->where('LOWER(name) <>', 'retensi')
+			->order_by('id', 'asc')->get('list_help')->result();
+	}
+
+	/**
+	 * PR yang sudah dipakai baris PO ini: ['list' => [[no_pr, no_surat]], 'map' => [id_dt_pr => no_pr]].
+	 * Dipakai form Edit PO (satu PO boleh beberapa PR).
+	 */
+	public function get_pr_terpilih($no_po)
+	{
+		$rows = $this->db->select('a.idpr, b.no_pr, c.no_surat')
+			->from('dt_trans_po a')
+			->join('dt_trans_pr b', 'b.id_dt_pr = a.idpr')
+			->join('tr_purchase_request c', 'c.no_pr = b.no_pr', 'left')
+			->where('a.no_po', $no_po)
+			->order_by('b.no_pr')
+			->get()->result();
+		$list = array();
+		$map  = array();
+		foreach ($rows as $r) {
+			$map[$r->idpr] = $r->no_pr;
+			$list[$r->no_pr] = array('no_pr' => $r->no_pr, 'no_surat' => $r->no_surat ?: $r->no_pr);
+		}
+		return array('list' => array_values($list), 'map' => $map);
+	}
+
+	/** Berat per lembar (Kg) dari Master Material, per id material. */
+	public function berat_sheet_map($ids)
+	{
+		$ids = array_values(array_unique(array_filter((array) $ids)));
+		if (!$ids) {
+			return array();
+		}
+		$out = array();
+		foreach ($this->db->select('id_category3, total_weight')->where_in('id_category3', $ids)->get('ms_inventory_category3')->result() as $m) {
+			$out[$m->id_category3] = (float) $m->total_weight;
+		}
+		return $out;
+	}
+
 	public function get_pr_asal($no_po)
 	{
 		$rows = $this->db->select('c.no_surat, b.no_pr')

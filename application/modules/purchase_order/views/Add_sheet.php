@@ -21,7 +21,7 @@ $tanggal = date('Y-m-d');
                                         <select id="id_suplier" name="id_suplier" class='form-control input-md chosen-select' onchange="get_lokasi()" required>
                                             <option value="">--Pilih--</option>
                                             <?php foreach ($results['supplier'] as $supplier) { ?>
-                                                <option value="<?= $supplier->id_suplier ?>"><?= strtoupper(strtolower($supplier->name_suplier)) ?></option>
+                                                <option value="<?= $supplier->id_suplier ?>" data-loc="<?= htmlspecialchars($supplier->suplier_location ?? '') ?>"><?= strtoupper(strtolower($supplier->name_suplier)) ?></option>
                                             <?php } ?>
                                         </select>
                                     </div>
@@ -285,6 +285,7 @@ $tanggal = date('Y-m-d');
                                             <th width='8%'>Description</th>
                                             <th width='7%'>Width</th>
                                             <th width='7%'>Length</th>
+                                            <th width='7%'>Qty Sheet</th>
                                             <th width='7%'>Total Weight</th>
                                             <th width='7%'>Unit Price</th>
                                             <th width='6%'>Disc %</th>
@@ -372,6 +373,7 @@ $tanggal = date('Y-m-d');
                                 </div>
                             </div>
                         </div>
+                        <?php $this->load->view('purchase_order/po_top', array('list_top' => array(), 'list_group_top' => $results['list_group_top'])); ?>
                         <center>
                             <button type="submit" class="btn btn-success btn-sm" name="save" id="simpan-com"><i class="fa fa-save"></i>Simpan</button>
                         </center>
@@ -448,6 +450,9 @@ $tanggal = date('Y-m-d');
 
         $('#simpan-com').click(function(e) {
             e.preventDefault();
+            if (typeof poTopValid === 'function' && !poTopValid()) {
+                return false;
+            }
             var deskripsi = $('#deskripsi').val();
             var expect_tanggal = $('#expect_tanggal').val();
             var loi = $('#loi').val();
@@ -1103,4 +1108,33 @@ $tanggal = date('Y-m-d');
             changeYear: true,
         });
     });
+</script>
+<?php $this->load->view('purchase_order/po_multi_pr', array('po_bentuk' => 'B2000002', 'pr_terpilih' => null)); ?>
+
+<script>
+	// 15 Des 2026: pilihan Supplier mengikuti Local / Import
+	// Lokal = master supplier "Local Supplier"; Import = master supplier "International Supplier".
+	(function() {
+		var allSupp = $('#id_suplier option').not(':first').clone();
+
+		function filterSupplier() {
+			var loi = $('#loi').val();
+			var loc = (loi == 'Import') ? 'international' : ((loi == 'Lokal') ? 'local' : '');
+			var $s = $('#id_suplier'), cur = $s.val();
+			$s.html('<option value="">--Pilih--</option>');
+			allSupp.filter(function() {
+				return !loc || String($(this).data('loc')) == loc;
+			}).clone().appendTo($s);
+			if (cur && $s.find('option[value="' + cur + '"]').length) {
+				$s.val(cur);
+			} else {
+				$s.val('');
+			}
+			$s.trigger('chosen:updated').trigger('liszt:updated');
+		}
+		$(document).on('change', '#loi', filterSupplier);
+		$(function() {
+			setTimeout(filterSupplier, 0);
+		});
+	})();
 </script>

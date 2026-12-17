@@ -43,13 +43,30 @@ class Menu_generator
 				->result();
 
 			// Submenu Dashboard (ditulis di kode karena menu Dashboard bukan baris di tabel menus)
-			$dash_sub_rp  = $this->ci->auth->has_permission('Request_Payment.View');
-			$dash_rp_act  = (strpos($this->uri, '/request_payment/dashboard/') !== FALSE) ? 'active' : '';
 			$dash_home_act = check_class('dashboard', TRUE);
-			if ($dash_sub_rp) {
+			$dash_items = array();
+			if ($this->ci->auth->has_permission('Request_Payment.View')) {
+				$dash_items[] = array('request_payment/dashboard', 'fa fa-table', 'Dashboard Request Payment', '/request_payment/dashboard/');
+			}
+			if ($this->ci->auth->has_permission('Kartu_Hutang.View')) {
+				$dash_items[] = array('kartu_hutang', 'fa fa-table', 'Dashboard Hutang', '/kartu_hutang');
+			}
+			if ($this->ci->auth->has_permission('Accounting.View')) {
+				$dash_items[] = array('accounting', 'fa fa-line-chart', 'Dashboard Accounting', '/accounting');
+			}
+			if ($dash_items) {
+				$dash_sub_html = '';
+				$dash_any_act = '';
+				foreach ($dash_items as $di) {
+					$act = (strpos($this->uri, $di[3]) !== FALSE) ? 'active' : '';
+					if ($act) {
+						$dash_any_act = 'active';
+					}
+					$dash_sub_html .= "<li class='" . $act . "'><a href='" . site_url($di[0]) . "'><i class='" . $di[1] . "'></i> " . $di[2] . "</a></li>";
+				}
 				$html = "<ul class='sidebar-menu'>
 							<li class='header'></li>
-							<li class='treeview " . ($dash_home_act ?: $dash_rp_act) . "'>
+							<li class='treeview " . ($dash_home_act ?: $dash_any_act) . "'>
 								<a href='#'>
 									<i class='fa fa-dashboard'></i>
 									<span>Dashboard</span>
@@ -57,7 +74,7 @@ class Menu_generator
 								</a>
 								<ul class='treeview-menu'>
 									<li class='" . $dash_home_act . "'><a href='" . site_url() . "'><i class='fa fa-home'></i> Beranda</a></li>
-									<li class='" . $dash_rp_act . "'><a href='" . site_url('request_payment/dashboard') . "'><i class='fa fa-table'></i> Dashboard Request Payment</a></li>
+									" . $dash_sub_html . "
 								</ul>
 							</li>";
 			} else {

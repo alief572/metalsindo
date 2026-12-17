@@ -249,13 +249,7 @@
 			</div>
 
 			<?php if (!empty($results['is_roll'])) : ?>
-			<h4 class="page-header">Material Ekuivalen
-				<button type="button" class="btn btn-sm btn-success pull-right" id="eq-toggle"><i class="fa fa-plus"></i> Tambah Material Ekuivalen</button>
-			</h4>
-			<div id="eq-pick" class="well well-sm" style="display:none">
-				<input type="text" id="eq-q" class="form-control input-sm" placeholder="Cari id / nama / spesifikasi / maker...">
-				<div id="eq-res" style="margin-top:8px"></div>
-			</div>
+			<h4 class="page-header">Material Ekuivalen</h4>
 			<div id="eq-list"></div>
 			<?php endif; ?>
 
@@ -725,68 +719,22 @@
 	// ---- Material Ekuivalen (Roll B2000001) ----
 	<?php if (!empty($results['is_roll'])) : ?>
 	(function() {
-		var manual = [];
-		var excl   = [];
-
-		function eqData(extra) {
-			return $.extend({
+		// Otomatis dari Master Spesifikasi (spesifikasi + ekuivalennya) dan Thickness sama. Tidak ada tambah/hapus manual.
+		function showEq() {
+			$.post(siteurl + 'inventory_4/ekuivalen_list', {
 				self:      '',
-id_spek: $('#id_spesifikasi').val() || '',
+				id_spek:   $('#id_spesifikasi').val() || '',
 				thickness: $('#thickness').val() || '',
 				is_sheet:  '0',
-				manual:    manual,
-				excl:      excl
-			}, extra || {});
-		}
-
-		function showEq() {
-			$.post(siteurl + 'inventory_4/ekuivalen_list', eqData(), function(h) {
+				width:     ''
+			}, function(h) {
 				$('#eq-list').html(h);
 			});
-			pick();
 		}
 
-		function pick() {
-			if (!$('#eq-pick').is(':visible')) return;
-			$.post(siteurl + 'inventory_4/ekuivalen_cari', eqData({ q: $('#eq-q').val() }), function(h) {
-				$('#eq-res').html(h);
-			});
-		}
-
-		$('#eq-toggle').on('click', function() {
-			$('#eq-pick').toggle();
-			pick();
-			if ($('#eq-pick').is(':visible')) $('#eq-q').focus();
-		});
-		$('#eq-q').on('input', pick);
-		$('#eq-res').on('click', '.eq-add', function() {
-			var id = String($(this).data('id'));
-			excl = $.grep(excl, function(x) { return x !== id; });
-			if ($.inArray(id, manual) < 0) manual.push(id);
-			showEq();
-		});
-		$('#eq-list').on('click', '.eq-rm', function() {
-			var id = String($(this).data('id'));
-			manual = $.grep(manual, function(x) { return x !== id; });
-			if ($.inArray(id, excl) < 0) excl.push(id);
-			showEq();
-		});
-
-		// Perbarui daftar ekuivalen saat thickness berubah
-		$(document).on('keyup', '#dimensi1', function() {
-			showEq();
-		});
-
-		// Kirim data ekuivalen saat simpan
-		$('#simpan-com').on('click', function() {
-			$('#data-form [name="eq_manual[]"], #data-form [name="eq_excl[]"]').remove();
-			$.each(manual, function(i, id) {
-				$('<input>').attr({ type: 'hidden', name: 'eq_manual[]', value: id }).appendTo('#data-form');
-			});
-			$.each(excl, function(i, id) {
-				$('<input>').attr({ type: 'hidden', name: 'eq_excl[]', value: id }).appendTo('#data-form');
-			});
-		});
+		// Perbarui daftar ekuivalen saat thickness atau spesifikasi berubah
+		$(document).on('keyup', '#dimensi1', showEq);
+		$(document).on('change', '#id_spesifikasi', showEq);
 
 		showEq();
 	})();

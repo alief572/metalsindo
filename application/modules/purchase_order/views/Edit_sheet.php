@@ -25,7 +25,7 @@ foreach ($results['head'] as $head) {
                                             <?php foreach ($results['supplier'] as $supplier) {
                                                 $selected = ($supplier->id_suplier == $head->id_suplier) ? 'selected' : '';
                                             ?>
-                                                <option value="<?= $supplier->id_suplier ?>" <?= $selected; ?>><?= strtoupper(strtolower($supplier->name_suplier)) ?></option>
+                                                <option value="<?= $supplier->id_suplier ?>" data-loc="<?= htmlspecialchars($supplier->suplier_location ?? '') ?>" <?= $selected; ?>><?= strtoupper(strtolower($supplier->name_suplier)) ?></option>
                                             <?php } ?>
                                         </select>
                                     </div>
@@ -312,6 +312,7 @@ foreach ($results['head'] as $head) {
                                             <th width='8%'>Description</th>
                                             <th width='7%'>Width</th>
                                             <th width='7%'>Length</th>
+                                            <th width='7%'>Qty Sheet</th>
                                             <th width='7%'>Total Weight</th>
                                             <th width='7%'>Unit Price</th>
                                             <th width='6%'>Disc %</th>
@@ -351,6 +352,10 @@ foreach ($results['head'] as $head) {
                                             echo     "<td><input type='text' class='form-control input-sm' name='dt[" . $key . "][description]' id='dt_description_" . $key . "' value='" . $value['description'] . "'></td>";
                                             echo     "<td><input type='text' class='form-control text-right input-sm autoNumeric' name='dt[" . $key . "][width]' id='dt_width_" . $key . "'  value='" . $value['width'] . "'></td>";
                                             echo     "<td><input type='text' class='form-control text-right input-sm autoNumeric' name='dt[" . $key . "][length]' id='dt_length_" . $key . "'  value='" . $value['panjang'] . "'></td>";
+                                            // Qty Sheet: dari detail PO; data lama tanpa nilai dihitung dari Total Weight / berat per lembar master.
+                                            $ws_po = isset($results['berat_sheet'][$value['idmaterial']]) ? (float) $results['berat_sheet'][$value['idmaterial']] : 0;
+                                            $qs_po = (isset($value['qty_sheet']) && (float) $value['qty_sheet'] > 0) ? (float) $value['qty_sheet'] : ($ws_po > 0 ? round((float) $value['totalwidth'] / $ws_po) : 0);
+                                            echo     "<td><input type='text' class='form-control text-right input-sm autoNumeric po-qs' name='dt[" . $key . "][qty_sheet]' id='dt_qtysheet_" . $key . "' data-key='" . $key . "' data-ws='" . $ws_po . "' value='" . $qs_po . "'></td>";
                                             echo     "<td><input type='text' class='form-control text-right input-sm autoNumeric' name='dt[" . $key . "][totalweight]' id='dt_totalweight_" . $key . "' value='" . $value['totalwidth'] . "'  onkeyup='HitAmmount(" . $key . ")'></td>";
                                             echo     "<td><input type='text' class='form-control text-right input-sm autoNumeric3' id='dt_hargasatuan_" . $key . "' name='dt[" . $key . "][hargasatuan]' value='" . number_format($value['hargasatuan'], 3) . "' onkeyup='HitAmmount(" . $key . ")'></td>";
                                             echo     "<td><input type='text' class='form-control text-right input-sm autoNumeric' id='dt_diskon_" . $key . "' name='dt[" . $key . "][diskon]' value='" . number_format($value['diskon'], 2) . "' onkeyup='HitAmmount(" . $key . ")'></td>";
@@ -467,6 +472,7 @@ foreach ($results['head'] as $head) {
                                 </div>
                             </div>
                         </div>
+                        <?php $this->load->view('purchase_order/po_top', array('list_top' => $results['list_top'], 'list_group_top' => $results['list_group_top'])); ?>
                         <center>
                             <button type="submit" class="btn btn-success btn-sm" name="save" id="simpan-com"><i class="fa fa-save"></i>Simpan</button>
                         </center>
@@ -564,6 +570,9 @@ foreach ($results['head'] as $head) {
 
         $('#simpan-com').click(function(e) {
             e.preventDefault();
+            if (typeof poTopValid === 'function' && !poTopValid()) {
+                return false;
+            }
             var deskripsi = $('#deskripsi').val();
             var expect_tanggal = $('#expect_tanggal').val();
             var loi = $('#loi').val();
@@ -1205,4 +1214,33 @@ foreach ($results['head'] as $head) {
             changeYear: true,
         });
     });
+</script>
+<?php $this->load->view('purchase_order/po_multi_pr', array('po_bentuk' => 'B2000002', 'pr_terpilih' => $results['pr_terpilih'])); ?>
+
+<script>
+	// 15 Des 2026: pilihan Supplier mengikuti Local / Import
+	// Lokal = master supplier "Local Supplier"; Import = master supplier "International Supplier".
+	(function() {
+		var allSupp = $('#id_suplier option').not(':first').clone();
+
+		function filterSupplier() {
+			var loi = $('#loi').val();
+			var loc = (loi == 'Import') ? 'international' : ((loi == 'Lokal') ? 'local' : '');
+			var $s = $('#id_suplier'), cur = $s.val();
+			$s.html('<option value="">--Pilih--</option>');
+			allSupp.filter(function() {
+				return !loc || String($(this).data('loc')) == loc;
+			}).clone().appendTo($s);
+			if (cur && $s.find('option[value="' + cur + '"]').length) {
+				$s.val(cur);
+			} else {
+				$s.val('');
+			}
+			$s.trigger('chosen:updated').trigger('liszt:updated');
+		}
+		$(document).on('change', '#loi', filterSupplier);
+		$(function() {
+			setTimeout(filterSupplier, 0);
+		});
+	})();
 </script>

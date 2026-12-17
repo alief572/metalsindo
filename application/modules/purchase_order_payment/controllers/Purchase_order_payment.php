@@ -136,7 +136,11 @@ class Purchase_order_payment extends Admin_Controller
                 $action .= '<button type="button" class="btn btn-sm btn-warning view_invoice"
                     data-id="' . $item['id_invoice'] . '">
                     <i class="fa fa-eye"></i></button> ';
-                if (in_array($item['status_invoice'], ['waiting_checker', 'draft', 'rejected'])) {
+                if (in_array($item['status_invoice'], ['open', 'partial', 'rejected'], true)) {
+                    $action .= '<button type="button" class="btn btn-sm btn-success ajukan_invoice" data-id="' . $item['id_invoice'] . '" title="Ajukan Pembayaran (boleh sebagian)">
+                        <i class="fa fa-money"></i> Ajukan</button> ';
+                }
+                if (in_array($item['status_invoice'], ['waiting_checker', 'draft', 'rejected', 'open'])) {
                     $action .= '<button type="button" class="btn btn-sm btn-primary edit_invoice"
                         data-id="' . $item['id_invoice'] . '">
                         <i class="fa fa-pencil"></i></button> ';
@@ -162,10 +166,45 @@ class Purchase_order_payment extends Admin_Controller
             ];
         }
 
+        $this->_dt_out($draw, $data);
+    }
+
+    /**
+     * Keluaran DataTables serverSide untuk daftar yang dimuat penuh: terapkan kotak pencarian
+     * (cari di semua kolom teks, mis. nomor PO) dan halaman (start/length), lalu nomor ulang.
+     */
+    private function _dt_out($draw, array $data)
+    {
+        $total = count($data);
+        $q     = trim((string) ($this->input->post('search')['value'] ?? ''));
+        if ($q !== '') {
+            $data = array_values(array_filter($data, function ($row) use ($q) {
+                foreach ($row as $k => $v) {
+                    if ($k === 'action' || $k === 'no') {
+                        continue;
+                    }
+                    if (stripos(strip_tags((string) $v), $q) !== false) {
+                        return true;
+                    }
+                }
+                return false;
+            }));
+        }
+        $filtered = count($data);
+        $start    = max(0, (int) $this->input->post('start'));
+        $length   = (int) $this->input->post('length');
+        if ($length > 0) {
+            $data = array_slice($data, $start, $length);
+        }
+        $no = $start + 1;
+        foreach ($data as &$row) {
+            $row['no'] = $no++;
+        }
+        unset($row);
         echo json_encode([
             'draw'            => $draw,
-            'recordsTotal'    => count($data),
-            'recordsFiltered' => count($data),
+            'recordsTotal'    => $total,
+            'recordsFiltered' => $filtered,
             'data'            => $data,
         ]);
     }
@@ -205,7 +244,11 @@ class Purchase_order_payment extends Admin_Controller
                 $action .= '<button type="button" class="btn btn-sm btn-warning view_invoice"
                     data-id="' . $item['id_invoice'] . '">
                     <i class="fa fa-eye"></i></button> ';
-                if (in_array($item['status_invoice'], ['waiting_checker', 'draft', 'rejected'])) {
+                if (in_array($item['status_invoice'], ['open', 'partial', 'rejected'], true)) {
+                    $action .= '<button type="button" class="btn btn-sm btn-success ajukan_invoice" data-id="' . $item['id_invoice'] . '" title="Ajukan Pembayaran (boleh sebagian)">
+                        <i class="fa fa-money"></i> Ajukan</button> ';
+                }
+                if (in_array($item['status_invoice'], ['waiting_checker', 'draft', 'rejected', 'open'])) {
                     $action .= '<button type="button" class="btn btn-sm btn-primary edit_invoice"
                         data-id="' . $item['id_invoice'] . '">
                         <i class="fa fa-pencil"></i></button> ';
@@ -231,12 +274,7 @@ class Purchase_order_payment extends Admin_Controller
             ];
         }
 
-        echo json_encode([
-            'draw'            => $draw,
-            'recordsTotal'    => count($data),
-            'recordsFiltered' => count($data),
-            'data'            => $data,
-        ]);
+        $this->_dt_out($draw, $data);
     }
 
     // ─────────────────────────────────────────────────────────
@@ -269,12 +307,19 @@ class Purchase_order_payment extends Admin_Controller
             $action = '<button type="button" class="btn btn-xs btn-warning view_invoice" data-id="' . $item['id'] . '">
                 <i class="fa fa-eye"></i></button>';
 
-            if (in_array($item['status'], ['waiting_checker', 'draft'])) {
+            $paid = round((float) $item['paid'], 2);
+            $pend = round((float) $item['pend'], 2);
+            $sisa = max(0, round((float) $item['total_invoice'] - $paid, 2));
+            if ($sisa - $pend > 0 && $pend <= 0) {
+                $action .= ' <button type="button" class="btn btn-xs btn-success ajukan_invoice" data-id="' . $item['id'] . '" title="Ajukan Pembayaran (boleh sebagian)">
+                    <i class="fa fa-money"></i> Ajukan</button>';
+            }
+            if (in_array($item['status'], ['waiting_checker', 'draft', 'open'])) {
                 $action .= ' <button type="button" class="btn btn-xs btn-primary edit_invoice" data-id="' . $item['id'] . '">
                     <i class="fa fa-pencil"></i></button>';
                 $action .= ' <button type="button" class="btn btn-xs btn-danger del_invoice" data-id="' . $item['id'] . '">
                     <i class="fa fa-trash"></i></button>';
-            } elseif ($item['status'] === 'rejected') {
+            } elseif ($item['status'] === 'rejected' && $paid <= 0) {
                 $action .= ' <button type="button" class="btn btn-xs btn-danger edit_invoice" data-id="' . $item['id'] . '">
                     <i class="fa fa-pencil"></i> Perbaiki</button>';
             }
@@ -289,7 +334,10 @@ class Purchase_order_payment extends Admin_Controller
                 'nm_supplier'         => $item['nm_supplier'],
                 'tipe'                => $item['tipe'] . ' ' . $src_label,
                 'tgl_invoice'         => $item['invoice_date'] ? date('d-m-Y', strtotime($item['invoice_date'])) : '-',
-                'nilai_invoice'       => number_format($item['total_invoice'], 2, ',', '.'),
+                'nilai_invoice'       => number_format($item['total_invoice'], 2, ',', '.')
+                    . ($paid > 0 || $pend > 0 ? '<br><small>Dibayar ' . number_format($paid, 2, ',', '.') . ($pend > 0 ? ' &middot; diajukan ' . number_format($pend, 2, ',', '.') : '') . '</small>' : '')
+                    . '<br><small><b>Sisa ' . number_format($sisa, 2, ',', '.') . '</b></small>'
+                    . (!empty($item['jatuh_tempo']) ? '<br><small' . ($sisa > 0 && $item['jatuh_tempo'] < date('Y-m-d') ? ' class="text-red">Jatuh tempo ' . date('d-m-Y', strtotime($item['jatuh_tempo'])) . ' (lewat)' : '>Jatuh tempo ' . date('d-m-Y', strtotime($item['jatuh_tempo']))) . '</small>' : ''),
                 'status'              => $status_label,
                 'action'              => $action,
             ];
@@ -362,6 +410,9 @@ class Purchase_order_payment extends Admin_Controller
         $this->template->set('cur',           $cur);
         $this->template->set('kurs',          $kurs);
         $this->template->set('ledger',        $ledger);
+        $hari = $this->Purchase_order_payment_model->top_hari($get_top['tipe_top'] ?? 0);
+        $this->template->set('top_hari',      $hari);
+        $this->template->set('due_default',   date('Y-m-d', strtotime('+' . $hari . ' days')));
 
         $view = ($tipe === 'dp') ? 'add' : 'add_pro';
         $this->template->render($view);
@@ -419,6 +470,7 @@ class Purchase_order_payment extends Admin_Controller
             $this->template->set('cur',         $po_kurs['curr']);
             $this->template->set('kurs_po',     $po_kurs['kurs']);
             $this->template->set('src',         'mat');
+            $this->_set_due($no_po, 'mat');
             $this->template->render('add_inc');
         } else {
             // Non Material (Incoming Departemen / Incoming Asset: warehouse_adjustment, kode TRS...)
@@ -467,6 +519,7 @@ class Purchase_order_payment extends Admin_Controller
             $this->template->set('cur',         $po_kurs['curr']);
             $this->template->set('kurs_po',     $po_kurs['kurs']);
             $this->template->set('src',         'nm');
+            $this->_set_due($get_po['no_surat'] ?? '', 'nm');
             $this->template->render('add_inc');
         }
     }
@@ -486,6 +539,8 @@ class Purchase_order_payment extends Admin_Controller
         // Render HTML via template
         $this->template->set('invoice', $inv);
         $this->template->set('jurnal', $this->Purchase_order_payment_model->get_jurnal_invoice($inv));
+        $this->template->set('bal', $this->Purchase_order_payment_model->inv_bal($id));
+        $this->template->set('riwayat', $this->Purchase_order_payment_model->riwayat($id));
         $this->template->render('view');
     }
 
@@ -501,8 +556,8 @@ class Purchase_order_payment extends Admin_Controller
             echo json_encode(['status' => 0, 'pesan' => 'Invoice tidak ditemukan.']);
             return;
         }
-        if (!in_array($inv['status'], ['waiting_checker', 'draft', 'rejected'])) {
-            echo json_encode(['status' => 0, 'pesan' => 'Invoice tidak dapat diedit pada status: ' . $inv['status']]);
+        if (!$this->_bisa_edit($inv)) {
+            echo json_encode(['status' => 0, 'pesan' => 'Invoice tidak dapat diedit: sudah ada pembayaran atau pengajuan sudah lewat Checker.']);
             return;
         }
         echo json_encode(['status' => 1, 'data' => $inv]);
@@ -568,7 +623,11 @@ class Purchase_order_payment extends Admin_Controller
         if ($tipe_req === 'inc') $tipe_inv = 'Incoming';
 
         $id_invoice = $this->Purchase_order_payment_model->generate_id_invoice();
-        $id_rp_no   = $this->Purchase_order_payment_model->generate_id_request_payment();
+        $jt = (string) ($post['jatuh_tempo'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $jt)) {
+            echo json_encode(['status' => 0, 'pesan' => 'Jatuh Tempo wajib diisi.']);
+            return;
+        }
 
         $invoice = [
             'id'                   => $id_invoice,
@@ -598,38 +657,15 @@ class Purchase_order_payment extends Admin_Controller
             'nm_supplier'          => $nm_supplier,
             'tipe'                 => $tipe_inv,
             'src'                  => $src,
-            'status'               => 'draft',
+            'status'               => 'open',
+            'jatuh_tempo'          => $jt,
             'id_request_payment'   => null,
             'created_by'           => $this->auth->user_id(),
             'created_date'         => date('Y-m-d H:i:s'),
         ];
 
-        // Deskripsi request payment
-        $keperluan = 'Pembayaran ' . $tipe_inv . ' PO: ' . $no_surat . ' (' . $nm_supplier . ')';
-        $get_user  = $this->db->get_where('users', ['id_user' => $this->auth->user_id()])->row_array();
-
-        $req_pay = [
-            'no_request'  => $id_rp_no,
-            'no_doc'      => $id_invoice,
-            'nama'        => $get_user['nm_lengkap'] ?? $this->auth->user_name(),
-            'tgl_doc'     => date('Y-m-d'),
-            'keperluan'   => $keperluan,
-            'tipe'        => 'po',
-            'jumlah'      => round($total * $kurs),
-            'status'      => 0,
-            'tanggal'     => $post['tgl_bayar'] ?? date('Y-m-d'),
-            'bank_id'     => $post['bank'] ?? '',
-            'accnumber'   => $post['no_bank'] ?? '',
-            'accname'     => $post['nm_acc_bank'] ?? '',
-            'currency'    => $cur,
-            'bank_name'   => $post['bank'] ?? '',
-            'ids_inv'     => $id_invoice,
-            'no_invoice'  => $post['nomor_invoice'],
-            'created_by'  => $this->auth->user_name(),
-            'created_on'  => date('Y-m-d H:i:s'),
-        ];
-
-        $result = $this->Purchase_order_payment_model->save_invoice_with_request($invoice, $req_pay);
+        // Update 15 Des 2026: tanpa Request Payment otomatis (diajukan lewat tombol Ajukan, boleh sebagian)
+        $result = $this->Purchase_order_payment_model->save_invoice_with_request($invoice);
 
         echo json_encode([
             'status' => $result['status'] ? 1 : 0,
@@ -652,8 +688,8 @@ class Purchase_order_payment extends Admin_Controller
             echo json_encode(['status' => 0, 'pesan' => 'Invoice tidak ditemukan.']);
             return;
         }
-        if (!in_array($inv['status'], ['waiting_checker', 'draft', 'rejected'])) {
-            echo json_encode(['status' => 0, 'pesan' => 'Invoice tidak dapat diedit pada status ini.']);
+        if (!$this->_bisa_edit($inv)) {
+            echo json_encode(['status' => 0, 'pesan' => 'Invoice tidak dapat diedit: sudah ada pembayaran atau pengajuan sudah lewat Checker.']);
             return;
         }
 
@@ -681,28 +717,102 @@ class Purchase_order_payment extends Admin_Controller
             'notes'                => $post['notes'] ?? '',
             'link_doc'             => $link_doc,
         ];
-
-        $rp_update = [
-            'tanggal'    => $post['tgl_bayar'] ?? date('Y-m-d'),
-            'no_invoice' => $post['nomor_invoice'],
-        ];
-
-        // Jika sebelumnya rejected: reset status ke waiting_checker agar masuk antrian ulang
-        if ($inv['status'] === 'rejected') {
-            $data_update['status'] = 'waiting_checker';
-            $rp_update['status']   = 0;
-            $rp_update['sts_reject']        = null; // diajukan ulang
-            $rp_update['sts_reject_manage'] = null;
-            $rp_update['reject_reason']     = null;
-            $rp_update['app_checker']       = null;
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($post['jatuh_tempo'] ?? ''))) {
+            $data_update['jatuh_tempo'] = $post['jatuh_tempo'];
         }
 
-        $ok = $this->Purchase_order_payment_model->update_invoice($id, $data_update, $rp_update);
+        // Pengajuan yang masih Waiting Checker ikut memakai No. Invoice baru. Pengajuan yang ditolak tetap sebagai riwayat;
+        // sesudah diperbaiki, Finance mengajukan ulang lewat tombol Ajukan.
+        $aktif = $this->Purchase_order_payment_model->req_aktif($id);
+        if ($aktif) {
+            $this->db->update('request_payment', ['no_invoice' => $post['nomor_invoice']], ['id' => $aktif['id']]);
+        }
+        $ok = $this->Purchase_order_payment_model->update_invoice($id, $data_update, []);
 
         echo json_encode([
             'status' => $ok ? 1 : 0,
             'pesan'  => $ok ? 'Invoice berhasil diperbarui.' : 'Gagal memperbarui invoice.',
         ]);
+    }
+
+    /** Boleh edit: belum ada pembayaran / pengajuan yang lewat Checker (pengajuan belum ada, ditolak, atau Waiting Checker). */
+    private function _bisa_edit($inv)
+    {
+        $m = $this->Purchase_order_payment_model;
+        $b = $m->inv_bal($inv['id']);
+        if (!$b || $b['paid'] > 0) {
+            return false;
+        }
+        $aktif = $m->req_aktif($inv['id']);
+        if ($aktif && !empty($aktif['app_checker'])) {
+            return false;
+        }
+        return $this->db->where(['tipe' => 'po', 'no_doc' => $inv['id']])->count_all_results('payment_approve') === 0;
+    }
+
+    /** Default jatuh tempo = hari ini + hari TOP PO (baris TOP selain Uang Muka). */
+    private function _set_due($no_po, $src)
+    {
+        $tbl = $src === 'mat' ? 'tr_purchase_order' : 'tr_purchase_order_non_material';
+        $row = $this->db->query("SELECT t.tipe_top FROM tr_top_po t JOIN $tbl p ON p.no_po = t.no_po
+                                 WHERE (p.no_po = ? OR p.no_surat = ?) AND t.group_top <> '76' ORDER BY t.id LIMIT 1", [$no_po, $no_po])->row_array();
+        $hari = $this->Purchase_order_payment_model->top_hari($row['tipe_top'] ?? 0);
+        $this->template->set('top_hari', $hari);
+        $this->template->set('due_default', date('Y-m-d', strtotime('+' . $hari . ' days')));
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // AJAX: Ajukan Pembayaran (boleh sebagian) - update mockup 15 Des 2026
+    // ─────────────────────────────────────────────────────────
+
+    /** Data untuk modal Ajukan: posisi hutang + jatuh tempo. */
+    public function form_ajukan()
+    {
+        $this->auth->restrict($this->viewPermission);
+        $id  = (string) $this->input->post('id');
+        $inv = $this->Purchase_order_payment_model->get_invoice_by_id($id);
+        if (empty($inv)) {
+            echo json_encode(['status' => 0, 'pesan' => 'Invoice tidak ditemukan.']);
+            return;
+        }
+        $b = $this->Purchase_order_payment_model->inv_bal($id);
+        if ($b['pend'] > 0) {
+            echo json_encode(['status' => 0, 'pesan' => 'Masih ada pengajuan yang berjalan untuk invoice ini. Tunggu sampai dibayar atau ditolak.']);
+            return;
+        }
+        if ($b['avail'] <= 0) {
+            echo json_encode(['status' => 0, 'pesan' => 'Invoice ini sudah lunas.']);
+            return;
+        }
+        echo json_encode(['status' => 1, 'inv' => [
+            'id' => $inv['id'], 'supplier' => $inv['nm_supplier'], 'no_invoice' => $inv['invoice_no'], 'cur' => $inv['curr'] ?: 'IDR',
+            'kurs' => (float) $inv['kurs'], 'tipe' => $inv['tipe'], 'no_po' => $inv['no_po'], 'jatuh_tempo' => $inv['jatuh_tempo'] ?: $inv['invoice_date'],
+        ], 'bal' => $b]);
+    }
+
+    public function save_ajukan()
+    {
+        $this->auth->restrict($this->viewPermission);
+        $id  = (string) $this->input->post('id');
+        $inv = $this->db->get_where('tr_invoice_po', ['id' => $id])->row_array();
+        if (empty($inv)) {
+            echo json_encode(['status' => 0, 'pesan' => 'Invoice tidak ditemukan.']);
+            return;
+        }
+        $tgl = (string) $this->input->post('tgl_bayar');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $tgl)) {
+            echo json_encode(['status' => 0, 'pesan' => 'Tanggal Rencana Bayar wajib diisi.']);
+            return;
+        }
+        $kep = trim((string) $this->input->post('keperluan'));
+        if ($kep === '') {
+            echo json_encode(['status' => 0, 'pesan' => 'Keperluan wajib diisi.']);
+            return;
+        }
+        $nilai = (float) str_replace(',', '', (string) $this->input->post('nilai'));
+        $user  = $this->db->get_where('users', ['id_user' => $this->auth->user_id()])->row_array();
+        list($ok, $msg) = $this->Purchase_order_payment_model->ajukan($inv, $nilai, $tgl, $kep, $this->auth->user_id(), $this->auth->user_name(), $user['nm_lengkap'] ?? '');
+        echo json_encode(['status' => $ok ? 1 : 0, 'pesan' => $msg]);
     }
 
     // ─────────────────────────────────────────────────────────
@@ -751,10 +861,13 @@ class Purchase_order_payment extends Admin_Controller
         }
         $map = [
             'draft'               => '<span class="label label-default">Draft</span>',
+            'open'                => '<span class="label label-warning">Belum diajukan</span>',
+            'partial'             => '<span class="label label-info">Dibayar Sebagian</span>',
+            'waiting_payment'     => '<span class="label label-warning">Menunggu Pembayaran</span>',
             'waiting_checker'     => '<span class="label label-info">Waiting Checker</span>',
             'waiting_management'  => '<span class="label label-primary">Waiting Management</span>',
-            'paid'                => '<span class="label label-success">Paid</span>',
-            'rejected'            => '<span class="label label-danger">Rejected</span>',
+            'paid'                => '<span class="label label-success">Lunas</span>',
+            'rejected'            => '<span class="label label-danger">Request Ditolak</span>',
         ];
         return $map[$status] ?? '<span class="label label-default">' . htmlspecialchars($status) . '</span>';
     }

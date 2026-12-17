@@ -81,7 +81,6 @@ class Inventory_4 extends Admin_Controller
 		$dt_suplier = $this->Inventory_4_model->get_data('child_inven_suplier', 'id_category3', $id);
 		$row0        = $inven[0];
 		$is_roll     = ($row0->id_bentuk === 'B2000001');
-		$eq          = $is_roll ? $this->Inventory_4_model->eq_saved($id) : array('manual' => array(), 'exclude' => array());
 
 
 		$sid_edit = (string) ($row0->id_spesifikasi ?? '');
@@ -106,7 +105,6 @@ class Inventory_4 extends Admin_Controller
 			'id_surface' => $id_surface,
 			'id_supplier' => $id_supplier,
 			'dt_suplier' => $dt_suplier,
-			'eq'             => $eq,
 			'id_spesifikasi' => $sid_edit,
 			'thickness'      => (string)($row0->thickness ?? ''),
 			'list_hscode'    => $this->Inventory_4_model->list_hscode($row0->hscode ?? ''),
@@ -236,7 +234,6 @@ class Inventory_4 extends Admin_Controller
 			'maker' => $maker,
 			'id_surface' => $id_surface,
 			'id_supplier' => $id_supplier,
-			'eq'             => array('manual' => array(), 'exclude' => array()),
 			'id_spesifikasi' => '',
 			'thickness'      => '',
 			'is_roll'        => ($id === 'B2000001'),
@@ -495,12 +492,6 @@ class Inventory_4 extends Admin_Controller
 				'status'	=> 0
 			);
 		} else {
-			$M = $this->Inventory_4_model;
-			$manual = $M->filter_ids($this->post_ids('eq_manual'), $code);
-			$excl   = $M->filter_ids($this->post_ids('eq_excl'),   $code);
-			if (!empty($manual) || !empty($excl)) {
-				$M->eq_save($code, $manual, $excl, $this->auth->user_id());
-			}
 			$this->db->trans_commit();
 			$status	= array(
 				'pesan'		=> 'Success Save Item. invenThanks ...',
@@ -648,12 +639,6 @@ class Inventory_4 extends Admin_Controller
 				'status'	=> 0
 			);
 		} else {
-			$M = $this->Inventory_4_model;
-			$manual = $M->filter_ids($this->post_ids('eq_manual'), $id);
-			$excl   = $M->filter_ids($this->post_ids('eq_excl'),   $id);
-			if (!empty($manual) || !empty($excl)) {
-				$M->eq_save($id, $manual, $excl, $this->auth->user_id());
-			}
 			$this->db->trans_commit();
 			$status	= array(
 				'pesan'		=> 'Success Save Item. invenThanks ...',
@@ -1046,8 +1031,7 @@ class Inventory_4 extends Admin_Controller
 		if (!$r) { show_404(); }
 		$row = $r[0];
 		$dim = $M->dim_map($id);
-		$eq  = $M->eq_saved($id);
-		$res = $M->eq_calc($id, (string) $row->id_spesifikasi, $row->thickness, false, $eq['manual'], $eq['exclude']);
+		$res = $M->eq_calc($id, $this->spek_id($row), $row->thickness, false);
 		$surf = '';
 		if ($row->id_surface !== '' && $row->id_surface !== null) {
 			$sr = $this->db->get_where('ms_surface', array('id_surface' => $row->id_surface))->row();
@@ -1061,7 +1045,7 @@ class Inventory_4 extends Admin_Controller
 			'sup'       => $M->supl($id),
 			'komposisi' => $M->kompos($id),
 			'surface'   => $surf,
-			'eq_html'   => $this->eq_html($res, false, false, $row->thickness, $eq['manual']),
+			'eq_html'   => $this->eq_html($res, false, $row->thickness, ''),
 			'hs_info'   => $M->hscode_info(isset($row->hscode) ? $row->hscode : ''),
 		);
 		$this->template->set('results', $data);
@@ -1075,7 +1059,6 @@ class Inventory_4 extends Admin_Controller
 		$row = null;
 		$dim = array();
 		$sup = array();
-		$eq  = array('manual' => array(), 'exclude' => array());
 		if ($mode !== 'add') {
 			$r = $M->getedit($id);
 			if (!$r) {
@@ -1084,9 +1067,6 @@ class Inventory_4 extends Admin_Controller
 			$row = $r[0];
 			$dim = $M->dim_map($id);
 			$sup = $M->supl($id);
-			if ($mode === 'edit') {
-				$eq = $M->eq_saved($id);
-			}
 		}
 		$types = $this->db->where('deleted', 0)->group_start()->where('aktif', 'aktif');
 		if ($row) {
@@ -1099,7 +1079,6 @@ class Inventory_4 extends Admin_Controller
 			'row'       => $row,
 			'dim'       => $dim,
 			'sup'       => $sup,
-			'eq'        => $eq,
 			'types'     => $types,
 			'c1'        => $row ? $M->opsi('c1', $row->id_type, $row->id_category1) : array(),
 			'c2'        => $row ? $M->opsi('c2', $row->id_category1, $row->id_category2) : array(),
@@ -1122,14 +1101,14 @@ class Inventory_4 extends Admin_Controller
 		}
 		$row = $r[0];
 		$dim = $M->dim_map($id);
-		$eq  = $M->eq_saved($id);
-		$res = $M->eq_calc($id, (string) $row->id_spesifikasi, $row->thickness, true, $eq['manual'], $eq['exclude']);
+		$width = isset($dim['WIDTH']) ? $dim['WIDTH'] : '';
+		$res = $M->eq_calc($id, $this->spek_id($row), $row->thickness, true, $width);
 		$data = array(
 			'row'    => $row,
 			'dim'    => $dim,
 			'sup'    => $M->supl($id),
 			'berat'  => $M->berat_sheet(isset($dim['THICKNESS']) ? $dim['THICKNESS'] : 0, isset($dim['WIDTH']) ? $dim['WIDTH'] : 0, isset($dim['LENGTH']) ? $dim['LENGTH'] : 0, $row->density),
-			'eq_html' => $this->eq_html($res, false, true, $row->thickness, $eq['manual']),
+			'eq_html' => $this->eq_html($res, true, $row->thickness, $width),
 			'hs_info' => $M->hscode_info(isset($row->hscode) ? $row->hscode : ''),
 		);
 		$this->template->set('results', $data);
@@ -1147,85 +1126,55 @@ class Inventory_4 extends Admin_Controller
 		return $this->json($this->Inventory_4_model->opsi($level, (string) $this->input->get('parent'), (string) $this->input->get('keep')));
 	}
 
-	/** Baca daftar id dari POST. */
-	private function post_ids($key)
+	/** Id spesifikasi material; data lama tanpa id dicocokkan lewat alloy + nama spesifikasi. */
+	private function spek_id($row)
 	{
-		$v = $this->input->post($key);
-		return is_array($v) ? array_map('strval', $v) : array();
+		$sid = (string) ($row->id_spesifikasi ?? '');
+		if ($sid === '' && (string) $row->spek !== '') {
+			$m = $this->db->get_where('ms_spesifikasi', array('id_category2' => $row->id_category2, 'nama' => $row->spek, 'deleted' => 0))->row();
+			$sid = $m ? (string) $m->id_spesifikasi : '';
+		}
+		return $sid;
 	}
 
-	/** HTML tabel Material Ekuivalen untuk keadaan form saat ini. */
+	/** HTML tabel Material Ekuivalen untuk keadaan form saat ini (otomatis, tanpa tambah/hapus manual). */
 	public function ekuivalen_list()
 	{
 		$this->auth->restrict($this->viewPermission);
-		$M = $this->Inventory_4_model;
-		$self = (string) $this->input->post('self');
-		$thick = (string) $this->input->post('thickness');
-		$manual = $M->filter_ids($this->post_ids('manual'), $self);
-		$excl = $M->filter_ids($this->post_ids('excl'), $self);
-		$res = $M->eq_calc($self, (string) $this->input->post('id_spek'), $thick, $this->input->post('is_sheet') === '1', $manual, $excl);
-		echo $this->eq_html($res, true, $this->input->post('is_sheet') === '1', $thick, $manual);
-	}
-
-	/** Hasil pencarian material untuk ditambah ke ekuivalen manual. */
-	public function ekuivalen_cari()
-	{
-		$this->auth->restrict($this->viewPermission);
-		$M = $this->Inventory_4_model;
-		$self = (string) $this->input->post('self');
-		$thick = (string) $this->input->post('thickness');
 		$is_sheet = $this->input->post('is_sheet') === '1';
-		$manual = $M->filter_ids($this->post_ids('manual'), $self);
-		$excl = $M->filter_ids($this->post_ids('excl'), $self);
-		$res = $M->eq_calc($self, (string) $this->input->post('id_spek'), $thick, $is_sheet, $manual, $excl);
-		$c = $M->eq_cari($self, $res['ids'], (string) $this->input->post('q'), $thick);
-		if (!$c['list']) {
-			echo '<div class="text-muted">Tidak ada material lain yang cocok.</div>';
-			return;
-		}
-		echo '<div style="max-height:220px;overflow:auto"><table class="table table-bordered table-condensed"><tbody>';
-		foreach ($c['list'] as $m) {
-			echo '<tr><td>' . html_escape($m->id_category3) . '</td><td>' . html_escape($m->nama) . '</td><td>' . html_escape($m->spek) . '</td><td>' . html_escape($m->nm_bentuk) . '</td>'
-				. '<td><button type="button" class="btn btn-xs btn-primary eq-add" data-id="' . html_escape($m->id_category3) . '"><i class="fa fa-plus"></i> Tambah</button></td></tr>';
-		}
-		echo '</tbody></table></div>';
-		if ($c['total'] > 30) {
-			echo '<div class="text-muted">Menampilkan 30 dari ' . (int) $c['total'] . ' - persempit pencarian.</div>';
-		}
+		$thick = (string) $this->input->post('thickness');
+		$width = (string) $this->input->post('width');
+		$res = $this->Inventory_4_model->eq_calc((string) $this->input->post('self'), (string) $this->input->post('id_spek'), $thick, $is_sheet, $width);
+		echo $this->eq_html($res, $is_sheet, $thick, $width);
 	}
 
-	private function eq_html($res, $editable, $is_sheet, $thickness, $manual)
+	private function eq_html($res, $is_sheet, $thickness, $width)
 	{
 		$sp = $res['sp'];
-		$manual = array_flip((array) $manual);
-		$h = '<p class="text-muted" style="font-size:12px">Ekuivalen otomatis, divalidasi berurutan: <b>1) Spesifikasi sama</b> ('
-			. ($sp ? '<b>' . html_escape($sp->nama) . '</b>' : 'belum dipilih') . '), lalu <b>2) Thickness sama</b>'
-			. ($thickness !== '' && $thickness !== null ? ' (' . html_escape($thickness) . ' mm)' : ' (isi Thickness dulu)') . '. Maker tidak menjadi syarat. '
-			. ($is_sheet ? 'Untuk Sheet, <b>Roll</b> dengan spesifikasi dan thickness yang sama juga ekuivalen karena Roll dapat menjadi Sheet. ' : 'Sheet tidak ekuivalen dengan Roll. ')
-			. 'Ditemukan ' . count($res['list']) . ' material (relasi manual dua arah dan berantai: A=B dan B=C berarti A=C). Material dengan thickness berbeda tidak ditampilkan'
-			. ($editable ? '. Semua material pada daftar ini bisa dihapus, dan material lain dengan thickness yang sama bisa ditambahkan.' : '.') . '</p>';
-		if (!$res['list']) {
-			return $h . '<div class="well well-sm text-center">Tidak ada material lain dengan spesifikasi sama dan thickness sama</div>';
+		$setara = array();
+		foreach ($res['setara'] as $s) {
+			$setara[] = $s->nama;
 		}
-		$tag = array(
-			'manual'     => '<span class="label label-info">Manual</span>',
-			'berantai'   => '<span class="label label-warning">Berantai</span>',
-			'sama'       => '<span class="label label-success">Sama</span>',
-			'roll_sheet' => '<span class="label label-success">Roll &rarr; Sheet</span>',
-		);
+		$isi = function ($v) {
+			return $v !== '' && $v !== null;
+		};
+		$h = '<p class="text-muted" style="font-size:12px">Otomatis dari <a href="' . site_url('master_spesifikasi') . '" target="_blank">Master Spesifikasi</a>: spesifikasi <b>'
+			. ($sp ? html_escape($sp->nama) : 'belum dipilih') . '</b>'
+			. ($setara ? ' dan ekuivalennya <b>' . html_escape(implode(', ', $setara)) . '</b>' : ($sp ? ' (belum punya spesifikasi ekuivalen)' : ''))
+			. ', <b>Thickness sama</b>' . ($isi($thickness) ? ' (' . html_escape($thickness) . ' mm)' : ' (isi Thickness dulu)')
+			. ($is_sheet ? '. Sheet: <b>Width juga sama</b>' . ($isi($width) ? ' (' . html_escape($width) . ' mm)' : ' (isi Width dulu)') . '; Roll ikut ekuivalen karena dapat menjadi Sheet.' : '. Sheet tidak ekuivalen dengan Roll.')
+			. ' Ditemukan ' . count($res['list']) . ' material.</p>';
+		if (!$res['list']) {
+			return $h . '<div class="well well-sm text-center">Tidak ada material ekuivalen</div>';
+		}
 		$h .= '<div style="max-height:300px;overflow:auto"><table class="table table-bordered table-striped table-condensed"><thead><tr>'
-			. '<th>Id Material</th><th>Nama Material</th><th>Spesifikasi</th><th>Relasi</th><th>Bentuk</th><th>Hardness</th><th>Thickness</th><th>Maker</th><th>Status</th>'
-			. ($editable ? '<th>Action</th>' : '') . '</tr></thead><tbody>';
+			. '<th>Id Material</th><th>Nama Material</th><th>Spesifikasi</th><th>Bentuk</th><th>Thickness</th><th>Width</th><th>Maker</th><th>Status</th></tr></thead><tbody>';
 		foreach ($res['list'] as $m) {
 			$status = $m->aktif === 'aktif' ? '<span class="label label-success">Aktif</span>' : '<span class="label label-danger">Non Aktif</span>';
-			$h .= '<tr><td>' . html_escape($m->id_category3) . '</td><td>' . html_escape($m->nama) . '</td><td>' . html_escape($m->spek) . '</td><td>' . $tag[$m->rel]
-				. '</td><td>' . html_escape($m->nm_bentuk) . '</td><td>' . html_escape($m->hardness) . '</td><td>' . html_escape($m->thickness) . '</td><td>'
-				. html_escape($m->maker !== '' && $m->maker !== null ? $m->maker : '-') . '</td><td>' . $status . '</td>';
-			if ($editable) {
-				$h .= '<td>' . ($m->rel === 'berantai' ? '<span class="text-muted">lewat material lain</span>'
-					: '<button type="button" class="btn btn-xs btn-danger eq-rm" data-id="' . html_escape($m->id_category3) . '" title="Hapus dari daftar ekuivalen"><i class="fa fa-trash"></i></button>') . '</td>';
-			}
-			$h .= '</tr>';
+			$h .= '<tr><td>' . html_escape($m->id_category3) . '</td><td>' . html_escape($m->nama) . '</td><td>' . html_escape($m->spek)
+				. '</td><td>' . html_escape($m->nm_bentuk) . '</td><td>' . html_escape($isi($m->thickness) ? $m->thickness : '-')
+				. '</td><td>' . html_escape($isi($m->width) ? $m->width : '-') . '</td><td>'
+				. html_escape($isi($m->maker) ? $m->maker : '-') . '</td><td>' . $status . '</td></tr>';
 		}
 		return $h . '</tbody></table></div>';
 	}
@@ -1323,8 +1272,8 @@ class Inventory_4 extends Admin_Controller
 		));
 	}
 
-	/** Isi tabel anak (dimensi, supplier) dan pasangan ekuivalen. Dipanggil dalam transaksi. */
-	private function sheet_children($id, $d, $manual, $excl)
+	/** Isi tabel anak (dimensi, supplier). Dipanggil dalam transaksi. */
+	private function sheet_children($id, $d)
 	{
 		$M = $this->Inventory_4_model;
 		$now = date('Y-m-d H:i:s');
@@ -1347,7 +1296,6 @@ class Inventory_4 extends Admin_Controller
 				'deleted' => '0', 'created_on' => $now, 'created_by' => $user,
 			));
 		}
-		$M->eq_save($id, $manual, $excl, $user);
 	}
 
 	private function sheet_header($d)
@@ -1408,7 +1356,7 @@ class Inventory_4 extends Admin_Controller
 			'id_category3' => $code, 'bentuk' => 'SHEET', 'alloy' => $d['alloy'], 'material' => $d['nama'],
 			'hardness' => $d['hardness'], 'thickness' => $d['dim']['THICKNESS'],
 		));
-		$this->sheet_children($code, $d, $M->filter_ids($this->post_ids('eq_manual'), $code), $M->filter_ids($this->post_ids('eq_excl'), $code));
+		$this->sheet_children($code, $d);
 
 		if ($this->db->trans_status() === false) {
 			$this->db->trans_rollback();
@@ -1443,7 +1391,7 @@ class Inventory_4 extends Admin_Controller
 		} else {
 			$this->db->insert('ms_bookprice_material', array_merge($bp, array('id_category3' => $id)));
 		}
-		$this->sheet_children($id, $d, $M->filter_ids($this->post_ids('eq_manual'), $id), $M->filter_ids($this->post_ids('eq_excl'), $id));
+		$this->sheet_children($id, $d);
 
 		if ($this->db->trans_status() === false) {
 			$this->db->trans_rollback();

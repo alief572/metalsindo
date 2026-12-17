@@ -231,6 +231,21 @@ class Delivery_order_model extends BF_Model
 		$query = $this->db->get();
 		return $query->result();
 	}
+	// Cetak Surat Jalan: nama barang mengikuti SPK Marketing (no_alloy tanpa nama supplier setelah "|"),
+	// bukan nama di Master Material. Bila kosong / non SPK, tetap memakai nm_material.
+	public function PrintDetailSpk($id)
+	{
+		$rows = $this->PrintDetail($id);
+		foreach ($rows as $r) {
+			$parts = explode('|', (string) $r->no_alloy);
+			$nama = trim($parts[0]);
+			if ($nama !== '' && strtolower($nama) !== 'nonspk') {
+				$r->nm_material = $nama;
+				$r->no_alloy = $nama;
+			}
+		}
+		return $rows;
+	}
 	public function PrintDetail2($id)
 	{
 		$this->db->select('a.*');
@@ -508,5 +523,34 @@ class Delivery_order_model extends BF_Model
 			"recordsFiltered" => $count_all,
 			"data" => $hasil
 		]);
+	}
+
+	/**
+	 * Material ekuivalen satu material (aturan Master Spesifikasi, 15 Des 2026): spesifikasi sama / ekuivalen,
+	 * Thickness sama, Sheet dengan Sheet Width sama. Hasil: array id_category3 (tanpa material itu sendiri).
+	 */
+	public function ekuivalen_ids($id_category3)
+	{
+		$m = $this->db->get_where('ms_inventory_category3', array('id_category3' => $id_category3))->row();
+		if (!$m || !$this->db->table_exists('ms_spesifikasi_ekuivalen')) {
+			return array();
+		}
+		$spid = (string) ($m->id_spesifikasi ?? '');
+		if ($spid === '' && (string) $m->spek !== '') {
+			$sp = $this->db->get_where('ms_spesifikasi', array('id_category2' => $m->id_category2, 'nama' => $m->spek, 'deleted' => 0))->row();
+			$spid = $sp ? (string) $sp->id_spesifikasi : '';
+		}
+		if ($spid === '') {
+			return array();
+		}
+		$w = $this->db->query("SELECT d.nilai_dimensi FROM child_inven_dimensi d JOIN ms_dimensi md ON md.id_dimensi = d.id_dimensi WHERE d.id_category3 = ? AND UPPER(md.nm_dimensi) = 'WIDTH' LIMIT 1", array($id_category3))->row();
+		$CI = &get_instance();
+		$CI->load->model('inventory_4/inventory_4_model', 'inv4_ekv');
+		$res = $CI->inv4_ekv->eq_calc($id_category3, $spid, (string) $m->thickness, $m->id_bentuk === 'B2000002', $w ? (string) $w->nilai_dimensi : '');
+		$ids = array();
+		foreach ($res['list'] as $r) {
+			$ids[] = $r->id_category3;
+		}
+		return $ids;
 	}
 }

@@ -105,7 +105,7 @@ class Ros extends Admin_Controller
         $data = [
             'db_siap'       => $siap,
             'ros'           => $ros,
-            'list_supplier' => $this->ros_model->list_supplier_import(),
+            'list_supplier' => $this->ros_model->list_supplier_import($ros ? (string) $ros['id_supplier'] : ''),
             'fc_items'      => $this->ros_model->fc_items,
             'details'       => [],
             'others'        => [],
@@ -168,7 +168,7 @@ class Ros extends Admin_Controller
         foreach ($this->ros_model->list_po_import($id_supplier, $keep, $no_ros) as $po) {
             $list[] = [
                 'no_surat' => $po['no_surat'],
-                'text'     => $po['no_surat'] . '  (' . date('d M Y', strtotime($po['tanggal'])) . ' - sisa ' . number_format($po['sisa_kg'], 2) . ' Kg)',
+                'text'     => $po['no_surat'] . ' [' . $po['loi'] . ']  (' . date('d M Y', strtotime($po['tanggal'])) . ' - sisa ' . number_format($po['sisa_kg'], 2) . ' Kg)',
             ];
         }
         $this->_json(['status' => 1, 'list' => $list]);
@@ -186,11 +186,14 @@ class Ros extends Admin_Controller
             $this->_json(['status' => 0, 'msg' => 'PO tidak ditemukan.']);
             return;
         }
+        $lokal = $po['loi'] === 'Lokal';
         $this->_json([
             'status'    => 1,
+            'loi'       => $po['loi'],
             'currency'  => $po['matauang'],
             'dp'        => $this->ros_model->dp_status($no_surat),
-            'fwd_rate'  => $this->ros_model->fwd_rate('import'),
+            // Lokal: Forwarding Cost tidak dibebankan (dikonfirmasi user 11 Des 2026)
+            'fwd_rate'  => $lokal ? 0 : $this->ros_model->fwd_rate('import'),
             'materials' => $this->ros_model->po_materials($no_surat, $no_ros),
         ]);
     }
@@ -210,14 +213,16 @@ class Ros extends Admin_Controller
         $xl = new PHPExcel();
         $sh = $xl->getActiveSheet();
         $sh->setTitle('Packing List');
-        $head = ['COIL NO.', 'Alias Name', 'Original Name', 'N.W.(KGS)', 'G.W.(KGS)', 'LENGTH(M)', 'BPM', 'Qty Roll', 'Pack'];
-        $lebar = [20, 40, 40, 12, 12, 12, 10, 12, 10];
+        // Satu nama material (Original Name), tanpa Alias Name (keputusan 14 Des 2026). Qty Sheet = jumlah lembar di DO supplier (Sheet).
+        $head = ['COIL NO.', 'Original Name', "N.W.\n(KGS)", "G.W.\n(KGS)", "LENGTH\n(M)", 'BPM', "Qty\nRoll", 'Pack', "Qty\nSheet"];
+        $lebar = [20, 40, 12, 12, 12, 10, 12, 10, 12];
         foreach ($head as $i => $h) {
             $kol = PHPExcel_Cell::stringFromColumnIndex($i);
             $sh->setCellValue($kol . '1', $h);
             $sh->getColumnDimension($kol)->setWidth($lebar[$i]);
         }
         $sh->getStyle('A1:I1')->getFont()->setBold(true);
+        $sh->getStyle('A1:I1')->getAlignment()->setWrapText(true);
         $sh->getStyle('A1:I1')->getFill()->setFillType(PHPExcel_Style_Fill::FILL_SOLID)->getStartColor()->setRGB('D9E1F2');
         $sh->getRowDimension(1)->setRowHeight(30);
 
@@ -226,8 +231,7 @@ class Ros extends Admin_Controller
         foreach ($mats as $i => $m) {
             $n = max(1, min(500, (int) ($cc[$m['id_po_detail']] ?? 1)));
             for ($c = 0; $c < $n; $c++) {
-                $sh->setCellValueExplicit('B' . $baris, $m['nm_alias'] ?: $m['nm_barang'], PHPExcel_Cell_DataType::TYPE_STRING);
-                $sh->setCellValueExplicit('C' . $baris, $m['nm_barang'], PHPExcel_Cell_DataType::TYPE_STRING);
+                $sh->setCellValueExplicit('B' . $baris, $m['nm_barang'], PHPExcel_Cell_DataType::TYPE_STRING);
                 $baris++;
             }
             if ($i < $n_mat - 1) {
@@ -287,21 +291,35 @@ class Ros extends Admin_Controller
         }
 
         $rows  = $sheet->toArray(null, true, false, false);
-        $col   = ['coil' => 0, 'alias' => 1, 'nm' => 2, 'nw' => 3, 'gw' => 4, 'len' => 5, 'bpm' => 6, 'qty' => 7, 'pack' => 8];
+        $lokal = $po['loi'] === 'Lokal';
+        // Kolom dibaca dari judulnya (template baru tanpa Alias Name; file lama dengan Alias Name tetap terbaca).
+        $col   = ['coil' => 0, 'alias' => -1, 'nm' => 1, 'nw' => 2, 'gw' => 3, 'len' => 4, 'bpm' => 5, 'qty' => 6, 'pack' => 7, 'sheet' => 8];
+        $judul = ['coil' => 'coil no', 'alias' => 'alias', 'nm' => 'original name', 'nw' => 'n.w', 'gw' => 'g.w', 'len' => 'length', 'bpm' => 'bpm', 'qty' => 'roll', 'pack' => 'pack', 'sheet' => 'sheet'];
         $start = 1;
         for ($i = 0; $i < min(count($rows), 10); $i++) {
-            $a = strtolower(trim((string) ($rows[$i][0] ?? '')));
-            $b = strtolower(trim((string) ($rows[$i][1] ?? '')));
-            if (strpos($a, 'coil no') !== false) {
-                $start = $i + 1;
-                break;
+            $hd = array_map(function ($v) {
+                return strtolower(str_replace(["\r", "\n"], ' ', (string) $v));
+            }, (array) $rows[$i]);
+            $cari = function ($t) use ($hd) {
+                foreach ($hd as $j => $h) {
+                    if (strpos($h, $t) !== false) {
+                        return $j;
+                    }
+                }
+                return -1;
+            };
+            if ($cari('coil no') < 0) {
+                continue;
             }
-            if (strpos($b, 'coil no') !== false) {
-                $col = ['coil' => 1, 'alias' => 2, 'nm' => 3, 'nw' => 4, 'gw' => 5, 'len' => 6, 'bpm' => 7, 'qty' => 8, 'pack' => 9];
-                $start = $i + 1;
-                break;
+            foreach ($judul as $k => $t) {
+                $col[$k] = $cari($t);
             }
+            $start = $i + 1;
+            break;
         }
+        $sel = function ($x, $k) use ($col) {
+            return $col[$k] >= 0 ? ($x[$col[$k]] ?? '') : '';
+        };
 
         $cocok = function ($nama) use ($mats) {
             $l = strtolower(trim((string) $nama));
@@ -309,45 +327,56 @@ class Ros extends Admin_Controller
                 return null;
             }
             foreach ($mats as $m) {
-                if (strtolower(trim($m['nm_alias'])) === $l) {
+                if (strtolower(trim($m['nm_barang'])) === $l) {
                     return $m;
                 }
             }
             foreach ($mats as $m) {
-                if (strtolower(trim($m['nm_barang'])) === $l) {
+                if ($m['nm_alias'] !== '' && strtolower(trim($m['nm_alias'])) === $l) {
                     return $m;
                 }
             }
             return null;
         };
 
+        $auto = $existing;
         $counter = $existing + 1;
         $out = [];
         for ($k = $start; $k < count($rows); $k++) {
             $x     = $rows[$k];
-            $coil  = trim((string) ($x[$col['coil']] ?? ''));
-            $alias = trim((string) ($x[$col['alias']] ?? ''));
-            $nm    = trim((string) ($x[$col['nm']] ?? ''));
-            if ($coil === '' || strtolower($coil) === 'total' || stripos($coil, 'error') !== false) {
+            $coil  = trim((string) $sel($x, 'coil'));
+            $alias = trim((string) $sel($x, 'alias'));
+            $nm    = trim((string) $sel($x, 'nm'));
+            if (strtolower($coil) === 'total' || stripos($coil, 'error') !== false) {
                 continue;
             }
             if ($alias === '' && $nm === '') {
                 continue;
             }
-            $nw   = $this->_num($x[$col['nw']] ?? 0);
-            $gw   = $this->_num($x[$col['gw']] ?? 0);
-            $qr   = max(1, (int) ($x[$col['qty']] ?? 1));
-            $pack = trim((string) ($x[$col['pack']] ?? ''));
-            $m    = $cocok($alias) ?: $cocok($nm);
+            $nw   = $this->_num($sel($x, 'nw'));
+            if ($coil === '') {
+                // Lokal: Coil No. boleh kosong, nomor urut otomatis (001, 002, ...); baris tanpa N.W. diabaikan. Import wajib Coil No.
+                if (!$lokal || $nw <= 0) {
+                    continue;
+                }
+                $coil = sprintf('%03d', ++$auto);
+            }
+            $gw   = $this->_num($sel($x, 'gw'));
+            $qs   = (int) round($this->_num($sel($x, 'sheet')));
+            // Sheet: 1 baris packing list = 1 palet (tidak dipecah menjadi baby coil).
+            $qr   = $qs > 0 ? 1 : max(1, (int) $sel($x, 'qty'));
+            $pack = trim((string) $sel($x, 'pack'));
+            $m    = $cocok($nm) ?: $cocok($alias);
             $base = [
                 'nm_alias'      => $alias,
                 'original_name' => $nm,
-                'length_m'      => $this->_num($x[$col['len']] ?? 0),
-                'bpm'           => trim((string) ($x[$col['bpm']] ?? '')),
+                'length_m'      => $this->_num($sel($x, 'len')),
+                'bpm'           => trim((string) $sel($x, 'bpm')),
                 'pack_no'       => $pack === '' ? '' : 'PK-' . str_pad((string) (int) $pack, 2, '0', STR_PAD_LEFT),
+                'qty_sheet_do'  => $qs > 0 ? $qs : null,
                 'id_po_detail'  => $m ? $m['id_po_detail'] : '',
                 'id_material'   => $m ? $m['id_material'] : '',
-                'match'         => $m ? ($m['nm_alias'] ?: $m['nm_barang']) : '',
+                'match'         => $m ? $m['nm_barang'] : '',
             ];
             if ($qr > 1) {
                 $out[] = $base + ['coil_no' => $coil, 'parent_coil_no' => '', 'is_baby' => 0, 'is_mother' => 1, 'qty_roll' => $qr,
@@ -398,43 +427,46 @@ class Ros extends Admin_Controller
         // ---------- PO & supplier
         $no_surat = (string) $this->input->post('no_po');
         $po = $this->ros_model->get_po($no_surat);
-        if (!$po || $po['loi'] !== 'Import' || (string) $po['status'] !== '2') {
-            $this->_json(['status' => 0, 'msg' => 'Pilih PO Material Import yang sudah Approved.']);
+        if (!$po || !in_array($po['loi'], ['Import', 'Lokal'], true) || (string) $po['status'] !== '2') {
+            $this->_json(['status' => 0, 'msg' => 'Pilih PO Material Import atau Lokal yang sudah Approved.']);
             return;
         }
+        $lokal = $po['loi'] === 'Lokal';
         if ($po['id_suplier'] !== (string) $this->input->post('id_supplier')) {
             $this->_json(['status' => 0, 'msg' => 'PO tidak sesuai dengan supplier yang dipilih.']);
             return;
         }
         $dp = $this->ros_model->dp_status($no_surat);
         if ($dp['ada_dp'] && !$dp['dibayar']) {
-            $this->_json(['status' => 0, 'msg' => 'PO ' . $no_surat . ' punya term DP ' . $dp['persen'] . '% yang belum dibayar. Proses pembayaran DP terlebih dahulu.']);
+            $this->_json(['status' => 0, 'msg' => 'PO ' . $no_surat . ' punya term DP yang belum lunas (' . implode(', ', $dp['belum']) . '). DP harus lunas sebelum ROS.']);
             return;
         }
 
-        // ---------- header angka
-        $kurs = $this->_num($this->input->post('kurs_pib'));
+        // ---------- header angka (Lokal: tanpa PIB, kurs 1)
+        $kurs = $lokal ? 1 : $this->_num($this->input->post('kurs_pib'));
         $net  = $this->_num($this->input->post('net_kg_pib'));
-        if ($kurs <= 0) {
+        if ($lokal) {
+            // tidak ada PIB, LS, Insurance, Others, F&C
+        } elseif ($kurs <= 0) {
             $this->_json(['status' => 0, 'msg' => 'PIB Exchange Rate wajib diisi.']);
             return;
         }
-        if ($net <= 0) {
+        if (!$lokal && $net <= 0) {
             $this->_json(['status' => 0, 'msg' => 'Total Net KG PIB wajib diisi.']);
             return;
         }
         $fc_in = (array) $this->input->post('fc');
         $fc = [];
         foreach (array_keys($this->ros_model->fc_items) as $k) {
-            $fc[$k] = $this->_num($fc_in[$k] ?? 0);
+            $fc[$k] = $lokal ? 0 : $this->_num($fc_in[$k] ?? 0);
         }
         $h = [
             'kurs_pib'       => $kurs,
-            'cost_ls'        => $this->_num($this->input->post('cost_ls')),
-            'ppn_ls'         => $this->_num($this->input->post('ppn_ls')),
-            'pph_ls'         => $this->_num($this->input->post('pph_ls')),
-            'cost_insurance' => $this->_num($this->input->post('cost_insurance')),
-            'fwd_rate'       => $this->ros_model->fwd_rate('import'),
+            'cost_ls'        => $lokal ? 0 : $this->_num($this->input->post('cost_ls')),
+            'ppn_ls'         => $lokal ? 0 : $this->_num($this->input->post('ppn_ls')),
+            'pph_ls'         => $lokal ? 0 : $this->_num($this->input->post('pph_ls')),
+            'cost_insurance' => $lokal ? 0 : $this->_num($this->input->post('cost_insurance')),
+            'fwd_rate'       => $lokal ? 0 : $this->ros_model->fwd_rate('import'),
             'fc'             => $fc,
         ];
 
@@ -461,7 +493,10 @@ class Ros extends Admin_Controller
                 return;
             }
             $m['kg']    = $kg;
-            $m['ls_yn'] = (($mat_in[$id]['ls_yn'] ?? 'N') === 'Y') ? 'Y' : 'N';
+            $m['ls_yn'] = (!$lokal && ($mat_in[$id]['ls_yn'] ?? 'N') === 'Y') ? 'Y' : 'N';
+            if ($lokal) {
+                $m['bm_persen'] = 0;
+            }
             $mats[] = $m;
         }
         if (!$mats) {
@@ -477,7 +512,7 @@ class Ros extends Admin_Controller
         }
 
         $others = [];
-        foreach ((array) $this->input->post('others') as $o) {
+        foreach ($lokal ? [] : (array) $this->input->post('others') as $o) {
             $nilai = $this->_num($o['nilai'] ?? 0);
             $ket   = trim((string) ($o['ket'] ?? ''));
             if ($nilai == 0 && $ket === '') {
@@ -514,6 +549,7 @@ class Ros extends Admin_Controller
 
         $header = [
             'no_po'          => $no_surat,
+            'tipe_po'        => $lokal ? 'Lokal' : 'Import',
             'id_supplier'    => $po['id_suplier'],
             'nm_supplier'    => $supplier ? $supplier->name_suplier : '',
             'link_doc'       => $link_doc,
@@ -555,7 +591,7 @@ class Ros extends Admin_Controller
         $this->db->delete('tr_ros_detail', ['no_ros' => $no_ros]);
         foreach ($hasil['mats'] as $m) {
             $this->db->insert('tr_ros_detail', [
-                'tipe_po'           => 'Import',
+                'tipe_po'           => $lokal ? 'Lokal' : 'Import',
                 'no_po'             => $no_surat,
                 'no_ros'            => $no_ros,
                 'id_po_detail'      => $m['id_po_detail'],
@@ -614,6 +650,7 @@ class Ros extends Admin_Controller
                 'bpm'            => trim((string) ($c['bpm'] ?? '')),
                 'qty_roll'       => max(1, (int) ($c['qty_roll'] ?? 1)),
                 'pack_no'        => trim((string) ($c['pack_no'] ?? '')),
+                'qty_sheet_do'   => isset($c['qty_sheet_do']) && (float) $c['qty_sheet_do'] > 0 ? (float) $c['qty_sheet_do'] : null,
                 'is_baby'        => empty($c['is_baby']) ? 0 : 1,
                 'parent_coil_no' => trim((string) ($c['parent_coil_no'] ?? '')) ?: null,
                 'created_by'     => $user,
@@ -651,8 +688,9 @@ class Ros extends Admin_Controller
         if ((int) $ros['sts'] !== 0) {
             return ['err' => ['ROS sudah Closed.']];
         }
+        $lokal = $this->ros_model->is_lokal($ros);
         $err = $hasil['err'];
-        if ((float) $ros['kurs_pib'] <= 0) {
+        if (!$lokal && (float) $ros['kurs_pib'] <= 0) {
             $err[] = 'PIB Exchange Rate belum diisi.';
         }
         if (!$hasil['mats']) {
@@ -677,14 +715,19 @@ class Ros extends Admin_Controller
 
         $dp = $this->ros_model->dp_status($ros['no_po']);
         if ($dp['ada_dp'] && !$dp['dibayar']) {
-            $err[] = 'DP PO ' . $ros['no_po'] . ' belum dibayar.';
+            $err[] = 'DP PO ' . $ros['no_po'] . ' belum lunas (' . implode(', ', $dp['belum']) . ').';
         }
 
-        $jurnal = $this->ros_jurnal_model->siapkan($hasil, $dp);
-        if (!$jurnal['ok']) {
-            $err[] = 'Jurnal: ' . $jurnal['message'];
+        if ($lokal) {
+            // Lokal: tanpa jurnal ROS (tidak lewat In Transit); jurnal JV003 dibuat saat Submit Incoming.
+            $jurnal = ['ok' => true, 'lokal' => true, 'lines' => [], 'message' => ''];
+        } else {
+            $jurnal = $this->ros_jurnal_model->siapkan($hasil, $dp);
+            if (!$jurnal['ok']) {
+                $err[] = 'Jurnal: ' . $jurnal['message'];
+            }
         }
-        return ['hasil' => $hasil, 'dp' => $dp, 'jurnal' => $jurnal, 'coils' => $coils, 'err' => $err];
+        return ['hasil' => $hasil, 'dp' => $dp, 'jurnal' => $jurnal, 'coils' => $coils, 'err' => $err, 'lokal' => $lokal];
     }
 
     /** Isi modal Close ROS (HTML): ringkasan nilai, pratinjau jurnal JV006, daftar masalah. */
@@ -719,7 +762,8 @@ class Ros extends Admin_Controller
 
         $user = $this->auth->user_id();
         // Jurnal ditulis dulu (acc_javh MyISAM tidak ikut transaksi); bila update ROS gagal, jurnal dihapus lagi.
-        $res = $this->ros_jurnal_model->simpan($p['jurnal'], $no_ros, $tgl, $user);
+        // Lokal: tidak ada jurnal dan tidak ada pembayaran PIB.
+        $res = $p['lokal'] ? ['ok' => true, 'nomor' => null] : $this->ros_jurnal_model->simpan($p['jurnal'], $no_ros, $tgl, $user);
         if (!$res['ok']) {
             $this->_json(['status' => 0, 'msg' => 'Jurnal gagal dibuat: ' . $res['message']]);
             return;
@@ -730,7 +774,7 @@ class Ros extends Admin_Controller
         $this->db->where(['id' => $no_ros, 'sts' => 0])->update('tr_ros', [
             'sts'             => 1,
             'status_incoming' => 'open',
-            'status_payment'  => 'proses_payment',
+            'status_payment'  => $p['lokal'] ? 'close' : 'proses_payment',
             'closed_date'     => date('Y-m-d H:i:s'),
             'closed_by'       => $user,
             'no_jurnal'       => $res['nomor'],
@@ -740,12 +784,16 @@ class Ros extends Admin_Controller
         $ubah = $this->db->affected_rows();
         if ($this->db->trans_status() === false || $ubah !== 1) {
             $this->db->trans_rollback();
-            $this->ros_jurnal_model->hapus($res['nomor']);
+            if ($res['nomor']) {
+                $this->ros_jurnal_model->hapus($res['nomor']);
+            }
             $this->_json(['status' => 0, 'msg' => 'Gagal menutup ROS (mungkin sudah di-Close dari layar lain). Jurnal dibatalkan.']);
             return;
         }
         $this->db->trans_commit();
-        $this->_json(['status' => 1, 'msg' => 'ROS ' . $no_ros . ' Closed. Jurnal ' . $res['nomor'] . ' (JV006) dibuat; packing list siap untuk Incoming.']);
+        $this->_json(['status' => 1, 'msg' => $p['lokal']
+            ? 'ROS ' . $no_ros . ' (Lokal) Closed. Packing list siap untuk Incoming; jurnal JV003 dibuat saat Submit Incoming.'
+            : 'ROS ' . $no_ros . ' Closed. Jurnal ' . $res['nomor'] . ' (JV006) dibuat; packing list siap untuk Incoming.']);
     }
 
     /* ===================================================== Pembayaran PIB (Tahap 4) */

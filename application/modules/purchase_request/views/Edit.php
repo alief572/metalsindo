@@ -61,21 +61,17 @@ foreach ($results['head'] as $head) {
 
 							</div>
 							<div class="form-group row table-responsive">
-								<table class='table table-bordered table-striped'>
+								<table class='table table-bordered table-striped<?= ($results['check_sheet'] > 0) ? ' has-sheet' : '' ?>' id='tbl_pr'>
 									<thead>
 										<tr class='bg-blue'>
-											<th width="10%">Material</th>
-											<th width='20%'>Bentuk</th>
-											<th width='20%'>ID</th>
-											<th width='20%'>OD</th>
+											<th width='12%'>Bentuk</th>
+											<th width="15%">Material</th>
+											<th width='10%'>ID</th>
+											<th width='10%'>OD</th>
+											<th class="col-sheet" width='10%'>Qty Sheet</th>
+											<th class="col-sheet" width='10%'>Weight / Sheet</th>
 											<th hidden>Qty (Unit)</th>
 											<th hidden>Weight (Unit)</th>
-											<?php
-											if ($results['check_sheet'] > 0) {
-												echo '<th width="20%">Qty Sheet</th>';
-												echo '<th width="20%">Weight Sheet</th>';
-											}
-											?>
 											<th width='20%'>Total Weight</th>
 											<th width='20%'>Width</th>
 											<th hidden>Width</th>
@@ -91,60 +87,16 @@ foreach ($results['head'] as $head) {
 										$loop = 0;
 										foreach ($results['detail'] as $detail) {
 											$loop++;
-											$material = $this->db->query("SELECT a.*, b.nama as alloy, c.nm_bentuk as bentuk FROM ms_inventory_category3 as a JOIN ms_inventory_category2 as b ON a.id_category2 = b.id_category2 JOIN ms_bentuk as c ON a.id_bentuk = c.id_bentuk WHERE a.deleted = '0'  ")->result();
 											$suppliers = $this->db->query("SELECT a.*, b.name_suplier as supname FROM child_inven_suplier as a JOIN master_supplier as b on a.id_suplier = b.id_suplier WHERE a.id_category3 = '$detail->idmaterial' ")->result();
 
 											$get_material = $this->db->get_where('ms_inventory_category3', array('id_category3' => $detail->idmaterial))->row();
 
 											echo "
 		<tr id='tr_$loop'>
-		<td><select class='form-control select2' id='dt_idmaterial_$loop' name='dt[$loop][idmaterial]'	onchange ='CariProperties($loop)'>
-		<option value=''>--Pilih--</option>";
-											foreach ($material as $material) {
-
-												$selected = ($detail->idmaterial == $material->id_category3) ? 'selected' : '';
-												if ($material->id_bentuk == 'B2000001') {
-													$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '22' ")->result();
-													$thickness = $dimensi[0]->nilai_dimensi;
-													echo "<option value='$material->id_category3' $selected>$material->bentuk $material->alloy $material->nama $material->hardness $thickness - $material->maker</option>";
-												} elseif ($material->id_bentuk == 'B2000002') {
-													$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '25' ")->result();
-													$thickness = $dimensi[0]->nilai_dimensi;
-													echo "<option value='$material->id_category3' $selected>$material->bentuk $material->alloy $material->nama $material->hardness $thickness - $material->maker</option>";
-												} elseif ($material->id_bentuk == 'B2000003') {
-													$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '30' ")->result();
-													$thickness = $dimensi[0]->nilai_dimensi;
-													echo "<option value='$material->id_category3' $selected>$material->bentuk $material->alloy $material->nama $material->hardness $thickness - $material->maker</option>";
-												} elseif ($material->id_bentuk == 'B2000004') {
-													$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '8' ")->result();
-													$thickness = $dimensi[0]->nilai_dimensi;
-													$dimensi2 = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '9' ")->result();
-													$thickness2 = $dimensi[0]->nilai_dimensi;
-													echo "<option value='$material->id_category3' $selected>$material->bentuk $material->alloy $material->nama $material->hardness $thickness x $thickness - $material->maker</option>";
-												} elseif ($material->id_bentuk == 'B2000005') {
-													$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '11' ")->result();
-													$thickness = $dimensi[0]->nilai_dimensi;
-													echo "<option value='$material->id_category3' $selected>$material->bentuk $material->alloy $material->nama $material->hardness $thickness - $material->maker</option>";
-												} elseif ($material->id_bentuk == 'B2000006') {
-													$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '13' ")->result();
-													$thickness = $dimensi[0]->nilai_dimensi;
-													echo "<option value='$material->id_category3' $selected>$material->bentuk $material->alloy $material->nama $material->hardness $thickness - $material->maker</option>";
-												} elseif ($material->id_bentuk == 'B2000007') {
-													$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '15' ")->result();
-													$thickness = $dimensi[0]->nilai_dimensi;
-													$dimensi2 = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '16' ")->result();
-													$thickness2 = $dimensi[0]->nilai_dimensi;
-													echo "<option value='$material->id_category3' $selected>$material->bentuk $material->alloy $material->nama $material->hardness $thickness $thickness2 - $material->maker</option>";
-												} elseif ($material->id_bentuk == 'B2000009') {
-													$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '19' ")->result();
-													$thickness = $dimensi[0]->nilai_dimensi;
-													echo "<option value='$material->id_category3' $selected>$material->bentuk $material->alloy $material->nama $material->hardness $thickness - $material->maker</option>";
-												};
-											};
-											echo "</select></td>
-		<td id='bentuk_" . $loop . "'><input readonly value='" . $detail->bentuk . "' type='text' class='form-control' id='dt_bentuk_$loop' required name='dt[$loop][bentuk]' ></td>
-		<td id='idbentuk_" . $loop . "' hidden><input value='" . $detail->id_bentuk . "'   readonly type='number' class='form-control' id='dt_idbentuk_$loop' required name='dt[$loop][idbentuk]' ></td>
-		<td>
+		<td><select class='form-control select2' id='dt_idbentuk_$loop' name='dt[$loop][idbentuk]' onchange='PilihBentuk($loop)'>" . $this->Pr_model->opsi_bentuk($detail->id_bentuk) . "</select>
+		<input type='hidden' id='dt_bentuk_$loop' name='dt[$loop][bentuk]' value='" . htmlspecialchars($detail->bentuk, ENT_QUOTES) . "'></td>
+		<td><select class='form-control select2' id='dt_idmaterial_$loop' name='dt[$loop][idmaterial]' onchange='CariProperties($loop)'>" . $this->Pr_model->opsi_material($detail->id_bentuk, $detail->idmaterial) . "</select></td>
+		<td class='col-idod'>
 		";
 											if ($get_material->id_bentuk !== 'B2000002') {
 												echo "
@@ -196,7 +148,7 @@ foreach ($results['head'] as $head) {
 											}
 											echo "
 		</td>
-		<td>
+		<td class='col-idod'>
 		";
 											if ($get_material->id_bentuk !== 'B2000002') {
 												echo "
@@ -206,17 +158,11 @@ foreach ($results['head'] as $head) {
 											echo "
 		</td>";
 
-											if ($results['check_sheet'] > 0) {
-												if ($detail->bentuk == 'SHEET') {
-													echo '<td><input type="text" class="form-control autoNumeric text-right" id="dt_qtysheet_' . $loop . '" name="dt[' . $loop . '][qtysheet]" onchange="hitung_sheet(' . $loop . ')" value="' . $detail->qty_sheet . '" required></td>';
-
-													echo '<td><input type="text" class="form-control autoNumeric text-right" id="dt_weightsheet_' . $loop . '" name="dt[' . $loop . '][weightsheet]" value="' . $detail->weight_sheet . '" readonly></td>';
-												} else {
-													echo '
-					<td></td>
-					<td></td>
-				';
-												}
+											if ($detail->id_bentuk == 'B2000002') {
+												echo '<td class="col-sheet" id="qs_' . $loop . '"><input type="text" class="form-control autoNumeric text-right" id="dt_qtysheet_' . $loop . '" name="dt[' . $loop . '][qtysheet]" onchange="hitung_sheet(' . $loop . ')" value="' . $detail->qty_sheet . '"></td>';
+												echo '<td class="col-sheet" id="ws_' . $loop . '"><input type="text" class="form-control autoNumeric text-right" id="dt_weightsheet_' . $loop . '" name="dt[' . $loop . '][weightsheet]" value="' . $detail->weight_sheet . '" readonly></td>';
+											} else {
+												echo '<td class="col-sheet" id="qs_' . $loop . '"></td><td class="col-sheet" id="ws_' . $loop . '"></td>';
 											}
 
 											echo "
@@ -263,6 +209,14 @@ foreach ($results['head'] as $head) {
 	.datepicker {
 		cursor: pointer;
 	}
+
+	.col-sheet {
+		display: none;
+	}
+
+	#tbl_pr.has-sheet .col-sheet {
+		display: table-cell;
+	}
 </style>
 
 
@@ -288,6 +242,14 @@ foreach ($results['head'] as $head) {
 			var deskripsi = $('#deskripsi').val();
 			var image = $('#image').val();
 			var idtype = $('#inventory_1').val();
+			var bentukKosong = false;
+			$('#data_request select[id^="dt_idbentuk_"]').each(function() {
+				if (!$(this).val()) bentukKosong = true;
+			});
+			if (bentukKosong) {
+				swal("Gagal", "Bentuk belum dipilih", "warning");
+				return false;
+			}
 
 			var data, xhr;
 			swal({
@@ -407,88 +369,56 @@ foreach ($results['head'] as $head) {
 	}
 
 	function cariSheet() {
-		var no = 1;
-
-		var sts_sheet = 0;
-		$('#data_request').each(function() {
-
-			var bentuk = $('#dt_bentuk_' + no).val();
-			if (bentuk == 'SHEET' && sts_sheet == 0) {
-				sts_sheet = 1;
-			}
-
-			no++;
+		var n = 0;
+		$('#data_request select[id^="dt_idbentuk_"]').each(function() {
+			if ($(this).val() == 'B2000002') n++;
 		});
+		return n;
+	}
 
-		return sts_sheet;
+	// Kolom Qty Sheet & Weight / Sheet hanya tampil bila ada baris Sheet
+	function refreshSheet() {
+		$('#tbl_pr').toggleClass('has-sheet', cariSheet() > 0);
+	}
+
+	// 15 Des 2026: pilih Bentuk dulu, lalu Material terfilter menurut bentuk (sama dengan mockup)
+	function PilihBentuk(id) {
+		var idb = $('#dt_idbentuk_' + id).val();
+		var nm = $('#dt_idbentuk_' + id + ' option:selected').data('nm') || '';
+		$('#dt_bentuk_' + id).val(nm);
+		$('#dt_width_' + id + ', #dt_length_' + id + ', #dt_totalweight_' + id).val('');
+		$('#qs_' + id + ', #ws_' + id).empty();
+		$('#dt_suplier_' + id).html("<option value=''>Empty</option>").trigger('change');
+		$('#tr_' + id + ' .col-idod').css('visibility', idb == 'B2000002' ? 'hidden' : 'visible');
+		$.ajax({
+			type: "GET",
+			url: siteurl + 'purchase_request/MaterialByBentuk',
+			data: "id_bentuk=" + idb,
+			success: function(html) {
+				$('#dt_idmaterial_' + id).html(html).val('').trigger('change.select2');
+			}
+		});
+		refreshSheet();
 	}
 
 	function CariProperties(id) {
 		var idmaterial = $("#dt_idmaterial_" + id).val();
-		var sts_sheet = cariSheet();
+		if (!idmaterial) return;
 
 		$.ajax({
 			type: "GET",
 			url: siteurl + 'purchase_request/CariBentuk',
-			data: "idmaterial=" + idmaterial + "&id=" + id + "&sts_sheet=" + sts_sheet,
+			data: "idmaterial=" + idmaterial + "&id=" + id,
 			dataType: 'json',
 			success: function(result) {
-				$("#bentuk_" + id).html(result.html);
-				if (result.id_bentuk == 'B2000002') {
-
-
-
-					var qty_sheet_col = $('#tr_thead th:nth-child(6)').text();
-					var weight_sheet_col = $('#tr_thead th:nth-child(7)').text();
-					if (qty_sheet_col !== 'Qty Sheet' && weight_sheet_col !== 'Weight / Sheet') {
-						var newTh = $('<th width="250px">').text('Qty Sheet');
-						var newTh2 = $('<th width="250px">').text('Weight / Sheet');
-
-						$('#tr_thead th:nth-child(5)').before(newTh);
-						$('#tr_thead th:nth-child(6)').before(newTh2);
-
-					}
-					$('#tr_' + id).each(function() {
-						$(this).find('td').eq(3).css('visibility', 'hidden');
-						$(this).find('td').eq(4).css('visibility', 'hidden');
-						if ($(this).find('#dt_qtysheet_' + result.no).length < 1) {
-							$(this).find('td').eq(5).after('<td>');
-							$(this).find('td').eq(6).html(result.input_qty_sheet);
-							$(this).find('td').eq(6).after('<td>');
-							$(this).find('td').eq(7).html(result.input_weight_sheet);
-						}
-					});
-				} else {
-					if (cariSheet() < 1) {
-						$('th:contains("Qty Sheet")').remove();
-						$('th:contains("Weight / Sheet")').remove();
-
-						$('th:contains("Qty Sheet")').remove();
-						$('th:contains("Weight / Sheet")').remove();
-					}
-
-					$('#tr_' + id).each(function() {
-						$(this).find('td').eq(3).css('visibility', 'visible');
-						$(this).find('td').eq(4).css('visibility', 'visible');
-						if (sts_sheet > 0) {
-							$(this).find('td').eq(4).after('<td>');
-							$(this).find('td').eq(5).html(result.input_qty_sheet);
-							$(this).find('td').eq(5).after('<td>');
-							$(this).find('td').eq(6).html(result.input_weight_sheet);
-						}
-					});
-				}
-
+				var sheet = (result.id_bentuk == 'B2000002');
+				$('#qs_' + id).html(sheet ? result.input_qty_sheet : '');
+				$('#ws_' + id).html(sheet ? result.input_weight_sheet : '');
+				$('#qs_' + id + ' .autoNumeric, #ws_' + id + ' .autoNumeric').autoNumeric();
+				$('#dt_totalweight_' + id).val('');
 				$('#dt_width_' + id).autoNumeric('set', result.width);
 				$('#dt_length_' + id).autoNumeric('set', result.length);
-			}
-		});
-		$.ajax({
-			type: "GET",
-			url: siteurl + 'purchase_request/CariIdBentuk',
-			data: "idmaterial=" + idmaterial + "&id=" + id,
-			success: function(html) {
-				$("#idbentuk_" + id).html(html);
+				refreshSheet();
 			}
 		});
 		$.ajax({
@@ -498,26 +428,15 @@ foreach ($results['head'] as $head) {
 			success: function(html) {
 				$("#supplier_" + id).html(html);
 				$('.select2').select2();
+				var $o = $('#dt_suplier_' + id + ' option[value!=""]');
+				if ($o.length == 1) $('#dt_suplier_' + id).val($o.val()).trigger('change');
 			}
 		});
 	}
 
 	function HapusItem(id) {
 		$('#data_request #tr_' + id).remove();
-
-		if (cariSheet() < 1) {
-			$('th:contains("Qty Sheet")').remove();
-			$('th:contains("Weight / Sheet")').remove();
-		}
-
-		var bentuk = $('#dt_bentuk_' + id).val();
-		if (bentuk !== 'SHEET') {
-			$(this).find('td').eq(3).css('visibility', 'visible');
-			$(this).find('td').eq(4).css('visibility', 'visible');
-			if ($(this).find('#dt_qtysheet_' + result.no).length > 0) {
-				$('#tr_' + id + ' td:nth-child(7), #tr_' + id + ' td:nth-child(8)').remove();
-			}
-		}
+		refreshSheet();
 	}
 
 	function get_num(nilai = null) {
@@ -539,8 +458,98 @@ foreach ($results['head'] as $head) {
 		var qty_sheet = get_num($('#dt_qtysheet_' + id).val());
 		var weight_sheet = get_num($('#dt_weightsheet_' + id).val());
 
-		var total_weight = (weight_sheet * qty_sheet);
+		var total_weight = Math.round(weight_sheet * qty_sheet * 100) / 100;
 
 		$('#dt_totalweight_' + id).autoNumeric('set', total_weight);
 	}
+</script>
+<script>
+	// PR Sheet: isi Qty Sheet ATAU Total Weight; pasangannya dihitung dari berat per lembar master
+	// (lembar dibulatkan ke bilangan terdekat). Keputusan 14 Des 2026, sama dengan mockup.
+	$(document).on('keyup change', '[id^="dt_totalweight_"]', function() {
+		var id = this.id.replace('dt_totalweight_', '');
+		var $qs = $('#dt_qtysheet_' + id);
+		if (!$qs.length) return;
+		var ws = get_num($('#dt_weightsheet_' + id).val());
+		if (ws > 0) $qs.autoNumeric('set', Math.round(get_num($(this).val()) / ws));
+	});
+	$(document).on('keyup', '[id^="dt_qtysheet_"]', function() {
+		hitung_sheet(this.id.replace('dt_qtysheet_', ''));
+	});
+</script>
+
+<style>
+	/* Lebar kolom tabel PR: minimal cukup untuk angka, bisa ditarik (drag) di garis kanan judul kolom */
+	#tbl_pr {
+		width: auto;
+		min-width: 100%;
+	}
+
+	#tbl_pr th {
+		position: relative;
+		min-width: 130px;
+		white-space: nowrap;
+	}
+
+	#tbl_pr th:nth-child(1) {
+		min-width: 180px;
+	}
+
+	#tbl_pr th:nth-child(2) {
+		min-width: 300px;
+	}
+
+	#tbl_pr th:nth-child(3),
+	#tbl_pr th:nth-child(4) {
+		min-width: 90px;
+	}
+
+	#tbl_pr th:nth-last-child(4) {
+		min-width: 220px;
+	}
+
+	#tbl_pr th:nth-last-child(2) {
+		min-width: 200px;
+	}
+
+	#tbl_pr th:last-child {
+		min-width: 70px;
+	}
+
+	#tbl_pr .col-grip {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		width: 7px;
+		cursor: col-resize;
+		user-select: none;
+	}
+
+	#tbl_pr .col-grip:hover,
+	#tbl_pr .col-grip.on {
+		background: rgba(255, 255, 255, .5);
+	}
+
+	#tbl_pr input.form-control {
+		min-width: 90px;
+	}
+</style>
+<script>
+	// Tarik garis kanan judul kolom untuk melebarkan / menyempitkan kolom
+	$(function() {
+		var $th = $('#tbl_pr thead th');
+		$th.append('<span class="col-grip" title="Tarik untuk mengatur lebar kolom"></span>');
+		$('#tbl_pr').on('mousedown', '.col-grip', function(e) {
+			e.preventDefault();
+			var $g = $(this).addClass('on'), $h = $g.parent(), x0 = e.pageX, w0 = $h.outerWidth();
+			$(document).on('mousemove.colgrip', function(ev) {
+				var w = Math.max(60, w0 + ev.pageX - x0);
+				$h.css({ width: w + 'px', minWidth: w + 'px' });
+			}).on('mouseup.colgrip', function() {
+				$g.removeClass('on');
+				$(document).off('.colgrip');
+			});
+		});
+	});
 </script>

@@ -30,14 +30,43 @@ class Finalize_incoming_model extends BF_Model
             SELECT c.*, IFNULL(NULLIF(d.nm_alias, ''), d.nm_barang) AS nm_material, d.nm_barang, d.cost_book,
                    d.total_inventory AS mat_total_inv, d.qty_packing_list, g.nama_gudang,
                    p.id_dt_po, p.width AS po_width, p.panjang AS po_panjang,
-                   m.thickness, m.id_bentuk
+                   m.thickness, m.id_bentuk, m.density, cu.name_customer
             FROM tr_ros_coil c
+            LEFT JOIN master_customers cu ON cu.id_customer = c.id_customer
             LEFT JOIN tr_ros_detail d ON d.no_ros = c.no_ros AND d.id_po_detail = c.id_po_detail
             LEFT JOIN ms_gudang g ON g.id_gudang = c.id_gudang
             LEFT JOIN dt_trans_po p ON p.id = c.id_po_detail
             LEFT JOIN ms_inventory_category3 m ON m.id_category3 = c.id_material
             WHERE c.no_ros = ?
             ORDER BY c.pack_no, c.id", [$no_ros])->result_array();
+    }
+
+    /**
+     * Konversi Sheet (mockup sheetSpec/sheetHit): kg per lembar = tebal x lebar x panjang (mm) x density / 1.000.000.
+     * Hasil: null bila bukan Sheet atau dimensi tidak lengkap; selain itu [kg, hitung, tol].
+     */
+    public static function sheet_hitung($c)
+    {
+        if (($c['id_bentuk'] ?? '') !== 'B2000002') {
+            return null;
+        }
+        $th = (float) $c['thickness'];
+        $w  = (float) $c['po_width'];
+        $l  = (float) $c['po_panjang'];
+        $d  = (float) ($c['density'] ?? 0) ?: 7.85;
+        if ($th <= 0 || $w <= 0 || $l <= 0) {
+            return null;
+        }
+        $kg = $th * $w * $l * $d / 1000000;
+        $h  = (float) $c['net_weight'] / $kg;
+        return ['kg' => $kg, 'hitung' => $h, 'bulat' => (int) round($h), 'tol' => max(1, round($h) * 0.01)];
+    }
+
+    /** Qty Sheet di luar toleransi (1 lembar atau 1%, mana yang lebih besar). */
+    public static function sheet_luar($c)
+    {
+        $s = self::sheet_hitung($c);
+        return $s && (int) $c['qty_sheet'] > 0 && abs((int) $c['qty_sheet'] - $s['bulat']) > $s['tol'];
     }
 
     /** Ringkasan per pack (sama dengan incoming_from_ros). */
@@ -159,7 +188,16 @@ class Finalize_incoming_model extends BF_Model
                 $coils[$i]['status_qc'] = $qc_in[$c['id']] === 'NG' ? 'NG' : 'OK';
             }
             if (empty($c['id_gudang'])) {
-                return ['ok' => false, 'msg' => 'Coil ' . $c['coil_no'] . ' belum punya gudang tujuan. Kembalikan ke Incoming (Revisi).'];
+                return ['ok' => false, 'msg' => 'Pack ' . $c['pack_no'] . ' belum dipilih gudang tujuannya.'];
+            }
+            if (trim((string) ($c['lot_no'] ?? '')) === '') {
+                return ['ok' => false, 'msg' => 'Nomor Lot pack ' . $c['pack_no'] . ' belum diisi.'];
+            }
+            if (self::sheet_hitung($c) && (int) $c['qty_sheet'] <= 0) {
+                return ['ok' => false, 'msg' => 'Qty Sheet diterima wajib diisi untuk palet ' . $c['pack_no'] . ' / ' . $c['coil_no'] . '.'];
+            }
+            if (self::sheet_luar($c) && trim((string) $c['sheet_note']) === '') {
+                return ['ok' => false, 'msg' => 'Qty Sheet palet ' . $c['pack_no'] . ' / ' . $c['coil_no'] . ' di luar toleransi: alasan wajib diisi.'];
             }
             if (empty($c['id_dt_po'])) {
                 return ['ok' => false, 'msg' => 'Detail PO untuk coil ' . $c['coil_no'] . ' tidak ditemukan (dt_trans_po).'];
@@ -175,11 +213,13 @@ class Finalize_incoming_model extends BF_Model
             $k = $c['id_po_detail'];
             if (!isset($per_mat[$k])) {
                 $per_mat[$k] = ['id_po_detail' => $k, 'id_dt_po' => $c['id_dt_po'], 'id_material' => $c['id_material'],
-                    'nm_material' => $c['nm_barang'], 'nw' => 0, 'nw_ok' => 0, 'nilai' => 0];
+                    'nm_material' => $c['nm_barang'], 'nw' => 0, 'nw_ok' => 0, 'nilai' => 0, 'nilai_fg' => 0];
             }
             $per_mat[$k]['nw'] += (float) $c['net_weight'];
             $per_mat[$k]['nw_ok'] += $c['status_qc'] === 'OK' ? (float) $c['net_weight'] : 0;
             $per_mat[$k]['nilai'] += $c['nilai'];
+            // Nilai yang masuk Gudang Finish Good (id 3), dipakai jurnal JV003 (Inventory Finish Good)
+            $per_mat[$k]['nilai_fg'] += ($c['status_qc'] !== 'NG' && (int) $c['id_gudang'] === 3) ? $c['nilai'] : 0;
             $total += $c['nilai'];
         }
         return ['ok' => true, 'msg' => '', 'coils' => $coils, 'per_mat' => array_values($per_mat), 'total' => round($total, 2)];
@@ -195,6 +235,7 @@ class Finalize_incoming_model extends BF_Model
         $id_data = $nomor['id_data'];
         $no_inc  = $nomor['id_incoming'];
 
+        $lokal = ($ros['tipe_po'] ?? 'Import') === 'Lokal';
         // Gudang header = gudang dengan berat terbanyak
         $by_g = [];
         foreach ($prep['coils'] as $c) {
@@ -208,12 +249,12 @@ class Finalize_incoming_model extends BF_Model
             'id_suplier'       => $ros['id_supplier'],
             'id_gudang'        => (string) key($by_g),
             'no_invoice'       => '',
-            'pib'              => (string) $ros['no_pengajuan_pib'],
-            'keterangan'       => mb_substr('Finalize Incoming ROS ' . $ros['id'], 0, 255),
+            'pib'              => $lokal ? '' : (string) $ros['no_pengajuan_pib'],
+            'keterangan'       => mb_substr('Incoming ROS ' . $ros['id'] . ($lokal ? ' (PO Lokal)' : ''), 0, 255),
             'tanggal'          => $tgl,
             'pic'              => mb_substr((string) $nm_user, 0, 255),
             'created_date'     => $now,
-            'kurs'             => (float) $ros['kurs_pib'],
+            'kurs'             => $lokal ? 1 : (float) $ros['kurs_pib'],
             'incoming_idr'     => $prep['total'],
             'inventory_idr'    => $prep['total'],
             'sj_supplier'      => mb_substr((string) $ros['awb_bl_number'], 0, 100),
@@ -233,7 +274,8 @@ class Finalize_incoming_model extends BF_Model
         $stok = [];
         foreach ($prep['coils'] as $c) {
             $nw     = round((float) $c['net_weight'], 2);
-            $lot    = $c['internal_code'] ?: $c['coil_no'];
+            $lot    = trim((string) ($c['lot_no'] ?? '')) ?: ($c['internal_code'] ?: $c['coil_no']);
+            $qs     = self::sheet_hitung($c) ? (int) $c['qty_sheet'] : 0;
             $ng     = $c['status_qc'] === 'NG';
             $gudang = $ng ? self::GUDANG_NCR : (int) $c['id_gudang'];
             $dt_inc[] = [
@@ -257,7 +299,7 @@ class Finalize_incoming_model extends BF_Model
                 'actual_berat'       => $nw,
                 'selisih'            => 0,
                 'thickness'          => (float) $c['thickness'],
-                'qty_sheet'          => 0,
+                'qty_sheet'          => $qs,
             ];
             $stok[] = [
                 'id_category3' => $c['id_material'],
@@ -276,7 +318,7 @@ class Finalize_incoming_model extends BF_Model
                 'created_on'   => $now,
                 'no_po'        => $c['id_dt_po'],
                 'id_incoming'  => $id_data,
-                'keterangan'   => mb_substr('ROS ' . $ros['id'] . ($ng ? ' - QC NG (tujuan awal: ' . $c['nama_gudang'] . ')' : ''), 0, 255),
+                'keterangan'   => mb_substr('ROS ' . $ros['id'] . ' pack ' . $c['pack_no'] . ($ng ? ' - QC NG (tujuan awal: ' . $c['nama_gudang'] . ')' : '') . ($c['sheet_note'] ? ' - ' . $c['sheet_note'] : ''), 0, 255),
                 'id_roll'      => $c['coil_no'],
                 'panjang'      => (float) $c['length_m'],
                 'actual_berat' => $nw,
@@ -284,7 +326,8 @@ class Finalize_incoming_model extends BF_Model
                 'sisa_spk'     => $nw,
                 'no_surat'     => 'INCOMING',
                 'costbook'     => round((float) $c['cost_book'], 2),
-                'qty_sheet'    => 0,
+                'qty_sheet'    => $qs,
+                'customer'     => $c['id_customer'] ?: null,
             ];
         }
 
@@ -314,8 +357,10 @@ class Finalize_incoming_model extends BF_Model
         }
         $this->db->update_batch('tr_ros_coil', $qc, 'id');
 
-        $this->db->where(['id' => $ros['id'], 'status_incoming' => 'submitted'])->update('tr_ros', [
+        $this->db->where('id', $ros['id'])->where_in('status_incoming', ['open', 'saved', 'submitted'])->update('tr_ros', [
             'status_incoming'    => 'closed',
+            'submitted_by'       => $user,
+            'submitted_date'     => $now,
             'tgl_incoming'       => $tgl,
             'id_data_incoming'   => $id_data,
             'no_incoming'        => $no_inc,
@@ -329,10 +374,10 @@ class Finalize_incoming_model extends BF_Model
 
         if ($this->db->trans_status() === false || $ubah !== 1) {
             $this->db->trans_rollback();
-            return [false, 'Finalize gagal disimpan (status ROS mungkin sudah berubah).'];
+            return [false, 'Incoming gagal disimpan (status ROS mungkin sudah berubah).'];
         }
         $this->db->trans_commit();
-        return [true, 'Finalize Incoming berhasil. Kode incoming ' . $no_inc . '.'];
+        return [true, 'Incoming berhasil. Kode incoming ' . $no_inc . '.'];
     }
 
     /** Penambahan stok per gudang (untuk tampilan hasil). */

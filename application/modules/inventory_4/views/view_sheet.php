@@ -30,8 +30,6 @@ $num = function ($x) {
 					<dd><?= html_escape($r->hardness !== '' && $r->hardness !== '0' && $r->hardness !== null ? $r->hardness : '-') ?></dd>
 					<dt>Nama Material</dt>
 					<dd><?= html_escape($r->nama) ?></dd>
-					<dt>Alias Name</dt>
-					<dd><?= html_escape(isset($r->nm_alias) && $r->nm_alias !== '' && $r->nm_alias !== null ? $r->nm_alias : '-') ?></dd>
 					<dt>HS Code</dt>
 					<dd><?php $hs = isset($results['hs_info']) ? $results['hs_info'] : null; ?><?= $hs ? html_escape($hs->local_code . ' - ' . $hs->description) . '<br><small class="text-muted">BM ' . ($hs->bm_persen === null ? '0% (belum ada BM With SKA)' : html_escape(rtrim(rtrim(number_format((float) $hs->bm_persen, 2, '.', ''), '0'), '.')) . '%') . ' untuk ROS</small>' : '<span class="text-orange">Belum dipilih (BM di ROS = 0%)</span>' ?></dd>
 				</dl>

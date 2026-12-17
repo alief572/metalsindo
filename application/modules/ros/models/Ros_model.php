@@ -37,14 +37,38 @@ class Ros_model extends BF_Model
 
     /* --------------------------------------------------------------- master */
 
-    public function list_supplier_import()
+    /**
+     * Supplier untuk ROS: punya PO Material Import ATAU Lokal yang Approved
+     * (keputusan 11 Des 2026: PO Lokal juga lewat ROS, hanya upload packing list).
+     * $keep: supplier ROS yang sedang diedit tetap ikut.
+     */
+    public function list_supplier_import($keep = '')
     {
-        return $this->db->select('id_suplier, name_suplier')
-            ->from('master_supplier')
-            ->where('deleted', 0)
-            ->where('suplier_location', 'international')
-            ->order_by('name_suplier', 'ASC')
-            ->get()->result();
+        $this->db->select('s.id_suplier, s.name_suplier')
+            ->from('master_supplier s')
+            ->where('s.deleted', 0)
+            ->group_start()
+                ->where("s.id_suplier IN (SELECT id_suplier FROM tr_purchase_order WHERE status = '2' AND loi IN ('Import','Lokal'))", null, false);
+        if ($keep !== '') {
+            $this->db->or_where('s.id_suplier', $keep);
+        }
+        return $this->db->group_end()->order_by('s.name_suplier', 'ASC')->get()->result();
+    }
+
+    /** PO Lokal? ($po = baris tr_purchase_order atau tr_ros yang punya tipe_po). */
+    public function is_lokal($row)
+    {
+        if (!$row) {
+            return false;
+        }
+        if (isset($row['tipe_po']) && $row['tipe_po'] !== '') {
+            return $row['tipe_po'] === 'Lokal';
+        }
+        if (isset($row['loi'])) {
+            return $row['loi'] === 'Lokal';
+        }
+        $po = isset($row['no_po']) ? $this->get_po($row['no_po']) : null;
+        return $po && $po['loi'] === 'Lokal';
     }
 
     /** Tarif forwarding Rp/Kg dari Master Forwarding Cost; 0 bila belum diisi. */
@@ -92,10 +116,10 @@ class Ros_model extends BF_Model
      */
     public function list_po_import($id_supplier, $keep_no_surat = '', $no_ros = '')
     {
-        $pos = $this->db->select('no_po, no_surat, matauang, tanggal')
+        $pos = $this->db->select('no_po, no_surat, matauang, tanggal, loi')
             ->from('tr_purchase_order')
             ->where('id_suplier', $id_supplier)
-            ->where('loi', 'Import')
+            ->where_in('loi', ['Import', 'Lokal'])
             ->where('status', '2')
             ->order_by('no_surat', 'DESC')
             ->get()->result_array();
@@ -133,7 +157,7 @@ class Ros_model extends BF_Model
 
         $rows = $this->db->query("
             SELECT a.id, a.idmaterial, a.namamaterial, a.width, a.totalwidth, a.hargasatuan, a.close_po,
-                   $alias_col AS nm_alias, c.nama AS nama_material,
+                   $alias_col AS nm_alias, c.nama AS nama_material, c.id_bentuk, c.total_weight AS berat_sheet,
                    IFNULL((SELECT SUM(d.qty_packing_list) FROM tr_ros_detail d
                            WHERE d.id_po_detail = a.id AND d.no_ros <> " . $this->db->escape((string) $no_ros) . "), 0) AS used_kg,
                    (SELECT COUNT(*) FROM tr_ros_detail d2
@@ -155,6 +179,8 @@ class Ros_model extends BF_Model
                 'id_material'  => $r['idmaterial'],
                 'nm_barang'    => $r['namamaterial'],
                 'nm_alias'     => $r['nm_alias'] ?: '',
+                'id_bentuk'    => (string) $r['id_bentuk'],
+                'berat_sheet'  => (float) $r['berat_sheet'],
                 'width'        => (float) $r['width'],
                 'po_kg'        => $po_kg,
                 'used_kg'      => (float) $r['used_kg'],
@@ -170,31 +196,44 @@ class Ros_model extends BF_Model
     }
 
     /**
-     * Status DP PO: term uang muka = tr_top_po group_top 76; dianggap dibayar bila ada tr_invoice_po tipe DP status paid.
+     * Status DP PO. Term Uang Muka = tr_top_po group_top 76 (boleh lebih dari satu baris, keputusan 15 Des 2026).
+     * DP harus LUNAS: setiap termin DP punya invoice DP berstatus paid (status paid baru diberikan
+     * setelah seluruh cicilan dibayar, lihat purchase_order_payment). Nilai = jumlah semua termin;
+     * kurs = rata-rata tertimbang kurs invoice DP (untuk jurnal ROS / selisih kurs).
      */
     public function dp_status($no_surat)
     {
         $po = $this->get_po($no_surat);
-        $res = ['ada_dp' => false, 'persen' => 0, 'nilai' => 0, 'dibayar' => true, 'invoice' => '', 'kurs' => 0];
+        $res = ['ada_dp' => false, 'persen' => 0, 'nilai' => 0, 'dibayar' => true, 'invoice' => '', 'kurs' => 0, 'belum' => []];
         if (!$po) {
             return $res;
         }
-        $top = $this->db->get_where('tr_top_po', ['no_po' => $po['no_po'], 'group_top' => '76'])->row_array();
-        if (!$top) {
+        $tops = $this->db->order_by('id', 'asc')->get_where('tr_top_po', ['no_po' => $po['no_po'], 'group_top' => '76'])->result_array();
+        if (!$tops) {
             return $res;
         }
         $res['ada_dp'] = true;
-        $res['persen'] = (float) $top['progress'];
-        $res['nilai']  = (float) $top['nilai'];
-        $inv = $this->db->select('id, status, kurs')
-            ->from('tr_invoice_po')
-            ->where('id_top', $top['id'])
-            ->where('tipe', 'DP')
-            ->where('status', 'paid')
-            ->get()->row_array();
-        $res['dibayar'] = !empty($inv);
-        $res['invoice'] = $inv ? $inv['id'] : '';
-        $res['kurs']    = $inv ? (float) $inv['kurs'] : 0;
+        $inv_ids = [];
+        $kurs_x_nilai = 0;
+        foreach ($tops as $i => $top) {
+            $res['persen'] += (float) $top['progress'];
+            $res['nilai']  += (float) $top['nilai'];
+            $inv = $this->db->select('id, status, kurs')
+                ->from('tr_invoice_po')
+                ->where('id_top', $top['id'])
+                ->where('tipe', 'DP')
+                ->where('status', 'paid')
+                ->get()->row_array();
+            if (!$inv) {
+                $res['dibayar'] = false;
+                $res['belum'][] = 'DP ' . ($i + 1) . ' (' . number_format((float) $top['progress'], 2) . '%)';
+                continue;
+            }
+            $inv_ids[] = $inv['id'];
+            $kurs_x_nilai += (float) $inv['kurs'] * (float) $top['nilai'];
+        }
+        $res['invoice'] = implode(', ', $inv_ids);
+        $res['kurs']    = $res['nilai'] > 0 ? $kurs_x_nilai / $res['nilai'] : 0;
         return $res;
     }
 
@@ -235,15 +274,24 @@ class Ros_model extends BF_Model
         foreach (array_keys($this->fc_items) as $k) {
             $fc[$k] = (float) ($ros[$k] ?? 0);
         }
-        $hasil = $this->hitung([
-            'kurs_pib'       => (float) $ros['kurs_pib'],
-            'cost_ls'        => (float) $ros['cost_ls'],
-            'ppn_ls'         => (float) $ros['ppn_ls'],
-            'pph_ls'         => (float) $ros['pph_ls'],
-            'cost_insurance' => (float) $ros['cost_insurance'],
-            'fwd_rate'       => $this->fwd_rate('import'),
-            'fc'             => $fc,
-        ], $mats, $others);
+        if ($this->is_lokal($ros)) {
+            // Lokal: harga PO sudah Rupiah; tanpa BM, LS, Insurance, Others, Forwarding (JV002 tidak punya akun biaya).
+            foreach ($mats as $i => $m) {
+                $mats[$i]['bm_persen'] = 0;
+                $mats[$i]['ls_yn'] = 'N';
+            }
+            $hasil = $this->hitung(['kurs_pib' => 1, 'cost_ls' => 0, 'ppn_ls' => 0, 'pph_ls' => 0, 'cost_insurance' => 0, 'fwd_rate' => 0, 'fc' => []], $mats, []);
+        } else {
+            $hasil = $this->hitung([
+                'kurs_pib'       => (float) $ros['kurs_pib'],
+                'cost_ls'        => (float) $ros['cost_ls'],
+                'ppn_ls'         => (float) $ros['ppn_ls'],
+                'pph_ls'         => (float) $ros['pph_ls'],
+                'cost_insurance' => (float) $ros['cost_insurance'],
+                'fwd_rate'       => $this->fwd_rate('import'),
+                'fc'             => $fc,
+            ], $mats, $others);
+        }
         $hasil['ros'] = $ros;
         $hasil['err'] = $err;
         return $hasil;
@@ -424,12 +472,14 @@ class Ros_model extends BF_Model
                 $map_inc = ['open' => 'Open', 'saved' => 'Saved (Draft)', 'submitted' => 'Submitted', 'closed' => 'Closed'];
                 $status = '<span class="label label-success">Closed</span>'
                     . '<br><small>Incoming: ' . ($map_inc[$r['status_incoming'] ?? ''] ?? '-') . '</small>'
-                    . '<br><small>Payment: ' . (($r['status_payment'] ?? '') === 'close' ? 'Close' : (($r['status_payment'] ?? '') === 'proses_payment' ? 'Proses Payment' : '-')) . '</small>';
+                    . ($lok ? '' : '<br><small>Payment: ' . (($r['status_payment'] ?? '') === 'close' ? 'Close' : (($r['status_payment'] ?? '') === 'proses_payment' ? 'Proses Payment' : '-')) . '</small>');
             }
 
+            $lok = (($r['tipe_po'] ?? '') === 'Lokal');
             $data[] = [
                 '<div class="text-center">' . $no . '</div>',
-                '<b style="white-space:nowrap">' . htmlspecialchars($r['id']) . '</b>',
+                '<b style="white-space:nowrap">' . htmlspecialchars($r['id']) . '</b>'
+                    . '<br>' . ($lok ? '<span class="label label-default">Lokal</span>' : '<span class="label label-primary">Import</span>'),
                 '<span style="white-space:nowrap">' . htmlspecialchars($r['no_po']) . '</span>',
                 htmlspecialchars((string) $r['nm_supplier']),
                 htmlspecialchars((string) $r['no_pengajuan_pib']),
@@ -473,6 +523,9 @@ class Ros_model extends BF_Model
      */
     public function komponen_bayar($ros)
     {
+        if ($this->is_lokal($ros)) {
+            return []; // Lokal: tidak ada biaya PIB yang dibayar lewat ROS
+        }
         $coa_transit = $this->coa_tpl('JV006', 1);
         $out = [];
 

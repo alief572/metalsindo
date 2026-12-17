@@ -644,9 +644,17 @@ class Request_payment extends Admin_Controller
 		if ($Data['tipe'] == 'direct_payment') {
 			$header 	= $this->db->get_where('request_payment', ['no_doc' => $Data['no_doc'], 'tipe' => $Data['tipe']])->row_array();
 		}
-				if ($Data['tipe'] == 'po') {
-			// Request payment dari Receive Invoice: kolom ids tidak dipakai, cukup no_doc + tipe
-			$header 	= $this->db->get_where('request_payment', ['no_doc' => $Data['no_doc'], 'tipe' => $Data['tipe']])->row_array();
+		$id_req_po = null;
+		if ($Data['tipe'] == 'po') {
+			// Request payment dari Receive Invoice: kolom ids tidak dipakai. Pembayaran parsial (15 Des 2026):
+			// satu invoice bisa punya beberapa request; yang disetujui adalah pengajuan yang sedang berjalan.
+			$this->load->model('purchase_order_payment/Purchase_order_payment_model', 'pop_model');
+			$header 	= $this->pop_model->req_aktif($Data['no_doc']);
+			if (empty($header)) {
+				echo json_encode(['save' => false, 'pesan' => 'Tidak ada pengajuan berjalan untuk invoice ini.']);
+				return;
+			}
+			$id_req_po = $header['id'];
 		}
 		// $Id 		= $this->_getIdPayment(str_replace('/', '-', $Data['date']));
 
@@ -908,6 +916,9 @@ class Request_payment extends Admin_Controller
 		$this->db->trans_begin();
 
 		if (($header)) {
+			if ($id_req_po) {
+				$header['id_request'] = $id_req_po;
+			}
 			$header['id'] = $Id;
 			$header['approved_by'] = $this->auth->user_name();
 			$header['approved_on'] = date("Y-m-d h:i:s");
@@ -1058,14 +1069,11 @@ class Request_payment extends Admin_Controller
 			if ($Data['tipe'] == 'po') {
 				$this->db->insert_batch('payment_approve_details', $ArrDetail);
 
-				// Request payment selesai di Management (hilang dari daftar Management)
-				$this->db->update('request_payment', ['status' => '2'], ['no_doc' => $Data['no_doc'], 'tipe' => 'po']);
+				// Request payment selesai di Management (hilang dari daftar Management): hanya pengajuan yang disetujui
+				$this->db->update('request_payment', ['status' => '2'], ['id' => $id_req_po]);
 
-				// Invoice: menunggu pembayaran
-				$this->db->update('tr_invoice_po', ['status' => 'waiting_payment'], [
-					'id' => $Data['no_doc'],
-					'status' => 'waiting_management'
-				]);
+				// Invoice: menunggu pembayaran (dihitung ulang dari pengajuan / pembayaran)
+				$this->pop_model->refresh_status($Data['no_doc']);
 			}
 		}
 
@@ -1103,13 +1111,15 @@ class Request_payment extends Admin_Controller
 
 					$this->db->update('tr_pengajuan_rutin_detail', ['sts_reject' => 0, 'sts_reject_manage' => 0], ['no_doc' => $post['no_doc'], 'id' => $item['id']]);
 				} else {
+					$this->db->where(['no_doc' => $post['no_doc'], 'app_checker' => null]);
+					if ($post['tipe'] == "po") {
+						// Pembayaran parsial: pengajuan lama yang ditolak Checker tidak ikut disetujui
+						$this->db->where('tipe', 'po')->where("COALESCE(sts_reject, '0') <> '1'", null, false);
+					}
 					$this->db->update('request_payment', [
 						'app_checker' => 1,
 						'app_checker_by' => $this->auth->user_id(),
 						'app_checker_date' => date('Y-m-d H:i:s')
-					], [
-						'no_doc' => $post['no_doc'],
-						'app_checker' => null
 					]);
 
 					if ($post['tipe'] == "transportasi") {
@@ -1124,12 +1134,9 @@ class Request_payment extends Admin_Controller
 						$this->db->update('tr_kasbon', ['sts_reject' => 0, 'sts_reject_manage' => 0], ['no_doc' => $post['no_doc']]);
 					}
 					if ($post['tipe'] == "po") {
-						// Invoice PO (Receive Invoice): lolos Checker -> menunggu Management.
-						// Hanya invoice yang masih waiting_checker yang diubah.
-						$this->db->update('tr_invoice_po', ['status' => 'waiting_management'], [
-							'id' => $post['no_doc'],
-							'status' => 'waiting_checker'
-						]);
+						// Invoice PO (Receive Invoice): lolos Checker -> menunggu Management (status dihitung ulang).
+						$this->load->model('purchase_order_payment/Purchase_order_payment_model', 'pop_model');
+						$this->pop_model->refresh_status($post['no_doc']);
 					}
 				}
 			}
@@ -1633,15 +1640,23 @@ class Request_payment extends Admin_Controller
 	private function _reject_invoice_po($post)
 	{
 		$alasan = trim((string) ($post['reject_reason'] ?? ''));
-		$req = $this->db->get_where('request_payment', ['no_doc' => $post['no_doc'], 'tipe' => 'po'])->row_array();
-		if (empty($req) || $alasan === '' || $req['status'] == '2') {
+		// Pembayaran parsial: yang ditolak adalah pengajuan yang sedang berjalan; riwayat lain tidak berubah
+		$this->load->model('purchase_order_payment/Purchase_order_payment_model', 'pop_model');
+		$req = $this->pop_model->req_aktif($post['no_doc']);
+		if (empty($req) || $alasan === '') {
 			return 0;
 		}
 		$kolom = ($post['tingkat_approval'] == '1') ? 'sts_reject' : 'sts_reject_manage';
+		$user  = $this->db->get_where('users', ['id_user' => $this->auth->user_id()])->row_array();
 
 		$this->db->trans_begin();
-		$this->db->update('request_payment', [$kolom => 1, 'reject_reason' => $alasan], ['id' => $req['id']]);
-		$this->db->update('tr_invoice_po', ['status' => 'rejected'], ['id' => $post['no_doc']]);
+		$this->db->update('request_payment', [
+			$kolom          => 1,
+			'reject_reason' => $alasan,
+			'reject_by'     => ($user['nm_lengkap'] ?? '') ?: $this->auth->user_name(),
+			'reject_date'   => date('Y-m-d H:i:s'),
+		], ['id' => $req['id']]);
+		$this->pop_model->refresh_status($post['no_doc']);
 		if ($this->db->trans_status() === false) {
 			$this->db->trans_rollback();
 			return 0;

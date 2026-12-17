@@ -231,6 +231,7 @@ foreach ($results['head'] as $head) {
 											<th width='7%'>Description</th>
 											<th hidden width='7%'>Width</th>
 											<th hidden width='7%'>Qty (Unit)</th>
+											<?php if (!empty($results['tipe_sheet'])) : ?><th width='7%'>Qty Sheet</th><?php endif; ?>
 											<th width='7%'>Total Weight</th>
 											<th width='7%'>Total Length</th>
 											<th hidden width='10%'>Rate LME</th>
@@ -248,6 +249,13 @@ foreach ($results['head'] as $head) {
 										$loop = 0;
 										foreach ($results['detail'] as $detail) {
 											$loop++;
+											// PO Sheet: kolom Qty Sheet (data lama tanpa nilai dihitung dari Total Weight / berat per lembar master).
+											$td_qs = '';
+											if (!empty($results['tipe_sheet'])) {
+												$ws_v = isset($results['berat_sheet'][$detail->idmaterial]) ? (float) $results['berat_sheet'][$detail->idmaterial] : 0;
+												$qs_v = (isset($detail->qty_sheet) && (float) $detail->qty_sheet > 0) ? (float) $detail->qty_sheet : ($ws_v > 0 ? round((float) $detail->totalwidth / $ws_v) : 0);
+												$td_qs = "<td><input readonly type='text' value='" . number_format($qs_v, 0) . "' class='form-control text-right input-sm'></td>";
+											}
 											echo "
 			<tr id='trmaterial_$loop'>
 				<td hidden><input readonly 	type='text' 	value='" . $detail->idpr . "'			class='form-control input-sm' id='dt_idpr_" . $loop . "' 		required name='dt[" . $loop . "][idpr]' ></td>
@@ -256,6 +264,7 @@ foreach ($results['head'] as $head) {
 				<td ><input		readonly  	type='text' 	value='" . $detail->description . "'	class='form-control input-sm' id='dt_description_" . $loop . "' 	required name='dt[" . $loop . "][description]' ></td>
 				<td hidden ><input		readonly  	type='text' 	value='" . number_format($detail->width, 2) . "'	class='form-control text-right input-sm' id='dt_width_" . $loop . "' 		required name='dt[" . $loop . "][width]'  ></td>
 				<td hidden ><input		readonly  	type='text' 	value='" . number_format($detail->qty, 2) . "'	class='form-control text-right input-sm' id='dt_qty_" . $loop . "' 			required name='dt[" . $loop . "][qty]'  ></td>
+				" . $td_qs . "
 				<td ><input		readonly  	type='text' 	value='" . number_format($detail->totalwidth, 2) . "'		class='form-control text-right input-sm' id='dt_totalwidth_" . $loop . "' 	required name='dt[" . $loop . "][totalwidth]'  ></td>
 				<td ><input		readonly  	type='text' 	value='" . number_format($detail->panjang, 2) . "'		class='form-control text-right input-sm' id='dt_panjang_" . $loop . "' 	required name='dt[" . $loop . "][panjang]'  ></td>
 				<td	><input		readonly  	type='text' 	value='" . number_format($detail->hargasatuan, 2) . "'	class='form-control text-right input-sm' id='dt_hargasatuan_" . $loop . "' 	required name='dt[" . $loop . "][hargasatuan]' ></td>
@@ -318,6 +327,36 @@ foreach ($results['head'] as $head) {
 									</div>
 								</div>
 							</div>
+						</div>
+						<div class="col-sm-12">
+							<h4>Term of Payment (TOP)</h4>
+							<?php if (empty($results['list_top'])) : ?>
+								<small>TOP belum diisi (data lama).</small>
+							<?php else : ?>
+								<table class="table table-bordered">
+									<thead class="bg-blue">
+										<tr>
+											<th>Group TOP</th>
+											<th>Tipe TOP</th>
+											<th class="text-right">Progress (%)</th>
+											<th class="text-right">Value</th>
+											<th>Keterangan</th>
+										</tr>
+									</thead>
+									<tbody>
+										<?php $tipe_nm = array('1' => 'CBD', '2' => '2 Minggu', '3' => '30 Hari', '4' => '45 Hari', '5' => '60 Hari');
+										foreach ($results['list_top'] as $t) : ?>
+											<tr>
+												<td><?= html_escape(strtoupper((string) $t->nama_group)) ?></td>
+												<td><?= html_escape(isset($tipe_nm[$t->tipe_top]) ? $tipe_nm[$t->tipe_top] : ($t->tipe_top ?: '-')) ?></td>
+												<td class="text-right"><?= number_format((float) $t->progress, 2) ?></td>
+												<td class="text-right"><?= number_format((float) $t->nilai, 2) ?></td>
+												<td><?= html_escape((string) ($t->keterangan ?: '-')) ?></td>
+											</tr>
+										<?php endforeach; ?>
+									</tbody>
+								</table>
+							<?php endif; ?>
 						</div>
 					</div>
 				</div>

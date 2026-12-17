@@ -138,7 +138,7 @@ foreach ($results['header'] as $header) {
 						<tr>
 							<td><?= $numb; ?></td>
 							<td><?= $record->nama_category3 . '|' . $record->maker ?></td>
-							<td>Rp. <?= number_format($record->harga_penawaran_cust, 2) ?></td>
+							<td>Rp. <?= number_format($record->harga_penawaran_cust, 2) ?><?= !empty($record->di_bawah_pl) ? ' <span class="label label-warning" title="Di bawah Pricelist; ikut Approval Direktur">di bawah Pricelist</span>' : '' ?></td>
 							<td style="padding-left:20px">
 								<?php if ($ENABLE_VIEW) : ?>
 									<a class="btn btn-primary btn-sm view" href="javascript:void(0)" title="View" data-id_child_penawaran="<?= $record->id_child_penawaran ?>"><i class="fa fa-eye"></i>
@@ -161,9 +161,52 @@ foreach ($results['header'] as $header) {
 				}  ?>
 			</tbody>
 		</table>
+		<?php $dk = $results['diskon']; $stl = ['DIAJUKAN' => 'warning', 'DISETUJUI' => 'success', 'DITOLAK' => 'danger']; ?>
+		<div class="panel panel-default" id="pnlDiskon"><div class="panel-heading"><b>Diskon dan Approval Direktur</b></div><div class="panel-body">
+			<div class="row">
+				<div class="col-sm-3"><label>Total Quotation (Rp)</label><input type="text" class="form-control" id="dkTot" readonly value="<?= number_format($dk['tot'], 0) ?>"></div>
+				<div class="col-sm-3"><label>Diskon <select id="dkMode" style="height:22px"><option value="pct"<?= $dk['mode'] === 'pct' ? ' selected' : '' ?>>%</option><option value="rp"<?= $dk['mode'] === 'rp' ? ' selected' : '' ?>>Rp</option></select></label>
+					<input type="text" class="form-control" id="dkVal" value="<?= $dk['mode'] === 'rp' ? $dk['rp'] : $dk['pct'] ?>"<?= $ENABLE_MANAGE ? '' : ' readonly' ?>></div>
+				<div class="col-sm-3"><label>Diskon (%) / (Rp)</label><input type="text" class="form-control" id="dkConv" readonly></div>
+				<div class="col-sm-3"><label>Total Setelah Diskon (Rp)</label><input type="text" class="form-control" id="dkNet" readonly></div>
+			</div>
+			<div id="dkInfo" style="margin-top:10px"></div>
+			<?php if ($ENABLE_MANAGE) : ?><button type="button" class="btn btn-default btn-sm" id="dkSave">Simpan Diskon</button> <button type="button" class="btn btn-primary btn-sm" id="dkAju" style="display:none"><i class="fa fa-send"></i> Ajukan Approval Direktur</button><?php endif; ?>
+		</div></div>
 	</div>
 	<!-- /.box-body -->
 </div>
+<script>
+	$(function () {
+		var NO = <?= json_encode($header->no_penawaran) ?>, ST = <?= json_encode($stl) ?>;
+		function fmt(n, d) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+		function show(s) {
+			$('#dkTot').val(fmt(s.tot, 0)); $('#dkConv').val(s.mode === 'pct' ? 'Rp ' + fmt(s.rp, 0) : fmt(s.pct, 2) + ' %'); $('#dkNet').val(fmt(s.net, 0));
+			var m = [];
+			if (s.pct > 5) { m.push('diskon ' + fmt(s.pct, 2) + '% (lebih dari 5%)'); }
+			if (s.below > 0) { m.push(s.below + ' item di bawah Pricelist'); }
+			var h = s.need ? '<div class="alert alert-warning">Memerlukan <b>Approval Direktur</b>: ' + m.join(' dan ') + '.</div>' : '<div class="alert alert-success">Tidak memerlukan approval (diskon sampai dengan 5% dan tidak ada item di bawah Pricelist).</div>';
+			if (s.status) { h += '<p>Status approval Direktur: <span class="label label-' + (ST[s.status] || 'default') + '">' + s.status + '</span> ' + (s.cat ? '- ' + $('<div>').text(s.cat).html() : '') + '</p>'; }
+			if (s.status === 'DITOLAK') { h += '<p class="text-danger">Ditolak Direktur: ubah item atau diskon, lalu ajukan kembali.</p>'; }
+			$('#dkInfo').html(h);
+			$('#dkAju').toggle(s.need && s.status !== 'DIAJUKAN' && s.status !== 'DISETUJUI');
+		}
+		/* pemisah ribuan untuk diskon Rp; mode % dibiarkan apa adanya */
+		function sep() {
+			var el = $('#dkVal'), v = el.val();
+			if ($('#dkMode').val() !== 'rp') { el.val(v.replace(/,/g, '')); return; }
+			v = v.replace(/[^0-9]/g, ''); el.val(v ? Number(v).toLocaleString('en-US') : '');
+		}
+		$('#dkVal').on('input', sep); $('#dkMode').on('change', sep); sep();
+		show(<?= json_encode($dk) ?>);
+		$('#dkSave').on('click', function () { $.post(siteurl + 'penawaran/simpan_diskon', { no_penawaran: NO, mode: $('#dkMode').val(), nilai: $('#dkVal').val() }, show, 'json'); });
+		$('#dkAju').on('click', function () {
+			if (!confirm('Penawaran akan diajukan ke Direktur untuk approval diskon. Lanjutkan?')) { return; }
+			$.post(siteurl + 'penawaran/simpan_diskon', { no_penawaran: NO, mode: $('#dkMode').val(), nilai: $('#dkVal').val() }, function () {
+				$.post(siteurl + 'penawaran/ajukan_direktur', { no_penawaran: NO }, function (r) { alert(r.pesan); location.reload(); }, 'json'); }, 'json');
+		});
+	});
+</script>
 
 <!-- awal untuk modal dialog -->
 <!-- Modal -->

@@ -382,4 +382,38 @@ class Pr_model extends BF_Model
 		$this->db->where('a.no_pr', $no_pr);
 		return $this->db->get()->result();
 	}
+
+	// ---- Form PR: pilih Bentuk dulu, lalu Material (15 Des 2026, sama dengan mockup) ----
+	public function opsi_bentuk($selected = '')
+	{
+		$html = "<option value=''>Pilih</option>";
+		foreach ($this->db->query("SELECT id_bentuk, nm_bentuk FROM ms_bentuk ORDER BY nm_bentuk")->result() as $b) {
+			$sel = ($b->id_bentuk == $selected) ? ' selected' : '';
+			$html .= "<option value='" . $b->id_bentuk . "' data-nm='" . htmlspecialchars($b->nm_bentuk, ENT_QUOTES) . "'" . $sel . ">" . htmlspecialchars($b->nm_bentuk) . "</option>";
+		}
+		return $html;
+	}
+
+	public function opsi_material($id_bentuk, $selected = '')
+	{
+		if ($id_bentuk == '') {
+			return "<option value=''>Pilih Bentuk terlebih dahulu</option>";
+		}
+		// dimensi tebal per bentuk (id_dimensi)
+		$dim = ['B2000001' => 22, 'B2000002' => 25, 'B2000003' => 30, 'B2000004' => 8, 'B2000005' => 11, 'B2000006' => 13, 'B2000007' => 15, 'B2000009' => 19];
+		$id_dim = isset($dim[$id_bentuk]) ? (int) $dim[$id_bentuk] : 0;
+		$rows = $this->db->query("SELECT a.id_category3, a.nama, a.maker, a.hardness, b.nama AS alloy,
+			(SELECT d.nilai_dimensi FROM child_inven_dimensi d WHERE d.id_category3 = a.id_category3 AND d.id_dimensi = ? LIMIT 1) AS tebal
+			FROM ms_inventory_category3 a
+			JOIN ms_inventory_category2 b ON a.id_category2 = b.id_category2
+			WHERE a.deleted = '0' AND a.id_bentuk = ?
+			ORDER BY a.id_category3", [$id_dim, $id_bentuk])->result();
+		$html = "<option value=''>Pilih</option>";
+		foreach ($rows as $m) {
+			$sel = ($m->id_category3 == $selected) ? ' selected' : '';
+			$label = trim($m->alloy . ' ' . $m->nama . ' ' . $m->hardness . ' ' . $m->tebal) . ' - ' . $m->maker;
+			$html .= "<option value='" . $m->id_category3 . "'" . $sel . ">" . htmlspecialchars($m->id_category3 . ' | ' . $label) . "</option>";
+		}
+		return $html;
+	}
 }

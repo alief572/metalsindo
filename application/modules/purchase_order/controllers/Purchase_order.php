@@ -87,7 +87,7 @@ class Purchase_order extends Admin_Controller
 
 	public function add_top_po()
 	{
-		$get_top_group = $this->db->get_where('list_help', ['group_by' => 'top', 'sts' => 'Y'])->result();
+		$get_top_group = $this->Pr_model->top_groups();
 
 		$list_top_group = '';
 		foreach ($get_top_group as $item) {
@@ -120,6 +120,7 @@ class Purchase_order extends Admin_Controller
 			'mata_uang' => $mata_uang,
 			'matauang' => $matauang,
 		];
+		$data['list_group_top'] = $this->Pr_model->top_groups();
 		$this->template->set('results', $data);
 		$this->template->title('Purchase Order');
 		$this->template->render('Add_sheet');
@@ -152,7 +153,8 @@ class Purchase_order extends Admin_Controller
 			'mata_uang' => $mata_uang,
 			'matauang' => $matauang,
 			'list_top' => $this->db->order_by('id', 'asc')->get_where('tr_top_po', ['no_po' => $id])->result(),
-			'list_group_top' => $this->db->get_where('list_help', ['group_by' => 'top', 'sts' => 'Y'])->result(),
+			'list_group_top' => $this->Pr_model->top_groups(),
+			'pr_terpilih' => $this->Pr_model->get_pr_terpilih($id),
 		];
 		$this->template->set('results', $data);
 		$this->template->title('Purchase Order');
@@ -185,6 +187,10 @@ class Purchase_order extends Admin_Controller
 			'karyawan' => $karyawan,
 			'mata_uang' => $mata_uang,
 			'matauang' => $matauang,
+			'list_top' => $this->db->order_by('id', 'asc')->get_where('tr_top_po', ['no_po' => $id])->result(),
+			'list_group_top' => $this->Pr_model->top_groups(),
+			'pr_terpilih' => $this->Pr_model->get_pr_terpilih($id),
+			'berat_sheet' => $this->Pr_model->berat_sheet_map(array_column($detail, 'idmaterial')),
 		];
 		$this->template->set('results', $data);
 		$this->template->title('Purchase Order');
@@ -231,6 +237,11 @@ class Purchase_order extends Admin_Controller
 			'karyawan' => $karyawan,
 			'mata_uang' => $mata_uang,
 			'matauang' => $matauang,
+			'berat_sheet' => $this->Pr_model->berat_sheet_map(array_map(function ($d) {
+				return $d->idmaterial;
+			}, $detail)),
+			'list_top' => $this->db->select('t.*, h.name AS nama_group')->from('tr_top_po t')
+				->join('list_help h', 'h.id = t.group_top', 'left')->where('t.no_po', $id)->order_by('t.id', 'asc')->get()->result(),
 			'tipe_sheet' => $tipe_sheet
 		];
 		$this->template->set('results', $data);
@@ -543,19 +554,33 @@ class Purchase_order extends Admin_Controller
 
 	function AddMaterial_Direct()
 	{
-		$no_pr		= $this->input->post('no_pr');
+		$no_pr		= (string) $this->input->post('no_pr');
 		$loi 		= $this->input->post('loi');
-		$material 	= $this->db->query("SELECT * FROM dt_trans_pr WHERE no_pr = '$no_pr'")->result_array();
-		$datemin 	= $this->db->query("SELECT MIN(tanggal) AS tanggal FROM dt_trans_pr WHERE no_pr = '$no_pr'")->result();
+		$id_suplier = (string) $this->input->post('id_suplier');
+		// Satu PO boleh beberapa PR: baris PR berikutnya mulai dari nomor 'start' agar id/name dt[n] tidak bentrok.
+		$start      = max(0, (int) $this->input->post('start'));
 		$id_bentuk = (isset($_POST['id_bentuk'])) ? $this->input->post('id_bentuk') : '';
-		// print_r($material);
+		$this->db->where('a.no_pr', $no_pr);
+		if ($id_suplier !== '') {
+			$this->db->where('a.suplier', $id_suplier); // hanya material PR untuk supplier PO ini
+		}
+		$this->db->select('a.*, m.id_bentuk AS bentuk_material, m.total_weight AS berat_master')
+			->from('dt_trans_pr a')
+			->join('ms_inventory_category3 m', 'm.id_category3 = a.idmaterial', 'left');
+		if ($id_bentuk == 'B2000002') {
+			$this->db->where('m.id_bentuk', 'B2000002');
+		} elseif ($id_bentuk !== '') {
+			$this->db->where('m.id_bentuk <>', 'B2000002');
+		}
+		$material 	= $this->db->get()->result_array();
+		$datemin 	= $this->db->query("SELECT MIN(tanggal) AS tanggal FROM dt_trans_pr WHERE no_pr = " . $this->db->escape($no_pr))->result();
 		$LIST = "";
 		foreach ($material as $key => $value) {
-			$key++;
+			$key = $start + $key + 1;
 			$disabled = ($loi == 'Import') ? '' : 'readonly';
 			$disabled2 = ($loi == 'Import') ? 'readonly' : '';
 
-			$LIST .= "<tr>";
+			$LIST .= "<tr data-pr='" . html_escape($no_pr) . "' data-key='" . $key . "'>";
 			$LIST .= 	"<td>" . $value['nama_material'] . "
 								<input type='hidden' class='form-control input-sm' id='dt_idpr_" . $key . "' name='dt[" . $key . "][idpr]' value='" . $value['id_dt_pr'] . "'>
 								<input type='hidden' class='form-control input-sm' id='dt_idmaterial_" . $key . "' name='dt[" . $key . "][idmaterial]' value='" . $value['idmaterial'] . "'>
@@ -581,6 +606,10 @@ class Purchase_order extends Admin_Controller
 
 				// $totalweight = round($value['totalweight'] / $material_ttlweight);
 				$totalweight = round($value['totalweight']);
+				// Qty Sheet dari PR; bila kosong dihitung dari Total Weight / berat per lembar (master).
+				$ws = (float) ($value['weight_sheet'] > 0 ? $value['weight_sheet'] : $material_ttlweight);
+				$qs = (float) $value['qty_sheet'] > 0 ? (float) $value['qty_sheet'] : ($ws > 0 ? round($totalweight / $ws) : 0);
+				$LIST .= 	"<td><input type='text' class='form-control input-sm autoNumeric po-qs' name='dt[" . $key . "][qty_sheet]' id='dt_qtysheet_" . $key . "' data-key='" . $key . "' data-ws='" . $ws . "' value='" . $qs . "'></td>";
 			} else {
 				$totalweight = $value['totalweight'];
 			}
@@ -604,7 +633,8 @@ class Purchase_order extends Admin_Controller
 				$LIST .= 	"<td><input type='text' class='form-control input-sm autoNumeric3' id='dt_hargasatuan_" . $key . "' " . $disabled2 . " name='dt[" . $key . "][hargasatuan]' onkeyup='HitAmmount(" . $key . ")'></td>";
 			}
 			$LIST .= 	"<td><input type='text' class='form-control input-sm autoNumeric' id='dt_diskon_" . $key . "' name='dt[" . $key . "][diskon]' onkeyup='HitAmmount(" . $key . ")'></td>";
-			$LIST .= 	"<td><input type='text' class='form-control input-sm autoNumeric' id='dt_pajak_" . $key . "' name='dt[" . $key . "][pajak]' onkeyup='HitAmmount(" . $key . ")'></td>";
+			// Pajak awal: PO Import tanpa PPN (0), Lokal 11 (sama dengan mockup); tetap bisa diubah.
+			$LIST .= 	"<td><input type='text' class='form-control input-sm autoNumeric' id='dt_pajak_" . $key . "' name='dt[" . $key . "][pajak]' value='" . ($loi == 'Import' ? 0 : 11) . "' onkeyup='HitAmmount(" . $key . ")'></td>";
 			$LIST .= 	"<td><input type='text' class='form-control input-sm ch_jumlah_ex' id='dt_jumlahharga_" . $key . "' readonly name='dt[" . $key . "][jumlahharga]'></td>";
 			$LIST .= 	"<td><input type='text' class='form-control input-sm' id='dt_note_" . $key . "' name='dt[" . $key . "][note]'></td>";
 			$LIST .= 	"<td>
@@ -1478,6 +1508,10 @@ class Purchase_order extends Admin_Controller
 				'jumlahharga'			=> str_replace(",", "", $used['jumlahharga']),
 				'note'					=> $used['note'],
 			);
+			// PO Sheet: jumlah lembar (Total Weight tetap dasar nilai PO). Kolom dari migrasi purchase_order/001.
+			if (isset($used['qty_sheet']) && $this->db->field_exists('qty_sheet', 'dt_trans_po')) {
+				$dt['qty_sheet'] = (float) str_replace(",", "", $used['qty_sheet']);
+			}
 			$this->db->insert('dt_trans_po', $dt);
 		}
 
@@ -1572,6 +1606,10 @@ $this->db->insert('tr_top_po', [
 				'jumlahharga'			=> str_replace(",", "", $used['jumlahharga']),
 				'note'					=> $used['note'],
 			);
+			// PO Sheet: jumlah lembar (Total Weight tetap dasar nilai PO). Kolom dari migrasi purchase_order/001.
+			if (isset($used['qty_sheet']) && $this->db->field_exists('qty_sheet', 'dt_trans_po')) {
+				$dt['qty_sheet'] = (float) str_replace(",", "", $used['qty_sheet']);
+			}
 			$this->db->insert('dt_trans_po', $dt);
 		}
 
@@ -2333,15 +2371,18 @@ $this->db->insert('tr_top_po', [
 
 		$no_po 		= (!empty($this->input->post('no_po'))) ? $this->input->post('no_po') : 0;
 
-		$get_no_po 	= $this->db->get_where('tr_purchase_order', array('no_po' => $no_po))->result();
-		$npo 		= (!empty($get_no_po)) ? $get_no_po[0]->no_pr : 0;
+		$npo = 0; // PR yang sudah dipilih di PO ini diatur di layar (bisa lebih dari satu PR)
 
-		$filter_pr 	= $this->db->get_where('tr_purchase_order', array('no_pr <>' => $npo))->result_array();
+		// PR yang sudah dipakai PO lain, lewat header (data lama) maupun baris detail.
 		$ArrPR = [];
-		foreach ($filter_pr as $key => $value) {
-			if (!empty($value['no_pr'])) {
-				$ArrPR[$key] = $value['no_pr'];
-			}
+		$q_used = $this->db->query(
+			"SELECT no_pr FROM tr_purchase_order WHERE no_po <> ? AND no_pr IS NOT NULL AND no_pr <> ''
+			 UNION
+			 SELECT b.no_pr FROM dt_trans_po a JOIN dt_trans_pr b ON b.id_dt_pr = a.idpr WHERE a.no_po <> ?",
+			array((string) $no_po, (string) $no_po)
+		)->result_array();
+		foreach ($q_used as $value) {
+			$ArrPR[] = $this->db->escape_str($value['no_pr']);
 		}
 		$dtImplode	= "('" . implode("','", $ArrPR) . "')";
 

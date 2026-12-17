@@ -265,8 +265,8 @@ $process = (!empty($header)) ? $kgPro : '';
 									<button type='button' class='btn btn-sm btn-success' title='Ambil' id='tbh_ata' data-role='qtip' onClick='GetSpk();'><i class='fa fa-plus'></i>Add</button>
 								</div>
 							<?php } ?>
-							<div class="form-group row">
-								<table class='table table-bordered table-striped'>
+							<div class="form-group row" style="overflow-x:auto;">
+								<table class='table table-bordered table-striped' id='tbl_spk'>
 									<thead>
 										<tr class='bg-blue'>
 											<th width='3%'>No</th>
@@ -1241,4 +1241,43 @@ $process = (!empty($header)) ? $kgPro : '';
 		var customer = $('#used_namacustomer_' + id).val();
 		$('#used_idcustomer_' + id).val(customer);
 	}
+</script>
+<style>
+	#tbl_spk th { position: relative; }
+	#tbl_spk .col-rs { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: col-resize; user-select: none; }
+	#tbl_spk .col-rs:hover, #tbl_spk .col-rs.aktif { background: rgba(255,255,255,.6); }
+</style>
+<script type="text/javascript">
+	// Lebar kolom tabel SPK bisa diatur: tarik garis di tepi kanan judul kolom.
+	$(function() {
+		var $t = $('#tbl_spk');
+		if (!$t.length) return;
+		var $ths = $t.find('thead th');
+		var min = [40, 200, 150, 90, 90, 90, 90, 90, 90, 90, 90, 150, 150, 70, 70];
+		$ths.each(function(i) {
+			var w = Math.max(this.offsetWidth, min[i] || 90);
+			$(this).css('width', w + 'px');
+		});
+		function total() {
+			var sum = 0;
+			$ths.each(function() { sum += parseFloat($(this).css('width')) || 0; });
+			$t.css({ 'table-layout': 'fixed', 'width': sum + 'px', 'max-width': 'none' });
+		}
+		total();
+		$ths.each(function() {
+			var $th = $(this);
+			$('<span class="col-rs"></span>').appendTo($th).on('mousedown', function(e) {
+				e.preventDefault();
+				var $h = $(this).addClass('aktif');
+				var x0 = e.pageX, w0 = parseFloat($th.css('width'));
+				$(document).on('mousemove.rs', function(ev) {
+					$th.css('width', Math.max(40, w0 + ev.pageX - x0) + 'px');
+					total();
+				}).on('mouseup.rs', function() {
+					$(document).off('.rs');
+					$h.removeClass('aktif');
+				});
+			});
+		});
+	});
 </script>

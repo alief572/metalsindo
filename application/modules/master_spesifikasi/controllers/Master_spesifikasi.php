@@ -42,7 +42,10 @@ class Master_spesifikasi extends Admin_Controller
 	{
 		$this->auth->restrict($this->addPermission);
 		$this->template->set('results', array(
-			'alloys' => $this->Spesifikasi_model->get_alloy(true),
+			'alloys'   => $this->Spesifikasi_model->get_alloy(true),
+			'pilihan'  => $this->Spesifikasi_model->get_pilihan(),
+			'ekv'      => array(),
+			'ekv_ready' => $this->Spesifikasi_model->ekv_ready(),
 		));
 		$this->template->render('add_spesifikasi');
 	}
@@ -57,6 +60,9 @@ class Master_spesifikasi extends Admin_Controller
 		$this->template->set('results', array(
 			'row'    => $row,
 			'alloys' => $this->Spesifikasi_model->get_alloy(true, $row->id_category2),
+			'pilihan' => $this->Spesifikasi_model->get_pilihan($row->id_spesifikasi),
+			'ekv'     => $this->Spesifikasi_model->get_ekv($row->id_spesifikasi),
+			'ekv_ready' => $this->Spesifikasi_model->ekv_ready(),
 		));
 		$this->template->render('edit_spesifikasi');
 	}
@@ -70,6 +76,7 @@ class Master_spesifikasi extends Admin_Controller
 		}
 		$this->template->set('results', array(
 			'row'      => $row,
+			'ekv'      => $this->Spesifikasi_model->get_ekv($row->id_spesifikasi),
 			'material' => $this->Spesifikasi_model->get_material($row),
 		));
 		$this->template->render('view_spesifikasi');
@@ -87,8 +94,9 @@ class Master_spesifikasi extends Admin_Controller
 		}
 
 		$this->db->trans_begin();
+		$id_baru = $this->Spesifikasi_model->generate_id();
 		$this->db->insert('ms_spesifikasi', array(
-			'id_spesifikasi' => $this->Spesifikasi_model->generate_id(),
+			'id_spesifikasi' => $id_baru,
 			'id_category2'   => $alloy,
 			'nama'           => $nama,
 			'aktif'          => 'aktif',
@@ -96,6 +104,7 @@ class Master_spesifikasi extends Admin_Controller
 			'created_by'     => $this->auth->user_id(),
 			'deleted'        => 0,
 		));
+		$this->Spesifikasi_model->save_ekv($id_baru, $this->Spesifikasi_model->filter_ekv($this->input->post('ekv'), $id_baru), $this->auth->user_id());
 
 		if ($this->db->trans_status() === false) {
 			$this->db->trans_rollback();
@@ -150,6 +159,7 @@ class Master_spesifikasi extends Admin_Controller
 				->group_end()
 				->update('ms_inventory_category3', array('spek' => $nama, 'id_spesifikasi' => $old->id_spesifikasi));
 		}
+		$this->Spesifikasi_model->save_ekv($id, $this->Spesifikasi_model->filter_ekv($this->input->post('ekv'), $id), $this->auth->user_id());
 
 		if ($this->db->trans_status() === false) {
 			$this->db->trans_rollback();
@@ -177,6 +187,8 @@ class Master_spesifikasi extends Admin_Controller
 			'deleted'    => 1,
 			'deleted_by' => $this->auth->user_id(),
 		));
+		// Spesifikasi terhapus tidak lagi menjadi ekuivalen spesifikasi lain.
+		$this->Spesifikasi_model->save_ekv($id, array(), $this->auth->user_id());
 		if ($this->db->trans_status() === false) {
 			$this->db->trans_rollback();
 			return $this->respond(0, 'Gagal menghapus data spesifikasi.');

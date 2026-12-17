@@ -881,7 +881,7 @@ class Spk_marketing extends Admin_Controller
 		$weight = $_GET['weight'];
 		$qty = $_GET['qty'];
 		$id = $_GET['id'];
-		$twight = $weight * $qty;
+		$twight = (float) str_replace(',', '', (string) $weight) * (float) str_replace(',', '', (string) $qty); // kosong dianggap 0 (PHP 8)
 		echo "<input type='text' class='form-control' value='$twight' readonly id='dp_twight_$id' required name='dp[$id][twight]'>";
 	}
 	function totalhg()
@@ -889,7 +889,9 @@ class Spk_marketing extends Admin_Controller
 		$hgdeal = $_GET['hgdeal'];
 		$qty = $_GET['qty'];
 		$id = $_GET['id'];
-		$thg = number_format($qty * $hgdeal, 2, ',', '.');
+		$qty = (float) str_replace(',', '', (string) $qty);
+		$hgdeal = (float) str_replace(',', '', (string) $hgdeal);
+$thg = number_format($qty * $hgdeal, 2, ',', '.');
 		$th = $qty * $hgdeal;
 		echo "<div hidden><input type='text' class='form-control' value='$th' readonly id='dp_tharga_$id' required name='dp[$id][tharga]'></div>
 		<input type='text' class='form-control' value='$thg' readonly>";

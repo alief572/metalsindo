@@ -19,16 +19,15 @@ $j = $jumlah + ['open_n' => 0, 'saved_n' => 0, 'submitted_n' => 0, 'closed_n' =>
     <div class="ros-sum">
         <div><small>Open (menunggu gudang)</small><b><?= number_format($j['open_n']) ?></b></div>
         <div class="y"><small>Saved (draft gudang)</small><b><?= number_format($j['saved_n']) ?></b></div>
-        <div class="p"><small>Submitted (menunggu Finalize)</small><b><?= number_format($j['submitted_n']) ?></b></div>
+        <div class="g"><small>Selesai (Incoming Closed)</small><b><?= number_format($j['closed_n']) ?></b></div>
         <div class="g"><small>Net Kg menunggu proses gudang</small><b><?= number_format($j['kg_tunggu'], 2) ?> Kg</b></div>
     </div>
 
     <div class="box box-primary">
-        <div class="box-header with-border"><h3 class="box-title">Incoming Based on ROS (PO Material Import)</h3></div>
+        <div class="box-header with-border"><h3 class="box-title">Incoming Based on ROS (PO Material Import dan Lokal)</h3></div>
         <div class="box-body">
             <ul class="nav nav-tabs" id="tabInc">
                 <li class="active"><a href="#" data-tab="proses">Perlu Diproses</a></li>
-                <li><a href="#" data-tab="submitted">Submitted (<?= number_format($j['submitted_n']) ?>)</a></li>
                 <li><a href="#" data-tab="closed">Closed (<?= number_format($j['closed_n']) ?>)</a></li>
             </ul>
             <br>
@@ -44,10 +43,12 @@ $j = $jumlah + ['open_n' => 0, 'saved_n' => 0, 'submitted_n' => 0, 'closed_n' =>
             <details style="margin-top:10px;background:#f4f8fb;border-left:3px solid #3c8dbc;padding:8px 12px">
                 <summary style="cursor:pointer;font-weight:700">Cara kerja Incoming dari ROS</summary>
                 <p style="margin:8px 0 0">Daftar terisi <b>otomatis</b> dari ROS yang sudah <b>Closed</b> (Purchasing menutup ROS, packing list terkirim ke gudang).
-                    Gudang <b>tidak input ulang</b> packing list: coil, berat, dan pack sudah tertarik dari ROS.</p>
-                <p style="margin:6px 0 0">Tugas gudang: isi <b>Receipt Date</b>, pilih <b>gudang tujuan</b> tiap pack, periksa <b>status QC</b> tiap coil,
-                    lalu <b>Save Draft</b> atau <b>Save &amp; Submit</b>. ROS yang Submitted berpindah ke Finalize Incoming; bila Finalize meminta revisi,
-                    ROS kembali ke Saved beserta catatannya. PO Lokal tidak lewat halaman ini.</p>
+                    Gudang <b>tidak input ulang</b> packing list: pack, nomor, dan berat sudah tertarik dari ROS.</p>
+                <p style="margin:6px 0 0">Tugas gudang: pilih <b>gudang tujuan</b> tiap pack, isi <b>Nomor Lot</b> tiap pack, pilih <b>customer</b> bila pack sudah dipesan (boleh kosong),
+                    periksa <b>status QC</b> isi pack, untuk Sheet periksa <b>Qty Sheet</b> per palet, lalu <b>Save Draft</b> atau <b>Submit</b>.</p>
+                <p style="margin:6px 0 0"><b>Submit adalah langkah terakhir</b>: stok masuk, qty PO diterima, jurnal incoming (Import: JV007, D Inventory Raw Material / K In Transit;
+                    Lokal: JV003, D Inventory Raw Material (gudang material) atau Inventory Finished Goods (gudang finish good) / K Unbilled Purchase IDR), dan kode incoming terbit sekaligus. Setelah Submit data tidak dapat diubah;
+                    bila salah, buat Berita Acara. PO Material Lokal juga lewat ROS; menu Incoming lama tidak lagi menerima PO Material.</p>
             </details>
         </div>
     </div>
@@ -68,18 +69,6 @@ $j = $jumlah + ['open_n' => 0, 'saved_n' => 0, 'submitted_n' => 0, 'closed_n' =>
                 $(this).parent().addClass('active');
                 tab = $(this).data('tab');
                 tabel.ajax.reload();
-            });
-            $(document).on('click', '.btnSubmit', function () {
-                var id = $(this).data('id');
-                swal({
-                    title: 'Submit ke Finalize?', text: 'Draft incoming ROS ' + id + ' akan diajukan ke Finalize Incoming.', type: 'warning',
-                    showCancelButton: true, confirmButtonText: 'Ya, Submit!', cancelButtonText: 'Batal', closeOnConfirm: false
-                }, function () {
-                    $.post(siteurl + 'incoming_from_ros/submit', { no_ros: id }, function (res) {
-                        swal({ title: res.status == 1 ? 'Berhasil' : 'Gagal', text: res.msg, type: res.status == 1 ? 'success' : 'error' });
-                        if (res.status == 1) { tabel.ajax.reload(null, false); }
-                    }, 'json').fail(function () { swal({ title: 'Error', text: 'Terjadi kesalahan.', type: 'error' }); });
-                });
             });
         });
     </script>

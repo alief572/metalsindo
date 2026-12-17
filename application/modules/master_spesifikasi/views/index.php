@@ -31,6 +31,7 @@ $ENABLE_DELETE  = has_permission('Master_Spesifikasi.Delete');
 					<th width="14%">Id Spesifikasi</th>
 					<th>Type Alloy</th>
 					<th>Nama Spesifikasi</th>
+					<th>Spesifikasi Ekuivalen</th>
 					<th>Dipakai (material)</th>
 					<th>Status</th>
 					<th width="15%">Action</th>
@@ -44,6 +45,7 @@ $ENABLE_DELETE  = has_permission('Master_Spesifikasi.Delete');
 						<td><?= html_escape($r->id_spesifikasi) ?></td>
 						<td><?= html_escape($r->nama_alloy) ?></td>
 						<td><?= html_escape($r->nama) ?></td>
+						<td><?= html_escape($r->ekuivalen ?: '-') ?></td>
 						<td><?= (int) $r->dipakai ?></td>
 						<td><?= $r->aktif === 'aktif' ? '<label class="label label-success">Aktif</label>' : '<label class="label label-danger">Non Aktif</label>' ?></td>
 						<td style="padding-left:20px">

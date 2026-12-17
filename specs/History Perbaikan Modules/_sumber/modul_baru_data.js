@@ -342,4 +342,121 @@ module.exports = [
     "dibuat": "assets/proc_fin.js.",
     "catatan": "Kartu Hutang belum ada di aplikasi."
   },
+  {
+    "tanggal": "2026-12-15",
+    "modul": "Aplikasi Tahap 1: Spesifikasi Ekuivalen, Material Ekuivalen otomatis, Alias Name disembunyikan",
+    "status": "Kode selesai; migrasi SUDAH dijalankan di DB lokal 2026-12-15 (izin user); belum diuji di browser",
+    "kebutuhan": "Rencana penerapan update mockup 15 Des 2026 ke aplikasi, Tahap 1 (Master): mengikuti mockup master_spesifikasi.html dan inventory_4.html.",
+    "keputusan": "Rencana 8 tahap disetujui user 2026-12-15 (0 Persiapan, 1 Master, 2 PR & PO, 3 ROS, 4 Incoming + Gudang, 5 Receive Invoice ke Payment, 6 Kartu Hutang + Dashboard, 7 uji penuh); Claude menulis kode. Customer per pack boleh kosong. Incoming salah Submit tidak dibatalkan lewat aplikasi: user membuat Berita Acara, programmer memperbaiki di database. Tahap 0: commit titik kembali 904d86dc; backup database belum (akses DB dari sesi Claude ditolak).",
+    "dibuat": "master_spesifikasi: model (get_ekv, get_pilihan, save_ekv, filter_ekv, kolom ekuivalen di get_all), controller (simpan pasangan saat tambah/edit, hapus pasangan saat spesifikasi dihapus), view baru ekv_picker.php (centang + cari), kolom Spesifikasi Ekuivalen di daftar, view detail. inventory_4: Inventory_4_model::eq_calc ditulis ulang (spesifikasi + ekuivalennya, Thickness sama, Sheet dengan Sheet juga Width sama, Roll untuk Sheet tidak sebaliknya); eq_saved/eq_save/eq_cari/filter_ids dihapus; controller ekuivalen_cari dihapus, ekuivalen_list menerima width; tombol tambah/hapus ekuivalen manual dihapus dari add_inventory, edit_inventory, sheet_form; Alias Name dihapus dari hs_alias_fields, view_roll, view_sheet. Migrasi master_spesifikasi/migrations/001_spesifikasi_ekuivalen.sql (+ .down.sql): tabel ms_spesifikasi_ekuivalen, cadangan bak_inv3_id_spesifikasi_20261215, penghubungan material ke id_spesifikasi lewat alloy + nama spek.",
+    "catatan": "Kolom nm_alias dan tabel ms_material_ekuivalen tidak dihapus; nilai alias lama tetap tersimpan (field tidak dikirim = tidak diubah). ROS tetap mencocokkan packing list dengan nama material bila alias kosong; template packing list ROS (kolom Alias Name) diubah di Tahap 3. Sebelum migrasi dijalankan, halaman Master Spesifikasi menampilkan peringatan dan ekuivalen hanya dari spesifikasi yang sama. Hasil migrasi 2026-12-15: 1.277 material dihubungkan (total terhubung 1.279 dari 1.280); cadangan 1.419 baris di bak_inv3_id_spesifikasi_20261215. Satu material tidak terhubung karena datanya rusak: I2501012 (SCGA270C-45) dengan Type Alloy berisi teks --Pilih--; perlu diperbaiki lewat Edit material."
+  },
+  {
+    "tanggal": "2026-12-15",
+    "modul": "Aplikasi Tahap 2: PR Sheet dua arah; PO Sheet ber-TOP dan Qty Sheet; satu PO beberapa PR; TOP desimal",
+    "status": "Kode selesai (cek sintaks lolos); migrasi SUDAH dijalankan di DB lokal; belum diuji di browser",
+    "kebutuhan": "Mengikuti mockup purchase_request dan purchase_order (assets/po.js): PR Sheet isi Qty Sheet atau Total Weight; PO Sheet punya tabel TOP dan kolom Qty Sheet; satu PO boleh dari beberapa PR supplier yang sama; Uang Muka boleh lebih dari satu baris; TOP USD berdesimal; PO Import tanpa PPN.",
+    "keputusan": "Pajak awal baris PO: Import 0, Lokal 11 (tetap bisa diubah). Group TOP Retensi disembunyikan dari pilihan (list_help tidak diubah). Header tr_purchase_order.no_pr diisi PR pertama; daftar PR lengkap dibaca dari baris detail (dt_trans_po.idpr). PR yang sudah dipakai PO lain (header atau baris) tidak muncul lagi di pilihan PR.",
+    "dibuat": "purchase_request: Add/Edit view (Total Weight -> Qty Sheet, bulat terdekat; Qty Sheet tidak wajib), controller simpan (Qty Sheet kosong dihitung dari Total Weight). purchase_order: view baru po_multi_pr.php (pilih beberapa PR, label PR dengan tombol lepas, Qty Sheet <-> Total Weight) dipasang di Add, Add_sheet, Edit, Edit_sheet; view baru po_top.php (TOP untuk PO Sheet, validasi total 100%); kolom Qty Sheet di Add_sheet/Edit_sheet/View; tabel TOP di halaman View PO; controller AddMaterial_Direct (parameter start dan id_suplier, filter bentuk, atribut data-pr, kolom Qty Sheet, pajak awal), getPR (pengecualian PR per baris), SaveNew/SaveEdit simpan qty_sheet; Pr_model top_groups, get_pr_terpilih, berat_sheet_map. Migrasi purchase_order/migrations/001_po_qty_sheet_top_desimal.sql: dt_trans_po.qty_sheet, tr_top_po.progress DECIMAL(7,2), nilai DECIMAL(20,3).",
+    "catatan": "Edit_sheet sebelumnya memuat baris PR tanpa id_bentuk (kolom Roll ikut muncul); kini lewat po_multi_pr dengan bentuk Sheet. Data lama dt_trans_po tanpa qty_sheet ditampilkan dari Total Weight / berat per lembar master."
+  },
+  {
+    "tanggal": "2026-12-15",
+    "modul": "Aplikasi Tahap 3: New ROS jalur PO Lokal, Qty Sheet di packing list, DP harus lunas",
+    "status": "Kode selesai (cek sintaks lolos); migrasi SUDAH dijalankan di DB lokal; belum diuji di browser",
+    "kebutuhan": "Mengikuti mockup new_ros: PO Material Lokal juga lewat ROS (cukup upload Packing List, tanpa PIB/LS/Insurance/Other dan tanpa jurnal ROS); template packing list memakai Original Name dan kolom Qty Sheet (DO) untuk Sheet; semua termin DP PO harus lunas sebelum ROS dibuat.",
+    "keputusan": "PO Lokal: kurs 1, BM 0, LS N, biaya nol; Close ROS Lokal tidak membuat jurnal (jurnal JV002 dibuat saat Submit Incoming). Lokal boleh tanpa COIL NO. (nomor otomatis 001, 002, ...). Bila Qty Sheet diisi, 1 baris = 1 palet (Qty Roll dianggap 1). Kolom template dikenali dari judulnya. Alias Name tidak dipakai lagi; pencocokan memakai nama material.",
+    "dibuat": "Ros_model: list_supplier_import (Import+Lokal), is_lokal, list_po_import (Import+Lokal), po_materials (bentuk, berat sheet), dp_status (semua baris DP harus lunas, daftar termin belum lunas), hitung_ros/komponen_bayar/data_side_ros untuk Lokal. Ros controller: get_po_materials kirim loi, download_template judul baru, parse_packing_list deteksi judul + Qty Sheet + Lokal tanpa Coil No., save_ros Lokal, _siapkan_close dan close_ros Lokal tanpa jurnal. View add.php: mode Lokal menyembunyikan langkah PIB/LS/Insurance/Other, kolom Qty Sheet (DO), Alias dihapus; view.php dan close_preview.php menyesuaikan Lokal. Migrasi ros/migrations/004_ros_lokal_qty_sheet.sql: tr_ros.tipe_po, tr_ros_coil.qty_sheet_do.",
+    "catatan": "Data tr_ros masih kosong di DB lokal, jadi tidak ada data lama yang perlu dikonversi."
+  },
+  {
+    "tanggal": "2026-12-15",
+    "modul": "Aplikasi Tahap 4: Incoming Based on ROS satu langkah (Nomor Lot, Customer per pack, konversi Qty Sheet); Incoming lama tidak menerima PO Material",
+    "status": "Kode selesai (cek sintaks lolos); migrasi SUDAH dijalankan di DB lokal; belum diuji di browser",
+    "kebutuhan": "Mengikuti mockup incoming_from_ros: Finalize Incoming dilebur; gudang memilih gudang tujuan, Nomor Lot (wajib), dan Customer (opsional) per pack; Sheet dikonversi ke lembar per palet; pop-up konfirmasi sebelum Submit; Submit langsung membuat stok, qty PO diterima, jurnal, dan kode incoming; nilai dan jurnal hanya untuk Accounting; menu Incoming lama tidak lagi menerima PO Material.",
+    "keputusan": "Kg per lembar = tebal x lebar x panjang x density / 1.000.000 (density kosong = 7,85); hasil dibulatkan ke terdekat; Qty DO dipakai bila ada; toleransi 1 lembar atau 1% (yang lebih besar), di luar itu wajib alasan. Jurnal Import JV007 (D 1105-01-01 / K 1105-01-02), Lokal JV002 parameter 1 dan 3 (D 1105-01-01 / K 2106-01-01). Customer disimpan ke stock_material.customer (id_customer; halaman gudang sudah menampilkan nama). Hak akses baru Incoming_From_ROS.Accounting untuk melihat nilai dan jurnal. Salah Submit tidak dibatalkan di aplikasi: lewat Berita Acara (keputusan user). Menu Finalize Incoming disembunyikan; data lama berstatus submitted bisa diproses dari Incoming.",
+    "dibuat": "Migrasi incoming_from_ros/migrations/002_incoming_satu_langkah.sql: tr_ros_coil lot_no, id_customer, qty_sheet, sheet_note; permission Incoming_From_ROS.Accounting; menu Finalize disembunyikan, menu Incoming diberi judul Incoming Based on ROS. Incoming_from_ros: model (list_customer, get_coils dengan data Sheet, simpan draft field baru), controller (save + _proses satu langkah memakai model Finalize, view dengan jurnal untuk Accounting), form.php ditulis ulang (Nomor Lot, Customer, Qty Sheet per palet, pop-up konfirmasi), view/print QR/print PL menampilkan Lot, Customer, Qty Sheet. Finalize_incoming_model: sheet_hitung/sheet_luar, validasi Lot dan Qty Sheet, simpan qty_sheet + customer + lot ke dt_incoming/stock_material, status open/saved/submitted langsung closed. Finalize_jurnal_model: template JV002 untuk Lokal. Incoming lama: daftar PO kosong untuk PO Material, SaveNew menolak PO, catatan di halaman Add.",
+    "catatan": "Tombol Submit di daftar membuka form lalu menampilkan pop-up konfirmasi. Bila Submit gagal (misal template jurnal), isian tetap tersimpan sebagai draft."
+  },
+  {
+    "tanggal": "2026-12-15",
+    "modul": "Aplikasi Tahap 5: Receive Invoice -> Payment parsial (tombol Ajukan, Jatuh Tempo, satu pengajuan berjalan, status Lunas / Dibayar Sebagian)",
+    "status": "Kode selesai (cek sintaks lolos); migrasi SUDAH dijalankan di DB lokal; belum diuji di browser",
+    "kebutuhan": "Mengikuti mockup purchase_order_payment dan request_payment (proc_fin.js): Receive Invoice tidak lagi membuat Request Payment otomatis; hutang diakui saat Save; field Jatuh Tempo; Finance mengajukan pembayaran lewat tombol Ajukan (boleh sebagian, maksimal sisa); satu pengajuan berjalan per invoice; reject disertai alasan dan nama penolak lalu bisa diajukan ulang; Payment boleh menggabungkan beberapa request; bukti bayar menampilkan sisa; invoice DP berstatus paid hanya bila lunas.",
+    "keputusan": "Pengajuan tetap disimpan di request_payment tipe po dengan no_doc = id invoice (kode approval dan payment lama tetap jalan); nilai cicilan dalam mata uang invoice di kolom nilai_valas, Rupiah = nilai x kurs invoice. Status invoice dihitung ulang (refresh_status) setiap ada pengajuan, approval, reject, atau pembayaran: open (Belum diajukan), waiting_checker, waiting_management, waiting_payment, partial (Dibayar Sebagian), rejected (Request Ditolak), paid (Lunas). Default Jatuh Tempo = hari ini + hari TOP PO. PPN di form Payment dibuat proporsional terhadap porsi cicilan; PPh tetap diisi per baris. Invoice lama: nilai_valas diisi total invoice, jatuh tempo = tanggal invoice.",
+    "dibuat": "Migrasi purchase_order_payment/migrations/001_pembayaran_parsial.sql: tr_invoice_po.jatuh_tempo; request_payment nilai_valas, reject_by, reject_date; payment_approve nilai_valas, id_request, reject_by, reject_date; data lama diisi. Purchase_order_payment_model: sql_paid/sql_pend, inv_bal, req_aktif, riwayat, status_req, refresh_status, ajukan, top_hari; save tanpa request otomatis; hapus invoice hanya bila belum lewat Checker. Controller: form_ajukan, save_ajukan, _bisa_edit, _set_due, Jatuh Tempo di save/update, tombol Ajukan dan sisa/jatuh tempo di daftar. View add/add_pro/add_inc: field Jatuh Tempo menggantikan Tanggal Pembayaran; index_incoming: modal Ajukan; view.php: Posisi Hutang dan Riwayat Pengajuan/Cicilan. Request_payment: approval Checker/Management dan reject memakai pengajuan yang berjalan, reject mencatat nama penolak; halaman approval menampilkan nilai cicilan. Pembayaran_material: status invoice dihitung ulang sesudah bayar, PPN proporsional, bukti bayar (view_payment_new) menampilkan hutang, dibayar, sisa.",
+    "catatan": "Selisih kurs per cicilan memakai mekanisme yang sudah ada (kurs invoice vs kurs payment per baris). Pembayaran PIB (ROS) dan non-PO tidak berubah (dibayar penuh)."
+  },
+  {
+    "tanggal": "2026-12-15",
+    "modul": "Aplikasi Tahap 6: menu baru Kartu Hutang Supplier + kartu Total Sisa Hutang dan Lewat Jatuh Tempo di Dashboard Pembayaran",
+    "status": "Kode selesai (cek sintaks lolos); migrasi menu SUDAH dijalankan di DB lokal; belum diuji di browser",
+    "kebutuhan": "Mengikuti mockup kartu_hutang dan request_payment_index: Kartu Hutang per supplier (hutang, dibayar, sedang diajukan, sisa, jatuh tempo, riwayat cicilan dengan alasan reject dan nama penolak, Export Excel, tombol Ajukan), akses Finance/Accounting/Management; Dashboard menampilkan Total Sisa Hutang dan Hutang Lewat Jatuh Tempo.",
+    "keputusan": "Sumber data tr_invoice_po + request_payment/payment_approve tipe po (perhitungan sama dengan Receive Invoice). Tabel lama tr_kartu_hutang tidak dipakai dan tidak diubah. Ringkasan Rupiah memakai kurs invoice. Hak akses Kartu_Hutang.View (lihat) dan Kartu_Hutang.Manage (Ajukan) diberikan ke grup lewat Group Permission. Kartu hutang di Dashboard tidak ikut filter periode.",
+    "dibuat": "Modul baru application/modules/kartu_hutang: controller (index, data, riwayat, form_ajukan, save_ajukan, ringkasan, export), model Kartu_hutang_model (daftar, ringkasan, list_supplier), view index (filter supplier/status, kartu ringkasan, tabel, modal riwayat dan Ajukan) dan riwayat. Migrasi kartu_hutang/migrations/001_kartu_hutang.sql: permission + menu Kartu Hutang di bawah Payment. request_payment/views/dashboard.php: kartu TOTAL SISA HUTANG dan HUTANG LEWAT JATUH TEMPO yang menuju Kartu Hutang.",
+    "catatan": "Halaman Dashboard Pembayaran (request_payment/dashboard) belum punya baris menu; dibuka lewat URL."
+  },
+  {
+    "tanggal": "2026-12-15",
+    "modul": "Aplikasi: Purchase Request - pilih Bentuk dulu, lalu Material (Add dan Edit)",
+    "status": "Kode selesai (cek sintaks lolos); belum diuji di browser",
+    "kebutuhan": "Form PR di aplikasi masih memilih Material langsung dari semua material, berbeda dengan mockup. Seharusnya pilih Bentuk dulu, lalu Material yang sesuai bentuk itu.",
+    "keputusan": "Nama field dt[n][idmaterial|bentuk|idbentuk|...] tidak diubah, jadi SaveNew/SaveEdit tetap jalan. Kolom Qty Sheet dan Weight/Sheet selalu ada di tabel, tampil hanya bila ada baris Sheet (menggantikan cara lama yang menyisipkan kolom lewat JS).",
+    "dibuat": "Pr_model: opsi_bentuk dan opsi_material (terfilter per bentuk). Controller: AddMaterial ditulis ulang, endpoint baru MaterialByBentuk. Add.php dan Edit.php: kolom Bentuk (dropdown) lalu Material, fungsi PilihBentuk, CariProperties disederhanakan, supplier otomatis terpilih bila hanya satu, validasi Bentuk belum dipilih.",
+    "catatan": "Mengganti bentuk mengosongkan Material, Width, Length, Supplier, Total Weight, Qty Sheet. Perlu diuji: tambah baris Roll dan Sheet, edit PR lama, simpan."
+  },
+  {
+    "tanggal": "2026-12-15",
+    "modul": "Aplikasi: 17 perbaikan hasil tes user (PR, PO, Receive Invoice, Payment, Kartu Hutang, menu, ROS, Incoming)",
+    "status": "Kode selesai (cek sintaks lolos); migrasi menu sudah dijalankan di DB lokal; belum diuji di browser",
+    "kebutuhan": "Hasil tes user 15 Des 2026: (1) kolom PR terlalu kecil, perlu bisa diatur lebar; (2) supplier PO mengikuti Lokal/Import; (3) menu Receive Invoice Non Material diganti nama; (4) pencarian PO di Receive Invoice DP tidak jalan; (5) Upload Invoice tidak wajib; (6) pemisah ribuan di input Ajukan; (7) kotak Pembayaran PO disembunyikan di approval Checker/Management; (8) Payment hanya satu supplier; (9) pilihan bank dari COA bagian Bank; (10) menu Accounting; (11) asal Jatuh Tempo; (12) Kartu Hutang jadi Dashboard Hutang di bawah Dashboard; (13) warna huruf tabel hasil ROS; (14) customer dengan kotak pencarian dan warna huruf Dest. Warehouse di Incoming; (15) jurnal Incoming Lokal pakai JV003; (16) isi QR = nomor lot; (17) nomor PO di daftar Receive Invoice Incoming.",
+    "keputusan": "Supplier PO: Lokal = supplier location local, Import = international; daftar supplier disaring di layar saat Local/Import dipilih. Bank = akun COA 1101-02-xx (Bank) di Master COA. Menu Dashboard ada di Menu_generator (bukan tabel menus), jadi Dashboard Hutang dan Dashboard Accounting ditambahkan di sana. JV003 hanya untuk Incoming Lokal; Import tetap JV007.",
+    "dibuat": "purchase_request Add/Edit (tarik lebar kolom); purchase_order Add/Add_sheet/Edit/Edit_sheet (filter supplier); purchase_order_payment (upload tidak wajib, pencarian DP dan Progress, PO di daftar incoming, pemisah ribuan); kartu_hutang index; request_payment list_approve_checker/management; pembayaran_material (daftar bank COA, cek satu supplier); libraries/Menu_generator (Dashboard Hutang, Dashboard Accounting); migrasi kartu_hutang 002 (hapus menu Kartu Hutang di Payment, rename menu 333 jadi Receiving Invoice All PO, permission Accounting.View); ros add/view (warna huruf); incoming_from_ros form (select2 customer, warna huruf), print_qr (isi QR = lot); finalize_incoming Jurnal dan Incoming model (JV003: D Inventory Raw Material atau Finished Goods menurut gudang, K Unbilled Purchase IDR).",
+    "catatan": "Jatuh Tempo di Kartu Hutang berasal dari kolom Jatuh Tempo saat Receive Invoice (default = tanggal hari ini + hari TOP PO). Menu Accounting hanya Dashboard Accounting; menu lain modul accounting belum ditambahkan. Kasus berikutnya (Delivery dengan material ekuivalen) masih tahap rencana."
+  },
+  {
+    "tanggal": "2026-12-15",
+    "modul": "Aplikasi Product Costing A0 + A1: permission, menu, dan Master Rate Umum",
+    "status": "Kode selesai (cek sintaks lolos); migrasi SUDAH dijalankan di DB lokal; belum diuji di browser",
+    "kebutuhan": "Mockup Product Costing (Nov-Des 2026): Master Rate Umum per tipe Ferrous/Non Ferrous berversi. Tahap A0 menyiapkan permission dan menu untuk seluruh modul Product Costing; menu lama yang digantikan disembunyikan.",
+    "keputusan": "Menu lama hanya disembunyikan (status 0): Price Reference (157), Master Rate Non Ferrous (172), Master Rate Ferrous (199), Pricelist (196), Set Bottom Price (135). Master Rate Slitting, Bookprice, LME, Kurs tetap. Versi 1 rate = satu contoh dari mockup supaya penawaran bisa diuji langsung. Permission Price Reference baru bernama Price_Reference_Costing agar tidak bentrok dengan modul lama.",
+    "dibuat": "Migrasi master_rate_umum/migrations 001 (13 permission, menu induk Product Costing + 9 submenu, sembunyikan menu lama) dan 002 (tabel pc_rate_versi, pc_rate_nilai, seed v1). Modul master_rate_umum: controller, model (semua_versi, aktif, rate_of, simpan), view index (tabel rate aktif, riwayat versi, ubah jadi versi baru).",
+    "catatan": "Submenu lain (Price Reference Purchase/Costing, Flow Process, Product Costing, Report, Notifikasi, Pricelist, Approval) sudah ada di menu tetapi halamannya dibuat di tahap berikutnya. Penawaran (A6) harus mengambil harga dari pricelist yang dirilis dari hasil Update Costing."
+  },
+  {
+    "tanggal": "2026-12-15",
+    "modul": "Aplikasi Product Costing A2-A6: Price Reference, Flow Process, Product Costing, Report, Notifikasi + lonceng, Pricelist Dasar + Approval, Penawaran dari Pricelist dirilis",
+    "status": "Kode selesai (cek sintaks PHP lolos); migrasi SUDAH dijalankan di DB lokal; BELUM diuji di browser",
+    "kebutuhan": "Mockup Product Costing Nov-Des 2026. Syarat user: Penawaran harus mengambil harga dari Pricelist hasil klik Update Costing.",
+    "keputusan": "Costing Price diinput manual; tipe Ferrous/Non Ferrous dari Level 1 Master Material; kedaluwarsa memakai tanggal hari ini; notifikasi ke admin dan user dengan hak Price_Reference_Costing.Manage; seed contoh hanya satu material (I2500979). Penawaran lama tetap (harga lama); item baru atau yang diedit memakai pricelist baru. Pricelist Roundup = dibulatkan ke atas kelipatan Rp100; Price Quotation default Roundup, boleh diedit, di bawah Pricelist ditandai dan ikut Approval Direktur; Approval Direktur juga bila diskon lebih dari 5%.",
+    "dibuat": "A2 price_reference_purchase/costing (pc_prp, pc_prc, pc_masa_berlaku). A3 flow_process (pc_flow, pc_flow_detail). A4 product_costing (Update Costing semua material, pc_costing, pc_costing_el), report_costing, notifikasi_costing (pc_notifikasi) dan lonceng di header tema. A5 pricelist_dasar (pc_pricelist, pc_pricelist_line, pc_pricelist_apr; buat, ajukan, approval setuju seluruh/sebagian/tolak). A6 modul penawaran: form item baru item_pl.php (Bentuk lalu Material, pricelist dirilis, roundup, Price Quotation), harga diverifikasi server (_pl_apply), kolom baru child_penawaran dan tr_penawaran, panel Diskon dan Approval Direktur di halaman detail, menu Approval Diskon Penawaran; penawaran_slitting memakai pricelist yang sama.",
+    "catatan": "Hak akses baru harus diberikan lewat Group Permission. Approval diskon Direktur memakai hak Penawaran.Manage. Panel diskon belum ada di halaman detail Penawaran Slitting. Mengedit item penawaran lama akan menghitung ulang dari pricelist dirilis."
+  },
+  {
+    "tanggal": "2026-12-15",
+    "modul": "Delivery Order: material ekuivalen",
+    "status": "Kode selesai (cek sintaks lolos); migrasi SUDAH dijalankan di DB lokal; belum diuji di browser",
+    "kebutuhan": "Order minta material A, stok A nol, dipakai material ekuivalen D (LHP sampai Finish Good memakai D). Dokumen ke customer tetap nama A (sesuai SPK Marketing), aktualnya D.",
+    "keputusan": "Boleh langsung memilih lot D (tanpa persetujuan) tetapi ditandai Ekuivalen dan alasan wajib diisi di Remarks; satu baris order boleh campuran A dan D; D hanya dari daftar ekuivalen Master Spesifikasi; sertifikat mutu tidak wajib dan tidak diatur; HPP memakai stok D yang sebenarnya dipotong. Struktur Delivery yang ada tidak diubah, hanya ditambah fitur pendukung.",
+    "dibuat": "Migrasi delivery_order/001 (kolom id_material_aktual, nm_material_aktual, is_ekuivalen di dt_delivery_order_child). Delivery_order_model::ekuivalen_ids (memakai aturan eq_calc Master Spesifikasi). Controller: GetPenawaran dan AddGetPenawaran mencari lot material SPK plus ekuivalennya; lot ekuivalen diberi label dan Remarks wajib; _ekv_fields memvalidasi di server (harus ekuivalen, alasan wajib) lalu mengisi kolom aktual pada SaveNewHeader dan SaveNewHeaderEdit. View Edit dan View menampilkan label Ekuivalen. Release tidak diubah karena stok sudah dipotong per lot (id_stock) yang dipilih. Cetak surat jalan tidak diubah sehingga tetap memakai nama material SPK (A).",
+    "catatan": "Delivery Slitting tidak diubah. Lot tetap dicari dari stok gudang 3 dengan no_surat SPK yang sama; stok D bebas tanpa no_surat SPK hanya bisa dipilih lewat tambah lot manual."
+  },
+  {
+    "tanggal": "2026-12-15",
+    "modul": "SPK Produksi / LHP: SPK Marketing untuk material ekuivalen",
+    "status": "Kode selesai (cek sintaks lolos); belum diuji di browser",
+    "kebutuhan": "Coil yang dipakai produksi adalah material D (ekuivalen), tetapi SPK Marketing meminta material A. Dropdown SPK Marketing di SPK Produksi hanya menampilkan SPK bermaterial persis sama sehingga SPK tidak muncul.",
+    "keputusan": "Daftar SPK Marketing menyertakan SPK bermaterial A bila coil yang dipilih D (ekuivalen Master Spesifikasi). Struktur lain tidak diubah.",
+    "dibuat": "Helper _mat_in di Spk_produksi dan Spk_aktual (memakai Delivery_order_model::ekuivalen_ids); filter id_material pada GetSpk, LockSpk (dan padanannya di LHP) diganti menjadi IN (material + ekuivalen).",
+    "catatan": "Hilir (CariDetail, simpan SPK, LHP) tidak bergantung pada kesamaan id_material, tetapi belum diuji di layar. FAT Delivery diperbarui."
+  },
+  {
+    "tanggal": "2026-12-16",
+    "modul": "Delivery Order: nama barang Surat Jalan mengikuti SPK Marketing",
+    "status": "Kode selesai (cek sintaks lolos); hasil cetak belum diuji di browser",
+    "kebutuhan": "Nama barang di Surat Jalan harus sama dengan nama di SPK Marketing; material ekuivalen hanya dipakai secara internal.",
+    "keputusan": "Otomatis, tanpa tombol pilihan. Nama diambil dari SPK Marketing (tanpa nama supplier setelah tanda |); bila kosong atau Non SPK, memakai nama Master Material.",
+    "dibuat": "Delivery_order_model::PrintDetailSpk dipakai pada PrintHeader, PrintHeader1, PrintHeaderWord, PrintHeaderHtml, PrintHeaderHtml2.",
+    "catatan": "Cetak Slitting tidak diubah. Cetak ulang DO lama juga memakai nama SPK. Data contoh TEST-FAT/TEST-EKV diperbaiki (nama material salah salin)."
+  },
 ];

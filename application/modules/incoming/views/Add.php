@@ -2,6 +2,10 @@
 $tanggal = date('Y-m-d');
 ?>
 
+<div class="alert alert-warning">
+	<b>PO Material (Import dan Lokal) tidak lagi diterima di menu ini.</b> Buat <a href="<?= base_url('ros') ?>">ROS</a> (cukup upload Packing List untuk PO Lokal),
+	lalu terima barang di <a href="<?= base_url('incoming_from_ros') ?>">Incoming Based on ROS</a>.
+</div>
 <div class="box box-primary">
 	<div class="box-body">
 		<form id="data-form" method="post">

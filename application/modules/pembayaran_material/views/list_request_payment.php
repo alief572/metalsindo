@@ -99,7 +99,7 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
                     echo '<td class="text-center">' . $nm_supplier . '</td>';
                     echo '<td class="text-right">' . number_format($item->jumlah, 2) . '</td>';
                     echo '<td class="text-center">';
-                    echo '<input type="checkbox" class="check_payment" value="' . $item->id . '" ' . $checked . '>';
+                    echo '<input type="checkbox" class="check_payment" value="' . $item->id . '" data-supp="' . htmlspecialchars(trim($nm_supplier), ENT_QUOTES) . '" ' . $checked . '>';
                     echo '</td>';
                     echo '</tr>';
                     $no++;
@@ -128,6 +128,20 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
         var checked = 0;
         if ($(this).is(':checked')) {
             checked = 1;
+            // Payment hanya boleh untuk Supplier yang sama
+            var me = $(this), supp = String(me.data('supp') || '');
+            var beda = $('.check_payment:checked').not(me).filter(function() {
+                return String($(this).data('supp') || '') !== supp;
+            });
+            if (beda.length > 0) {
+                me.prop('checked', false);
+                swal({
+                    title: 'Supplier berbeda',
+                    text: 'Payment hanya bisa dilakukan untuk Supplier yang sama. Supplier yang sudah dicentang: ' + String(beda.first().data('supp') || '-'),
+                    type: 'warning'
+                });
+                return;
+            }
         }
 
         $.ajax({
@@ -204,6 +218,16 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 
     $(document).on('click', '.proses_payment', function() {
         
+        var supps = {};
+        $('.check_payment:checked').each(function() { supps[String($(this).data('supp') || '')] = 1; });
+        if (Object.keys(supps).length > 1) {
+            swal({
+                title: 'Supplier berbeda',
+                text: 'Payment hanya bisa dilakukan untuk Supplier yang sama. Hapus centang supplier lain atau klik Clear Checked Payment.',
+                type: 'warning'
+            });
+            return;
+        }
         check_choosed_payment().done(function(data) {
             var choosed_payment = data.count_choosed_payment;
 

@@ -407,63 +407,27 @@ class Inventory_4_model extends BF_Model
 		return $this->db->where('id_bentuk', self::BENTUK_SHEET)->where('deleted', 0)->order_by('id_dimensi', 'ASC')->get('ms_dimensi')->result();
 	}
 
-	/** Pasangan ekuivalen milik satu material: ['manual' => [ids], 'exclude' => [ids]]. */
-	public function eq_saved($id)
+	/**
+	 * Spesifikasi ekuivalen milik satu spesifikasi (dua arah, tidak berantai) dari ms_spesifikasi_ekuivalen.
+	 * Kosong bila tabel belum dibuat (migrasi master_spesifikasi/001 belum dijalankan).
+	 */
+	public function spek_ekuivalen($id_spek)
 	{
-		$out = array('manual' => array(), 'exclude' => array());
-		if ($id === '') {
-			return $out;
-		}
-		$rows = $this->db->query(
-			"SELECT id_category3_a a, id_category3_b b, tipe FROM ms_material_ekuivalen WHERE id_category3_a = ? OR id_category3_b = ?",
-			array($id, $id)
-		)->result();
-		foreach ($rows as $r) {
-			$other = $r->a === $id ? $r->b : $r->a;
-			if (isset($out[$r->tipe])) {
-				$out[$r->tipe][] = $other;
-			}
-		}
-		return $out;
-	}
-
-	/** Ganti seluruh pasangan milik $id dengan daftar baru. Dipanggil di dalam transaksi pemanggil. */
-	public function eq_save($id, $manual, $exclude, $user)
-	{
-		$this->db->query("DELETE FROM ms_material_ekuivalen WHERE id_category3_a = ? OR id_category3_b = ?", array($id, $id));
-		$now = date('Y-m-d H:i:s');
-		foreach (array('manual' => $manual, 'exclude' => $exclude) as $tipe => $list) {
-			foreach (array_unique($list) as $o) {
-				if ($o === '' || $o === $id) {
-					continue;
-				}
-				$pair = strcmp($id, $o) < 0 ? array($id, $o) : array($o, $id);
-				$this->db->query(
-					"INSERT IGNORE INTO ms_material_ekuivalen (id_category3_a, id_category3_b, tipe, created_by, created_on) VALUES (?,?,?,?,?)",
-					array($pair[0], $pair[1], $tipe, $user, $now)
-				);
-			}
-		}
-	}
-
-	/** Hanya id yang benar-benar ada (non-deleted), tanpa $self. */
-	public function filter_ids($ids, $self = '')
-	{
-		$ids = array_values(array_unique(array_filter(array_map('strval', (array) $ids))));
-		if (!$ids) {
+		if ($id_spek === '' || !$this->db->table_exists('ms_spesifikasi_ekuivalen')) {
 			return array();
 		}
-		$rows = $this->db->select('id_category3')->where('deleted', 0)->where_in('id_category3', $ids)->get('ms_inventory_category3')->result();
-		$ok = array();
-		foreach ($rows as $r) {
-			if ($r->id_category3 !== $self) {
-				$ok[] = $r->id_category3;
-			}
-		}
-		return $ok;
+		return $this->db->query(
+			"SELECT s.id_spesifikasi, s.id_category2, s.nama
+			 FROM ms_spesifikasi_ekuivalen e
+			 JOIN ms_spesifikasi s ON s.id_spesifikasi = IF(e.id_spesifikasi_a = ?, e.id_spesifikasi_b, e.id_spesifikasi_a)
+			 WHERE (e.id_spesifikasi_a = ? OR e.id_spesifikasi_b = ?) AND s.deleted = 0
+			 ORDER BY s.nama ASC",
+			array($id_spek, $id_spek, $id_spek)
+		)->result();
 	}
 
-	private function same_thick($a, $b)
+	/** Dua angka sama (2 desimal). Kosong / bukan angka = tidak sama. */
+	private function same_num($a, $b)
 	{
 		if ($a === '' || $a === null || $b === '' || $b === null || !is_numeric($a) || !is_numeric($b)) {
 			return false;
@@ -471,12 +435,14 @@ class Inventory_4_model extends BF_Model
 		return round((float) $a, 2) === round((float) $b, 2);
 	}
 
-	/** Semua material (kolom ringan) berkunci id_category3, dalam urutan id. */
+	/** Semua material (kolom ringan + Width dari child_inven_dimensi) berkunci id_category3, dalam urutan id. */
 	private function all_material()
 	{
 		$rows = $this->db->query(
 			"SELECT m.id_category3, m.nama, m.spek, m.hardness, m.thickness, m.maker, m.aktif, m.id_bentuk,
-					m.id_category2, m.id_spesifikasi, b.nm_bentuk
+					m.id_category2, m.id_spesifikasi, b.nm_bentuk,
+					(SELECT d.nilai_dimensi FROM child_inven_dimensi d JOIN ms_dimensi md ON md.id_dimensi = d.id_dimensi
+					  WHERE d.id_category3 = m.id_category3 AND UPPER(md.nm_dimensi) = 'WIDTH' LIMIT 1) AS width
 			 FROM ms_inventory_category3 m
 			 LEFT JOIN ms_bentuk b ON b.id_bentuk = m.id_bentuk
 			 WHERE m.deleted = 0 ORDER BY m.id_category3"
@@ -489,113 +455,49 @@ class Inventory_4_model extends BF_Model
 	}
 
 	/**
-	 * Material Ekuivalen. Otomatis: (1) spesifikasi sama, (2) thickness sama.
-	 * Sheet juga mendapat Roll; Roll tidak mendapat Sheet. Manual dua arah dan berantai.
-	 * @return array ['sp' => row|null, 'list' => [row + ->rel], 'ids' => [id]]
+	 * Material Ekuivalen (konsep client 15 Des 2026), otomatis dari Master Spesifikasi:
+	 *  1) spesifikasi material = spesifikasi ini ATAU salah satu spesifikasi ekuivalennya (dua arah, tidak berantai);
+	 *  2) Thickness sama;
+	 *  3) Sheet dengan Sheet: Width juga sama. Roll ekuivalen untuk Sheet (cukup Thickness), tidak sebaliknya.
+	 * Tidak ada tambah / hapus manual per material (tabel lama ms_material_ekuivalen tidak dipakai lagi).
+	 * @return array ['sp' => row|null, 'setara' => [row spesifikasi], 'list' => [row material]]
 	 */
-	public function eq_calc($self, $id_spek, $thickness, $is_sheet, $manual, $exclude)
+	public function eq_calc($self, $id_spek, $thickness, $is_sheet, $width = '')
 	{
-		$sp  = $id_spek !== '' ? $this->get_spesifikasi($id_spek) : null;
-		$all = $this->all_material();
-		$manual  = array_flip((array) $manual);
-		$exclude = array_flip((array) $exclude);
-
-		// Graf manual milik material lain (pasangan milik $self diganti oleh $manual dari form)
-		$adj = array();
-		$pairs = $this->db->query("SELECT id_category3_a a, id_category3_b b FROM ms_material_ekuivalen WHERE tipe = 'manual'")->result();
-		foreach ($pairs as $p) {
-			if ($p->a === $self || $p->b === $self) {
-				continue;
-			}
-			$adj[$p->a][] = $p->b;
-			$adj[$p->b][] = $p->a;
+		$sp     = $id_spek !== '' ? $this->get_spesifikasi($id_spek) : null;
+		$setara = $sp ? $this->spek_ekuivalen($sp->id_spesifikasi) : array();
+		$list   = array();
+		if (!$sp) {
+			return array('sp' => null, 'setara' => array(), 'list' => $list);
 		}
 
-		// Hanya material dengan thickness yang sama yang boleh tampil (otomatis, manual, maupun berantai).
-		// Bila thickness material ini belum diisi, filter belum diberlakukan.
-		$thick_known = ($thickness !== '' && $thickness !== null && is_numeric($thickness));
+		// Kunci pencocokan: id spesifikasi, dan (data lama tanpa id) alloy + nama spesifikasi.
+		$by_id = array($sp->id_spesifikasi => 1);
+		$by_nm = array($sp->id_category2 . '|' . strtoupper(trim($sp->nama)) => 1);
+		foreach ($setara as $s) {
+			$by_id[$s->id_spesifikasi] = 1;
+			$by_nm[$s->id_category2 . '|' . strtoupper(trim($s->nama))] = 1;
+		}
 
-		$direct = array();
-		$rel = array();
-		foreach ($all as $id => $m) {
+		foreach ($this->all_material() as $id => $m) {
 			if ($id === $self) {
 				continue;
 			}
-			if (isset($manual[$id])) {
-				if ($thick_known && !$this->same_thick($m->thickness, $thickness)) {
+			$spek_ok = ((string) $m->id_spesifikasi !== '')
+				? isset($by_id[$m->id_spesifikasi])
+				: isset($by_nm[$m->id_category2 . '|' . strtoupper(trim((string) $m->spek))]);
+			if (!$spek_ok || !$this->same_num($m->thickness, $thickness)) {
+				continue;
+			}
+			if ($m->id_bentuk === self::BENTUK_SHEET) {
+				// Sheet hanya ekuivalen dengan Sheet yang Width-nya sama.
+				if (!$is_sheet || !$this->same_num($m->width, $width)) {
 					continue;
 				}
-				$direct[] = $id;
-				$rel[$id] = 'manual';
-				continue;
 			}
-			if (!$sp || isset($exclude[$id])) {
-				continue;
-			}
-			$spek_ok = $m->id_spesifikasi === $sp->id_spesifikasi
-				|| ($m->id_category2 === $sp->id_category2 && strcasecmp(trim((string) $m->spek), $sp->nama) === 0);
-			$auto_ok = $is_sheet ? true : $m->id_bentuk !== self::BENTUK_SHEET;
-			if ($spek_ok && $auto_ok && $this->same_thick($m->thickness, $thickness)) {
-				$direct[] = $id;
-				$rel[$id] = ($is_sheet && $m->id_bentuk !== self::BENTUK_SHEET) ? 'roll_sheet' : 'sama';
-			}
+			$list[] = $m;
 		}
-
-		$seen = array($self => 1);
-		foreach ($direct as $id) {
-			$seen[$id] = 1;
-		}
-		$queue = $direct;
-		$order = array();
-		while ($queue) {
-			$cur = array_shift($queue);
-			$order[] = $cur;
-			foreach (isset($adj[$cur]) ? $adj[$cur] : array() as $x) {
-				if (isset($seen[$x]) || !isset($all[$x])) {
-					continue;
-				}
-				if ($thick_known && !$this->same_thick($all[$x]->thickness, $thickness)) {
-					continue;
-				}
-				$seen[$x] = 1;
-				$rel[$x] = 'berantai';
-				$queue[] = $x;
-			}
-		}
-
-		$list = array();
-		foreach ($order as $id) {
-			$row = clone $all[$id];
-			$row->rel = $rel[$id];
-			$list[] = $row;
-		}
-		return array('sp' => $sp, 'list' => $list, 'ids' => $order);
-	}
-
-	/** Pencarian material untuk ditambah manual (maks 30). */
-	public function eq_cari($self, $shown, $q, $thickness = null)
-	{
-		$thick_known = ($thickness !== '' && $thickness !== null && is_numeric($thickness));
-		$q = strtolower(trim($q));
-		$shown = array_flip((array) $shown);
-		$out = array();
-		$total = 0;
-		foreach ($this->all_material() as $id => $m) {
-			if ($id === $self || isset($shown[$id])) {
-				continue;
-			}
-			if ($thick_known && !$this->same_thick($m->thickness, $thickness)) {
-				continue;
-			}
-			if ($q !== '' && strpos(strtolower(implode(' ', array($m->id_category3, $m->nama, $m->spek, $m->maker))), $q) === false) {
-				continue;
-			}
-			$total++;
-			if (count($out) < 30) {
-				$out[] = $m;
-			}
-		}
-		return array('list' => $out, 'total' => $total);
+		return array('sp' => $sp, 'setara' => $setara, 'list' => $list);
 	}
 
 	/*

@@ -9,9 +9,15 @@ $status_map = [
     'draft'              => ['label' => 'Draft',              'cls' => 'default'],
     'waiting_checker'    => ['label' => 'Waiting Checker',    'cls' => 'info'],
     'waiting_management' => ['label' => 'Waiting Management', 'cls' => 'primary'],
-    'paid'               => ['label' => 'Paid',               'cls' => 'success'],
-    'rejected'           => ['label' => 'Rejected',           'cls' => 'danger'],
+    'open'               => ['label' => 'Belum diajukan',     'cls' => 'warning'],
+    'partial'            => ['label' => 'Dibayar Sebagian',   'cls' => 'info'],
+    'waiting_payment'    => ['label' => 'Menunggu Pembayaran', 'cls' => 'warning'],
+    'paid'               => ['label' => 'Lunas',              'cls' => 'success'],
+    'rejected'           => ['label' => 'Request Ditolak',    'cls' => 'danger'],
 ];
+$bal = $bal ?? null;
+$riwayat = $riwayat ?? [];
+$fv = function ($x) { return number_format((float) $x, 2, ',', '.'); };
 $st = $status_map[$status] ?? ['label' => $status, 'cls' => 'default'];
 ?>
 
@@ -19,8 +25,8 @@ $st = $status_map[$status] ?? ['label' => $status, 'cls' => 'default'];
 <div id="print_invoice_area">
 <?php if ($status === 'rejected' && !empty($inv['reject_reason'])): ?>
 <div class="alert alert-danger">
-    <b>Request Payment Ditolak.</b> Alasan: <?= htmlspecialchars($inv['reject_reason']) ?><br>
-    <small>Klik <b>Edit</b> untuk memperbaiki dan mengirim ulang ke Checker.</small>
+    <b>Request Payment Ditolak<?= !empty($inv['reject_by']) ? ' oleh ' . htmlspecialchars($inv['reject_by']) : '' ?>.</b> Alasan: <?= htmlspecialchars($inv['reject_reason']) ?><br>
+    <small>Perbaiki bila perlu (Edit), lalu <b>ajukan ulang</b> pembayarannya lewat tombol Ajukan.</small>
 </div>
 <?php endif; ?>
 
@@ -37,7 +43,39 @@ $st = $status_map[$status] ?? ['label' => $status, 'cls' => 'default'];
     <tr><th>Bank</th><td><?= htmlspecialchars($inv['bank'] . ' ' . $inv['no_bank'] . ($inv['nm_acc_bank'] ? ' a.n. ' . $inv['nm_acc_bank'] : '')) ?></td></tr>
     <tr><th>Dokumen</th><td><?= $inv['link_doc'] ? '<a href="' . base_url($inv['link_doc']) . '" target="_blank">' . basename($inv['link_doc']) . '</a>' : 'Tidak ada' ?></td></tr>
     <tr><th>Catatan</th><td><?= htmlspecialchars($inv['notes'] ?? '') ?></td></tr>
+    <tr><th>Jatuh Tempo</th><td><?= !empty($inv['jatuh_tempo']) ? date('d-m-Y', strtotime($inv['jatuh_tempo'])) : '-' ?><?= $bal && $bal['sisa'] > 0 && !empty($inv['jatuh_tempo']) && $inv['jatuh_tempo'] < date('Y-m-d') ? ' <span class="label label-danger">lewat tempo</span>' : '' ?></td></tr>
 </table>
+
+<?php if ($bal) : ?>
+<h5>Posisi Hutang (<?= htmlspecialchars($inv['curr'] ?: 'IDR') ?>)</h5>
+<table class="table table-bordered table-condensed" style="margin-bottom:12px">
+    <tr><th width="40%">Hutang</th><td class="text-right"><?= $fv($bal['hutang']) ?></td></tr>
+    <tr><th>Sudah dibayar</th><td class="text-right"><?= $fv($bal['paid']) ?></td></tr>
+    <tr><th>Sedang diajukan</th><td class="text-right"><?= $fv($bal['pend']) ?></td></tr>
+    <tr><th><b>Sisa hutang</b></th><td class="text-right"><b><?= $fv($bal['sisa']) ?></b></td></tr>
+</table>
+<h5>Riwayat Pengajuan / Cicilan</h5>
+<?php if (!$riwayat) : ?>
+<p class="text-muted">Belum ada pengajuan. Ajukan pembayaran lewat tombol <b>Ajukan</b> (boleh sebagian).</p>
+<?php else : ?>
+<table class="table table-bordered table-condensed" style="margin-bottom:12px">
+    <thead><tr><th>No. Request</th><th>Tanggal</th><th>Rencana Bayar</th><th class="text-right">Nilai (<?= htmlspecialchars($inv['curr'] ?: 'IDR') ?>)</th><th>Status</th><th>No. Payment</th><th>Alasan Reject</th></tr></thead>
+    <tbody>
+    <?php foreach ($riwayat as $r) : $s = Purchase_order_payment_model::status_req($r); ?>
+        <tr>
+            <td><?= htmlspecialchars($r['no_request']) ?></td>
+            <td><?= $r['created_on'] ? date('d-m-Y', strtotime($r['created_on'])) : '-' ?></td>
+            <td><?= $r['tgl_rencana'] ? date('d-m-Y', strtotime($r['tgl_rencana'])) : '-' ?></td>
+            <td class="text-right"><?= $fv($r['nilai_valas'] !== null ? $r['nilai_valas'] : $r['jumlah'] / max(1, (float) $inv['kurs'])) ?></td>
+            <td><span class="label label-<?= $s[1] ?>"><?= $s[0] ?></span></td>
+            <td><?= htmlspecialchars($r['id_payment'] ?: '-') ?><?= $r['tgl_bayar'] ? '<br><small>' . date('d-m-Y', strtotime($r['tgl_bayar'])) . '</small>' : '' ?></td>
+            <td><?= $r['reject_reason'] && ((string) $r['sts_reject'] === '1' || (string) $r['sts_reject_manage'] === '1') ? htmlspecialchars($r['reject_reason']) . ($r['reject_by'] ? '<br><small>oleh ' . htmlspecialchars($r['reject_by']) . '</small>' : '') : '-' ?></td>
+        </tr>
+    <?php endforeach; ?>
+    </tbody>
+</table>
+<?php endif; ?>
+<?php endif; ?>
 
 <h5>Rincian Nilai</h5>
 <table class="table table-bordered table-condensed">

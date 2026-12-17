@@ -254,55 +254,16 @@ class Purchase_request extends Admin_Controller
 
 	function AddMaterial()
 	{
-		$loop = $_GET['jumlah'] + 1;
-		$material = $this->db->query("SELECT a.*, b.nama as alloy, c.nm_bentuk as bentuk FROM ms_inventory_category3 as a JOIN ms_inventory_category2 as b ON a.id_category2 = b.id_category2 JOIN ms_bentuk as c ON a.id_bentuk = c.id_bentuk WHERE a.deleted = '0'  ")->result();
+		// 15 Des 2026: pilih Bentuk dulu, lalu Material (terfilter menurut bentuk) - sama dengan mockup
+		$loop = (int) $_GET['jumlah'] + 1;
+		$opsi_bentuk = $this->Pr_model->opsi_bentuk();
+		$opsi_material = $this->Pr_model->opsi_material('');
 		echo "
 		<tr id='tr_$loop'>
-		<td width='300px'><select class='form-control select2' id='dt_idmaterial_$loop' name='dt[$loop][idmaterial]'	onchange ='CariProperties($loop)'>
-		<option value=''>Pilih</option>";
-		foreach ($material as $material) {
-			if ($material->id_bentuk == 'B2000001') {
-				$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '22' ")->result();
-				$thickness = $dimensi[0]->nilai_dimensi;
-				echo "<option value='$material->id_category3'>$material->id_category3|$material->nama-$material->maker</option>";
-			} elseif ($material->id_bentuk == 'B2000002') {
-				$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '25' ")->result();
-				$thickness = $dimensi[0]->nilai_dimensi;
-				echo "<option value='$material->id_category3'>$material->id_category3|$material->nama-$material->maker</option>";
-			} elseif ($material->id_bentuk == 'B2000003') {
-				$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '30' ")->result();
-				$thickness = $dimensi[0]->nilai_dimensi;
-				echo "<option value='$material->id_category3'>$material->id_category3|$material->nama-$material->maker</option>";
-			} elseif ($material->id_bentuk == 'B2000004') {
-				$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '8' ")->result();
-				$thickness = $dimensi[0]->nilai_dimensi;
-				$dimensi2 = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '9' ")->result();
-				$thickness2 = $dimensi[0]->nilai_dimensi;
-				echo "<option value='$material->id_category3'>$material->id_category3|$material->nama-$material->maker</option>";
-			} elseif ($material->id_bentuk == 'B2000005') {
-				$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '11' ")->result();
-				$thickness = $dimensi[0]->nilai_dimensi;
-				echo "<option value='$material->id_category3'>$material->id_category3|$material->nama-$material->maker</option>";
-			} elseif ($material->id_bentuk == 'B2000006') {
-				$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '13' ")->result();
-				$thickness = $dimensi[0]->nilai_dimensi;
-				echo "<option value='$material->id_category3'>$material->id_category3|$material->nama-$material->maker</option>";
-			} elseif ($material->id_bentuk == 'B2000007') {
-				$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '15' ")->result();
-				$thickness = $dimensi[0]->nilai_dimensi;
-				$dimensi2 = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '16' ")->result();
-				$thickness2 = $dimensi[0]->nilai_dimensi;
-				echo "<option value='$material->id_category3'>$material->id_category3|$material->nama-$material->maker</option>";
-			} elseif ($material->id_bentuk == 'B2000009') {
-				$dimensi = $this->db->query("SELECT * FROM child_inven_dimensi WHERE id_category3 = '$material->id_category3' AND id_dimensi = '19' ")->result();
-				$thickness = $dimensi[0]->nilai_dimensi;
-				echo "<option value='$material->id_category3'>$material->bentuk $material->alloy $material->nama $material->hardness $thickness - $material->maker</option>";
-			};
-		};
-		echo "</select></td>
-		<td id='bentuk_" . $loop . "' width='250px'><input readonly type='text' class='form-control autoNumeric text-right' id='dt_bentuk_$loop' required name='dt[$loop][bentuk]' ></td>
-		<td id='idbentuk_" . $loop . "' hidden><input readonly type='number' class='form-control' id='dt_idbentuk_$loop' required name='dt[$loop][idbentuk]' ></td>
-		<td class='100px'>
+		<td width='200px'><select class='form-control select2' id='dt_idbentuk_$loop' name='dt[$loop][idbentuk]' onchange='PilihBentuk($loop)'>$opsi_bentuk</select>
+		<input type='hidden' id='dt_bentuk_$loop' name='dt[$loop][bentuk]'></td>
+		<td width='300px'><select class='form-control select2' id='dt_idmaterial_$loop' name='dt[$loop][idmaterial]' onchange='CariProperties($loop)'>$opsi_material</select></td>
+		<td class='col-idod' width='100px'>
 		<select class='form-control' id='dt_idameter_$loop' name='dt[$loop][idameter]'>
 		<option value='200'>200</option>
 		<option value='250'>250</option>
@@ -310,20 +271,26 @@ class Purchase_request extends Admin_Controller
 		<option value='400'>400</option>
 		<option value='500'>500</option>
 		</select>
-		</td width='100px'>
-		<td><input type='text' class='form-control autoNumeric text-right' id='dt_odameter_$loop' 			required name='dt[$loop][odameter]' 	></td>
-		<td hidden><input type='number' class='form-control' id='dt_qty_$loop' 			required name='dt[$loop][qty]' 		onkeyup='HitungTweight(" . $loop . ")'></td>
-		<td hidden><input type='number' class='form-control maskMoney' id='dt_weight_$loop' 			required name='dt[$loop][weight]' 	onkeyup='HitungTweight(" . $loop . ")'></td>
-		<td id='HasilTwight_" . $loop . "' width='150px'><input type='text' class='form-control autoNumeric text-right' id='dt_totalweight_$loop' 	required name='dt[$loop][totalweight]' ></td>
-		<td width='150px'><input type='text' style='min-width: 100px;' class='form-control text-right autoNumeric' id='dt_width_$loop' 	required name='dt[$loop][width]' ></td>
-		<td width='150px'><input type='text' style='min-width: 100px;' class='form-control text-right autoNumeric' id='dt_length_$loop' 	required name='dt[$loop][length]' ></td>
+		</td>
+		<td class='col-idod'><input type='text' class='form-control autoNumeric text-right' id='dt_odameter_$loop' required name='dt[$loop][odameter]'></td>
+		<td class='col-sheet' id='qs_$loop'></td>
+		<td class='col-sheet' id='ws_$loop'></td>
+		<td hidden><input type='number' class='form-control' id='dt_qty_$loop' required name='dt[$loop][qty]' onkeyup='HitungTweight(" . $loop . ")'></td>
+		<td hidden><input type='number' class='form-control maskMoney' id='dt_weight_$loop' required name='dt[$loop][weight]' onkeyup='HitungTweight(" . $loop . ")'></td>
+		<td id='HasilTwight_" . $loop . "' width='150px'><input type='text' class='form-control autoNumeric text-right' id='dt_totalweight_$loop' required name='dt[$loop][totalweight]'></td>
+		<td width='150px'><input type='text' style='min-width: 100px;' class='form-control text-right autoNumeric' id='dt_width_$loop' required name='dt[$loop][width]'></td>
+		<td width='150px'><input type='text' style='min-width: 100px;' class='form-control text-right autoNumeric' id='dt_length_$loop' required name='dt[$loop][length]'></td>
 		<td id='supplier_" . $loop . "' width='250px'><select style='min-width: 100px;' class='form-control select2' id='dt_suplier_$loop' name='dt[$loop][suplier]'>
 		<option value=''>Empty</option></select></td>
-		<td width='150px'><input type='text' class='form-control datepicker' readonly id='dt_tanggal_$loop' 	required name='dt[$loop][tanggal]' 	></td>
-		<td width='150px'><input type='text' class='form-control' id='dt_keterangan_$loop' 	required name='dt[$loop][keterangan]' 	></td>
+		<td width='150px'><input type='text' class='form-control datepicker' readonly id='dt_tanggal_$loop' required name='dt[$loop][tanggal]'></td>
+		<td width='150px'><input type='text' class='form-control' id='dt_keterangan_$loop' required name='dt[$loop][keterangan]'></td>
 		<td width='100px'><button type='button' class='btn btn-sm btn-danger' title='Hapus Data' data-role='qtip' onClick='return HapusItem($loop);'><i class='fa fa-close'></i></button></td>
 		</tr>
 		";
+	}
+	function MaterialByBentuk()
+	{
+		echo $this->Pr_model->opsi_material($this->input->get('id_bentuk'));
 	}
 	function CariBentuk()
 	{
@@ -345,7 +312,7 @@ class Purchase_request extends Admin_Controller
 		$input_qty_sheet = '';
 		$input_weight_sheet = '';
 		if ($id_bentuk == 'B2000002') {
-			$input_qty_sheet = '<input type="text" class="form-control autoNumeric text-right" id="dt_qtysheet_' . $loop . '" name="dt[' . $loop . '][qtysheet]" onchange="hitung_sheet(' . $loop . ')" required>';
+			$input_qty_sheet = '<input type="text" class="form-control autoNumeric text-right" id="dt_qtysheet_' . $loop . '" name="dt[' . $loop . '][qtysheet]" onchange="hitung_sheet(' . $loop . ')">';
 
 			$input_weight_sheet = '<input type="text" class="form-control autoNumeric text-right" id="dt_weightsheet_' . $loop . '" name="dt[' . $loop . '][weightsheet]" value="' . $kategory3[0]->total_weight . '" readonly>';
 		}
@@ -707,6 +674,11 @@ class Purchase_request extends Admin_Controller
 			$odameter = ($get_material->id_bentuk !== 'B2000002') ? str_replace(',', '', $used['odameter']) : 0;
 			$qty_sheet = ($get_material->id_bentuk == 'B2000002') ? str_replace(',', '', $used['qtysheet']) : 0;
 			$weight_sheet = ($get_material->id_bentuk == 'B2000002') ? $get_material->total_weight : 0;
+			// Qty Sheet boleh kosong bila Total Weight diisi: hitung dari berat per lembar (bulat terdekat).
+			if ($get_material->id_bentuk == 'B2000002' && !((float) $qty_sheet > 0)) {
+				$tw_sheet = (float) str_replace(',', '', $used['totalweight']);
+				$qty_sheet = ((float) $weight_sheet > 0) ? round($tw_sheet / (float) $weight_sheet) : 0;
+			}
 
 			$dt =  array(
 				'no_pr'					=> $code,
@@ -819,6 +791,14 @@ class Purchase_request extends Admin_Controller
 			$odameter = ($get_material->id_bentuk !== 'B2000002') ? str_replace(',', '', $used['odameter']) : 0;
 			$qty_sheet = ($get_material->id_bentuk == 'B2000002') ? str_replace(',', '', $used['qtysheet']) : 0;
 			$weight_sheet = ($get_material->id_bentuk == 'B2000002') ? str_replace(',', '', $used['weightsheet']) : 0;
+			if ($get_material->id_bentuk == 'B2000002' && !((float) $weight_sheet > 0)) {
+				$weight_sheet = (float) $get_material->total_weight;
+			}
+			// Qty Sheet boleh kosong bila Total Weight diisi: hitung dari berat per lembar (bulat terdekat).
+			if ($get_material->id_bentuk == 'B2000002' && !((float) $qty_sheet > 0)) {
+				$tw_sheet = (float) str_replace(',', '', $used['totalweight']);
+				$qty_sheet = ((float) $weight_sheet > 0) ? round($tw_sheet / (float) $weight_sheet) : 0;
+			}
 			$dt =  array(
 				'no_pr'					=> $code,
 				'id_dt_pr'				=> $code . '-' . $numb1,

@@ -38,6 +38,13 @@ $coil_nw = 0;
 foreach ($coils as $c) {
     $coil_nw += $c['net_weight'];
 }
+$lokal = (($ros['tipe_po'] ?? '') === 'Lokal');
+$ada_qs = false;
+foreach ($coils as $c) {
+    if (!empty($c['qty_sheet_do'])) {
+        $ada_qs = true;
+    }
+}
 $nama = [];
 foreach ($details as $d) {
     $nama[$d['id_po_detail']] = ($d['nm_alias'] ?? '') ?: $d['nm_barang'];
@@ -59,12 +66,13 @@ foreach ($details as $d) {
     .ros-mat { font-size: 12.5px; }
     .ros-mat th { text-align: center; vertical-align: middle !important; }
     .ros-mat tfoot td { background: #f4f8fb; font-weight: 700; }
-    .ros-g1 { background: #e6f0f7 !important; } .ros-g2 { background: #fdf3e1 !important; } .ros-g3 { background: #e6f6ec !important; }
+    .ros-g1 { background: #e6f0f7 !important; color: #000 !important; } .ros-g2 { background: #fdf3e1 !important; color: #000 !important; } .ros-g3 { background: #e6f6ec !important; color: #000 !important; }
 </style>
 
 <div class="box box-primary">
     <div class="box-header with-border">
         <h3 class="box-title">ROS <?= $e($ros['id']) ?>
+            <?= $lokal ? '<span class="label label-default">Lokal</span>' : '<span class="label label-primary">Import</span>' ?>
             <?= $draft ? '<span class="label label-warning">Draft</span>' : '<span class="label label-success">Closed</span>' ?>
         </h3>
         <div class="pull-right">
@@ -77,9 +85,13 @@ foreach ($details as $d) {
     </div>
     <div class="box-body">
         <div class="ros-sum">
+            <?php if (!$lokal) : ?>
             <div><small>PIB Value (Rp)</small><b><?= $f($T['rp']) ?></b></div>
             <div><small>F&amp;C Estimation (Rp)</small><b><?= $f($fc) ?></b></div>
             <div class="y"><small>Total Biaya LS (Rp)</small><b><?= $f($ls_tot) ?></b></div>
+            <?php else : ?>
+            <div><small>Nilai PO diterima (Rp)</small><b><?= $f($T['rp']) ?></b></div>
+            <?php endif; ?>
             <div class="g"><small>Total Inventory Value (Rp)</small><b><?= $f($T['inv']) ?></b></div>
             <div class="p"><small>Net Kg Material / Coil</small><b><?= $f($T['kg'], 2) ?> / <?= count($coils) ?></b></div>
         </div>
@@ -92,21 +104,31 @@ foreach ($details as $d) {
                         <dl class="ros-dl">
                             <dt>Supplier</dt><dd><?= $e($ros['nm_supplier']) ?></dd>
                             <dt>No. PO</dt><dd><?= $e($ros['no_po']) ?></dd>
-                            <dt>DP PO</dt><dd><?= $dp['ada_dp'] ? $f($dp['persen'], 2) . '% ' . ($dp['dibayar'] ? '(sudah dibayar)' : '<span class="text-red">(belum dibayar)</span>') : 'Tanpa DP' ?></dd>
+                            <dt>Tipe PO</dt><dd><?= $lokal ? 'Lokal (hanya Packing List)' : 'Import' ?></dd>
+                            <dt>DP PO</dt><dd><?= $dp['ada_dp'] ? $f($dp['persen'], 2) . '% ' . ($dp['dibayar'] ? '(lunas)' : '<span class="text-red">(belum lunas)</span>') : 'Tanpa DP' ?></dd>
                             <dt>Dibuat</dt><dd><?= $e($ros['created_by']) ?>, <?= $t($ros['created_date']) ?></dd>
                             <?php if (!$draft) :
                                 $inc = ['open' => 'Open', 'saved' => 'Saved (Draft)', 'submitted' => 'Submitted', 'closed' => 'Closed'];
                                 $pay = ['proses_payment' => 'Proses Payment', 'close' => 'Close']; ?>
                                 <dt>Closed</dt><dd><?= $e($ros['closed_by'] ?? '') ?>, <?= $t($ros['closed_date'] ?? '') ?></dd>
                                 <dt>Status Incoming</dt><dd><?= $inc[$ros['status_incoming'] ?? ''] ?? '-' ?></dd>
+                                <?php if (!$lokal) : ?>
                                 <dt>Status Payment</dt><dd><?= $pay[$ros['status_payment'] ?? ''] ?? '-' ?></dd>
                                 <dt>No. Jurnal</dt><dd><?= $e(($ros['no_jurnal'] ?? '') ?: '-') ?></dd>
+                                <?php endif; ?>
                             <?php endif; ?>
                         </dl>
                     </div>
                 </div>
             </div>
             <div class="col-md-6">
+                <?php if ($lokal) : ?>
+                <div class="ros-step" style="margin-top:0">
+                    <div class="ros-step-h">PO Lokal</div>
+                    <div class="ros-step-b"><div class="text-muted">ROS Lokal hanya untuk Packing List: tanpa PIB, LS, Insurance, Others, jurnal ROS, dan pembayaran PIB.
+                        Nilai = Kg x harga PO (Rp). Jurnal JV003 dibuat saat Submit Incoming.</div></div>
+                </div>
+                <?php else : ?>
                 <div class="ros-step" style="margin-top:0">
                     <div class="ros-step-h">PIB Data</div>
                     <div class="ros-step-b">
@@ -119,6 +141,7 @@ foreach ($details as $d) {
                         </dl>
                     </div>
                 </div>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -168,6 +191,7 @@ foreach ($details as $d) {
             </div>
         </div>
 
+        <?php if (!$lokal) : ?>
         <div class="ros-step">
             <div class="ros-step-h">Biaya (F&amp;C, LS, Insurance, Other)</div>
             <div class="ros-step-b">
@@ -209,6 +233,7 @@ foreach ($details as $d) {
             </div>
         </div>
 
+        <?php endif; ?>
         <div class="ros-step">
             <div class="ros-step-h">Coil Detail (<?= count($coils) ?> coil, N.W. <?= $f($coil_nw, 2) ?> Kg)</div>
             <div class="ros-step-b table-responsive">
@@ -217,7 +242,7 @@ foreach ($details as $d) {
                 <?php else : ?>
                     <table class="table table-bordered table-condensed">
                         <thead>
-                            <tr><th>No</th><th>Material</th><th>Coil No.</th><th>Internal Code</th><th class="num">N.W. (Kg)</th><th class="num">G.W. (Kg)</th><th class="num">Length (M)</th><th>BPM</th><th>Pack</th><th>Baby</th></tr>
+                            <tr><th>No</th><th>Material</th><th>Coil No.</th><th>Internal Code</th><th class="num">N.W. (Kg)</th><th class="num">G.W. (Kg)</th><th class="num">Length (M)</th><th>BPM</th><th>Pack</th><?= $ada_qs ? '<th class="num">Qty Sheet (DO)</th>' : '' ?><th>Baby</th></tr>
                         </thead>
                         <tbody>
                             <?php foreach ($coils as $i => $c) : ?>
@@ -231,6 +256,7 @@ foreach ($details as $d) {
                                     <td class="num"><?= $f($c['length_m'], 2) ?></td>
                                     <td><?= $e($c['bpm']) ?></td>
                                     <td><?= $e($c['pack_no'] ?: '-') ?></td>
+                                    <?= $ada_qs ? '<td class="num">' . (!empty($c['qty_sheet_do']) ? $f($c['qty_sheet_do']) : '-') . '</td>' : '' ?>
                                     <td><?= $c['is_baby'] ? 'Y (' . $e($c['parent_coil_no']) . ')' : 'N' ?></td>
                                 </tr>
                             <?php endforeach; ?>
@@ -240,7 +266,7 @@ foreach ($details as $d) {
             </div>
         </div>
 
-        <?php if (!$draft) :
+        <?php if (!$draft && !$lokal) :
             $warna = ['belum' => 'default', 'ditolak' => 'danger', 'menunggu' => 'warning', 'proses' => 'info', 'lunas' => 'success']; ?>
             <div class="ros-step">
                 <div class="ros-step-h">Pembayaran PIB <small style="font-weight:400">diajukan per komponen di tab Payment Process (daftar ROS)</small></div>

@@ -90,7 +90,7 @@ class Delivery_order extends Admin_Controller
 		$this->auth->restrict($this->managePermission);
 		$id = $this->uri->segment(3);
 		$data['header'] = $this->Delivery_order_model->getHeaderPenawaran($id);
-		$data['detail']  = $this->Delivery_order_model->PrintDetail($id);
+		$data['detail']  = $this->Delivery_order_model->PrintDetailSpk($id);
 		$this->load->view('PrintHeader', $data);
 	}
 	public function PrintHeader()
@@ -100,7 +100,7 @@ class Delivery_order extends Admin_Controller
 		$this->auth->restrict($this->managePermission);
 		$id = $this->uri->segment(3);
 		$data['header'] = $this->Delivery_order_model->getHeaderPenawaran($id);
-		$data['detail']  = $this->Delivery_order_model->PrintDetail($id);
+		$data['detail']  = $this->Delivery_order_model->PrintDetailSpk($id);
 		$this->load->view('PrintHeader2', $data);
 		$html = ob_get_contents();
 
@@ -546,13 +546,14 @@ class Delivery_order extends Admin_Controller
 		foreach ($dt as $dt) {
 			$loop++;
 			$id_category3	= $dt->id_material;
-			$lot			= $this->db->query("SELECT * FROM stock_material WHERE id_gudang = '3' AND id_category3='$id_category3' AND width = $dt->width  AND no_surat like '%$nomor->no_surat%' AND status_do='OPN' ")->result();
+			$in_ids			= "'" . implode("','", array_map(array($this->db, 'escape_str'), array_merge(array($id_category3), $this->Delivery_order_model->ekuivalen_ids($id_category3)))) . "'"; // material SPK + ekuivalen
+			$lot			= $this->db->query("SELECT * FROM stock_material WHERE id_gudang = '3' AND id_category3 IN ($in_ids) AND width = $dt->width  AND no_surat like '%$nomor->no_surat%' AND status_do='OPN' ")->result();
 			// if(empty($lot)) {
-			// 	$lot			= $this->db->query("SELECT * FROM stock_material WHERE id_gudang = '3' AND id_category3='$id_category3' AND width = $dt->width AND no_surat like '%$nomor->no_surat%' AND status_do='OPN' ")->result();
+			// 	$lot			= $this->db->query("SELECT * FROM stock_material WHERE id_gudang = '3' AND id_category3 IN ($in_ids) AND width = $dt->width AND no_surat like '%$nomor->no_surat%' AND status_do='OPN' ")->result();
 			// }
 
 			if (empty($lot)) {
-				$lot			= $this->db->query("SELECT * FROM stock_material WHERE id_gudang = '3' AND id_category3='$id_category3' AND width = $dt->width AND no_surat like '%$nomor->no_surat%' AND status_do='OPN' ")->result();
+				$lot			= $this->db->query("SELECT * FROM stock_material WHERE id_gudang = '3' AND id_category3 IN ($in_ids) AND width = $dt->width AND no_surat like '%$nomor->no_surat%' AND status_do='OPN' ")->result();
 			}
 
 			$check_bentuk = $this->db->get_where('ms_inventory_category3', ['id_category3' => $id_category3])->row();
@@ -618,6 +619,13 @@ class Delivery_order extends Admin_Controller
 					$totalbrt += $lot->totalweight;
 					$totalberat = number_format($totalbrt, 2);
 					$numb++;
+					$ekv_note = '';
+					$ekv_req = '';
+					if ((string) $lot->id_category3 !== (string) $dt->id_material) {
+						$ekv_nm = $this->db->get_where('ms_inventory_category3', array('id_category3' => $lot->id_category3))->row();
+						$ekv_note = "<small class='text-red'><b>Ekuivalen:</b> " . htmlspecialchars($ekv_nm ? $ekv_nm->nama : $lot->id_category3, ENT_QUOTES) . " (dokumen tetap " . htmlspecialchars($nm_material, ENT_QUOTES) . ")</small>";
+						$ekv_req = "required";
+					}
 
 
 					echo " <tr id='row_" . $loop . "' class='baris_" . $loop . $numb . "'>
@@ -647,11 +655,11 @@ class Delivery_order extends Admin_Controller
 				<input type='hidden' class='form-control input-sm' id='dp_idstock_$loop$numb'  value='$lot->id_stock' name='dp[$loop$numb][id_stock]' readonly>
 				
 				<input type='text' class='form-control' value='$lot->lotno' id='dp_lot_$loop$numb' name='dp[$loop$numb][lot]' readonly>			
-				
+				$ekv_note
 				</td>
 				<td><input type='text' class='form-control input-sm text-right autoNumeric qty' value='$lot->qty' placeholder='Qty' id='dp_qty_mat_$loop$numb' required name='dp[$loop$numb][qty_mat]' readonly></td>
 				<td><input type='text' class='form-control input-sm text-right autoNumeric berat' placeholder='Weight' id='dp_weight_mat_$loop$numb' required name='dp[$loop$numb][weight_mat]' value='$lot->totalweight' readonly></td>
-				<td><input type='text' class='form-control input-sm' placeholder='Remarks' id='dp_remarks_$loop$numb' name='dp[$loop$numb][remarks]'></td>
+				<td><input type='text' class='form-control input-sm' placeholder='" . ($ekv_req ? 'Alasan pakai material ekuivalen (wajib)' : 'Remarks') . "' id='dp_remarks_$loop$numb' name='dp[$loop$numb][remarks]' $ekv_req></td>
 				
 				<td><a class='text-red' href='javascript:void(0)' title='Hapus' onClick='delRow($loop$numb,$loop)'><i class='fa fa-trash'></i>
 				</a>
@@ -696,7 +704,7 @@ class Delivery_order extends Admin_Controller
 
 
 
-		$lot			= $this->db->query("SELECT * FROM stock_material WHERE id_gudang = '3' AND id_category3='$id_category3' AND width = $width  AND no_surat NOT LIKE '%%$no_penawaran%%' AND aktif='Y'")->result();
+		$lot			= $this->db->query("SELECT * FROM stock_material WHERE id_gudang = '3' AND id_category3 IN ('" . implode("','", array_map(array($this->db, 'escape_str'), array_merge(array($id_category3), $this->Delivery_order_model->ekuivalen_ids($id_category3)))) . "') AND width = $width  AND no_surat NOT LIKE '%%$no_penawaran%%' AND aktif='Y'")->result();
 
 
 
@@ -722,6 +730,9 @@ class Delivery_order extends Admin_Controller
 						<option value='0'>--Pilih--</option>";
 		foreach ($lot as $lot) {
 			$lotslit = $lot->lotno . '|' . $lot->no_surat . '|' . $lot->weight . '|' . $lot->customer;
+			if ((string) $lot->id_category3 !== (string) $id_category3) {
+				$lotslit .= ' | EKUIVALEN: ' . $lot->id_category3; // lot material ekuivalen
+			}
 			echo "<option value='$lot->id_stock'>$lotslit</option>";
 		}
 		echo "</select>
@@ -1336,6 +1347,24 @@ class Delivery_order extends Admin_Controller
 	}
 
 
+	/** Material aktual lot stok vs material SPK: bila beda harus ekuivalen. Return [kolom, pesan_error|null] */
+	private function _ekv_fields($id_material, $id_stock, $remark)
+	{
+		$f = array('id_material_aktual' => null, 'nm_material_aktual' => null, 'is_ekuivalen' => 0);
+		$sm = $id_stock ? $this->db->get_where('stock_material', array('id_stock' => $id_stock))->row() : null;
+		if ($sm && (string) $sm->id_category3 !== '' && (string) $sm->id_category3 !== (string) $id_material) {
+			if (!in_array($sm->id_category3, $this->Delivery_order_model->ekuivalen_ids($id_material))) {
+				return array($f, 'Lot ' . $sm->lotno . ' bukan material ekuivalen dari ' . $id_material . '.');
+			}
+			if (trim((string) $remark) === '') {
+				return array($f, 'Alasan pemakaian material ekuivalen wajib diisi (kolom Remarks) untuk lot ' . $sm->lotno . '.');
+			}
+			$nm = $this->db->get_where('ms_inventory_category3', array('id_category3' => $sm->id_category3))->row();
+			$f = array('id_material_aktual' => $sm->id_category3, 'nm_material_aktual' => $nm ? $nm->nama : $sm->id_category3, 'is_ekuivalen' => 1);
+		}
+		return array($f, null);
+	}
+
 	public function SaveNewHeader()
 	{
 		$this->auth->restrict($this->addPermission);
@@ -1423,6 +1452,14 @@ class Delivery_order extends Admin_Controller
 				$ArrDetail[$val]['part_number']			= isset($dt['part_number']) ? $dt['part_number'] : '';
 
 
+				list($ekf, $ekerr) = $this->_ekv_fields($dt['id_material'], (!empty($dt['id_stock']) ? $dt['id_stock'] : ($idstock ? $idstock->id_stock : 0)), isset($dt['remarks']) ? $dt['remarks'] : '');
+				if ($ekerr) {
+					echo json_encode(array('pesan' => $ekerr, 'code' => '', 'status' => 0));
+					return;
+				}
+				foreach ($ekf as $k => $v) {
+					$ArrDetail[$val][$k] = $v;
+				}
 				$ArrDetail[$val]['created_by']			    = $this->auth->user_id();
 				$ArrDetail[$val]['created_on']			    = date('Y-m-d H:i:s');
 
@@ -1466,6 +1503,14 @@ class Delivery_order extends Admin_Controller
 				$ArrDetail2[$val]['lot_slitting']			= $dt2['lot'];
 
 
+				list($ekf2, $ekerr2) = $this->_ekv_fields($dt2['id_material'], $dt2['lot'], isset($dt2['remarks']) ? $dt2['remarks'] : '');
+				if ($ekerr2) {
+					echo json_encode(array('pesan' => $ekerr2, 'code' => '', 'status' => 0));
+					return;
+				}
+				foreach ($ekf2 as $k => $v) {
+					$ArrDetail2[$val][$k] = $v;
+				}
 				$ArrDetail2[$val]['created_by']			    = $this->auth->user_id();
 				$ArrDetail2[$val]['created_on']			    = date('Y-m-d H:i:s');
 
@@ -1626,6 +1671,14 @@ class Delivery_order extends Admin_Controller
 			$ArrDetail[$val]['lot_slitting']			= $dt['lot'];
 
 
+			list($ekf, $ekerr) = $this->_ekv_fields($dt['id_material'], (!empty($dt['id_stock']) ? $dt['id_stock'] : ($idstock ? $idstock->id_stock : 0)), isset($dt['remarks']) ? $dt['remarks'] : '');
+			if ($ekerr) {
+				echo json_encode(array('pesan' => $ekerr, 'code' => '', 'status' => 0));
+				return;
+			}
+			foreach ($ekf as $k => $v) {
+				$ArrDetail[$val][$k] = $v;
+			}
 			$ArrDetail[$val]['created_by']			    = $this->auth->user_id();
 			$ArrDetail[$val]['created_on']			    = date('Y-m-d H:i:s');
 
@@ -1668,6 +1721,14 @@ class Delivery_order extends Admin_Controller
 				$ArrDetail2[$val]['lot_slitting']			= $dt2['lot'];
 
 
+				list($ekf2, $ekerr2) = $this->_ekv_fields($dt2['id_material'], $dt2['lot'], isset($dt2['remarks']) ? $dt2['remarks'] : '');
+				if ($ekerr2) {
+					echo json_encode(array('pesan' => $ekerr2, 'code' => '', 'status' => 0));
+					return;
+				}
+				foreach ($ekf2 as $k => $v) {
+					$ArrDetail2[$val][$k] = $v;
+				}
 				$ArrDetail2[$val]['created_by']			    = $this->auth->user_id();
 				$ArrDetail2[$val]['created_on']			    = date('Y-m-d H:i:s');
 
@@ -2659,7 +2720,7 @@ class Delivery_order extends Admin_Controller
 		$this->auth->restrict($this->managePermission);
 		$id = $this->uri->segment(3);
 		$data['header'] = $this->Delivery_order_model->getHeaderPenawaran($id);
-		$data['detail']  = $this->Delivery_order_model->PrintDetail($id);
+		$data['detail']  = $this->Delivery_order_model->PrintDetailSpk($id);
 		$this->load->view('PrintHeaderWord', $data);
 	}
 
@@ -2672,7 +2733,7 @@ class Delivery_order extends Admin_Controller
 		$this->auth->restrict($this->managePermission);
 		$id = $this->uri->segment(3);
 		$data['header'] = $this->Delivery_order_model->getHeaderPenawaran($id);
-		$data['detail']  = $this->Delivery_order_model->PrintDetail($id);
+		$data['detail']  = $this->Delivery_order_model->PrintDetailSpk($id);
 		$this->load->view('PrintHeaderHtml', $data);
 	}
 
@@ -2682,7 +2743,7 @@ class Delivery_order extends Admin_Controller
 		$this->auth->restrict($this->managePermission);
 		$id = $this->uri->segment(3);
 		$data['header'] = $this->Delivery_order_model->getHeaderPenawaran($id);
-		$data['detail']  = $this->Delivery_order_model->PrintDetail($id);
+		$data['detail']  = $this->Delivery_order_model->PrintDetailSpk($id);
 		$this->load->view('PrintHeader2HTML', $data);
 	}
 

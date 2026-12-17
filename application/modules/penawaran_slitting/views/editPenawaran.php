@@ -555,7 +555,7 @@
 	var active_controller	= '<?php echo($this->uri->segment(1)); ?>';
 	
 	$(document).ready(function(){
-	$('.select').select2({ width: '100%' });
+	$('.select').select2({ width: '100%', dropdownParent: $('#id_category3').closest('.modal').length ? $('#id_category3').closest('.modal') : $(document.body) });
 	$('.autoNumeric').autoNumeric();
 	$('#simpan-com').click(function(e){
 			e.preventDefault();
@@ -796,4 +796,34 @@ function getproperties(){
         return parseFloat(val);
     }
 
+</script>
+<script>
+/* A6: Penawaran Slitting memakai Pricelist dirilis (15 Des 2026). Dasar Harga, Komisi, Profit % lama tidak dipakai. */
+$(function () {
+	var info = null;
+	function fmt(n, d) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+	function num(s) { s = parseFloat(String(s).replace(/,/g, '')); return isNaN(s) ? 0 : s; }
+	$('#dasar_harga').closest('.col-sm-5').hide(); $('#dasar_harga').removeAttr('required').html('<option value="Pricelist Dirilis" selected>Pricelist Dirilis</option>');
+	$('#komisi').val(0).closest('.col-sm-12').hide(); $('#profit').val(0).closest('.col-sm-12').hide();
+	$('#komisi,#profit').removeAttr('required').removeAttr('onkeyup');
+	$('#bottom').prop('readonly', true); $('#harga_penawaran').prop('readonly', true);
+	$('label[for=komisi]').filter(function () { return $(this).text().indexOf('Bottom') > -1; }).text('Pricelist (Rp/Kg)');
+	if (!$('#plslit').length) { $('#harga_penawaran_cust').closest('.col-sm-12').before('<div class="col-sm-12" id="plslit"></div>'); }
+	function render() {
+		if (!$('#id_category3').val()) { $('#plslit').html(''); return; }
+		if (!info || !info.pl) { $('#plslit').html('<div class="alert alert-warning">Material ini belum punya Pricelist hasil Update Costing. Jalankan Update Costing di Product Costing.</div>'); return; }
+		var q = num($('#harga_penawaran_cust').val());
+		$('#plslit').html('<div class="alert alert-success">Pricelist (<b>' + info.pl.no_pl + '</b>) Rp ' + fmt(info.pl.bottom, 2) + '/Kg; Pricelist Roundup Rp ' + fmt(info.pl.roundup, 0) + '/Kg (kelipatan Rp100).</div>' + (q && q < info.pl.bottom ? '<div class="alert alert-warning">Price Quotation di bawah Pricelist: ikut Approval Direktur.</div>' : ''));
+	}
+	function load(keep) {
+		var id = $('#id_category3').val(); if (!id) { return; }
+		$.getJSON(siteurl + 'penawaran_slitting/item_info', { id_category3: id }, function (r) {
+			info = r; if (r.pl) { $('#bottom').val(fmt(r.pl.bottom, 2)); $('#harga_penawaran').val(fmt(r.pl.roundup, 0)); if (!keep) { $('#harga_penawaran_cust').val(fmt(r.pl.roundup, 0)); } }
+			$('#komisi,#profit').val(0); render();
+		});
+	}
+	$('#id_category3').on('change', function () { load(false); });
+	$('#harga_penawaran_cust').on('input', render);
+	if ($('#id_category3').val() && $('#harga_penawaran_cust').val()) { load(true); }
+});
 </script>

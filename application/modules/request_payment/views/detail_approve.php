@@ -515,7 +515,13 @@ if ($type == 'expense') {
 										</small>
 									</td>
 									<td><?= $dtl->invoice_date; ?></td>
-									<td class="text-right"><?= number_format($dtl->total_invoice, 2); ?></td>
+									<td class="text-right">
+										<?php $nv = $data_req_payment['nilai_valas'] !== null ? (float) $data_req_payment['nilai_valas'] : (float) $dtl->total_invoice; ?>
+										<b><?= number_format($nv, 2); ?></b>
+										<?php if (abs($nv - (float) $dtl->total_invoice) > 0.005) : ?>
+											<br><small class="text-muted">Cicilan dari invoice <?= number_format($dtl->total_invoice, 2); ?></small>
+										<?php endif; ?>
+									</td>
 									<td><?= $data_req_payment['currency']; ?></td>
 									<td class="text-left">
 										<table class="w-100">

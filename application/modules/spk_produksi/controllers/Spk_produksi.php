@@ -927,6 +927,35 @@ class Spk_produksi extends Admin_Controller
 		$hasil = $hpanjang * $density * $lebarcc * $thickness;
 		echo "<input type='number' value='$hasil' class='form-control' id='total_berat' readonly required name='total_berat' >";
 	}
+	// Material ekuivalen: SPK Marketing boleh bermaterial A walau coil yang dipakai D (ekuivalen Master Spesifikasi)
+	private function _mat_in($id_material)
+	{
+		// Murni SQL (tidak memakai model lain: Inventory_4_model di modul ini berbeda dengan modul inventory_4)
+		$ids = array($id_material);
+		$m = $this->db->query("SELECT id_category2, id_spesifikasi, spek, thickness FROM ms_inventory_category3 WHERE id_category3 = ?", array($id_material))->row();
+		if ($m && $this->db->table_exists('ms_spesifikasi_ekuivalen')) {
+			$spid = (string) $m->id_spesifikasi;
+			if ($spid === '' && (string) $m->spek !== '') {
+				$sp = $this->db->query("SELECT id_spesifikasi FROM ms_spesifikasi WHERE id_category2 = ? AND nama = ? AND deleted = 0 LIMIT 1", array($m->id_category2, $m->spek))->row();
+				$spid = $sp ? (string) $sp->id_spesifikasi : '';
+			}
+			if ($spid !== '') {
+				$rows = $this->db->query("SELECT c.id_category3 FROM ms_inventory_category3 c
+					WHERE c.id_category3 <> ? AND c.id_bentuk <> 'B2000002' AND ABS(c.thickness - ?) < 0.0001
+					AND c.id_spesifikasi IN (SELECT IF(e.id_spesifikasi_a = ?, e.id_spesifikasi_b, e.id_spesifikasi_a)
+						FROM ms_spesifikasi_ekuivalen e WHERE e.id_spesifikasi_a = ? OR e.id_spesifikasi_b = ?)",
+					array($id_material, (float) $m->thickness, $spid, $spid, $spid))->result();
+				foreach ($rows as $r) {
+					$ids[] = $r->id_category3;
+				}
+			}
+		}
+		$ids = array_map(function ($v) {
+			return "'" . $this->db->escape_str($v) . "'";
+		}, array_unique($ids));
+		return implode(',', $ids);
+	}
+
 	function GetSpk()
 	{
 		$loop = $_GET['jumlah'] + 1;
@@ -938,7 +967,7 @@ class Spk_produksi extends Admin_Controller
 		$customers = $this->Inventory_4_model->get_data('master_customers', 'deleted', $deleted);
 
 
-		$nosurat = $this->db->query("SELECT a.*, b.no_surat as no_surat FROM dt_spkmarketing as a JOIN tr_spk_marketing as b ON a.id_spkmarketing = b.id_spkmarketing WHERE a.id_material='$id_material' AND a.deal='1' AND b.status_approve = '1' AND a.status_lanjutan='2' AND close_do='N'")->result();
+		$nosurat = $this->db->query("SELECT a.*, b.no_surat as no_surat FROM dt_spkmarketing as a JOIN tr_spk_marketing as b ON a.id_spkmarketing = b.id_spkmarketing WHERE a.id_material IN (".$this->_mat_in($id_material).") AND a.deal='1' AND b.status_approve = '1' AND a.status_lanjutan='2' AND close_do='N'")->result();
 
 
 
@@ -1016,7 +1045,7 @@ class Spk_produksi extends Admin_Controller
 		$nosurat = $this->db->query("SELECT a.*, b.no_surat as no_surat 
 									FROM dt_spkmarketing as a 
 									INNER JOIN tr_spk_marketing as b ON a.id_spkmarketing = b.id_spkmarketing 
-									WHERE a.id_material='$id_material' 
+									WHERE a.id_material IN (".$this->_mat_in($id_material).") 
 									AND a.deal='1' AND b.status_approve = '1' ")->result();
 
 
@@ -1073,7 +1102,7 @@ class Spk_produksi extends Admin_Controller
 		$qtycoil = $_GET['qtycoil'];
 		$totalwidth = $_GET['totalwidth'];
 		$delivery = $_GET['delivery'];
-		$nosurat = $this->db->query("SELECT a.*, b.no_surat as no_surat FROM dt_spkmarketing as a INNER JOIN tr_spk_marketing as b ON a.id_spkmarketing = b.id_spkmarketing WHERE a.id_material='$id_material' ")->result();
+		$nosurat = $this->db->query("SELECT a.*, b.no_surat as no_surat FROM dt_spkmarketing as a INNER JOIN tr_spk_marketing as b ON a.id_spkmarketing = b.id_spkmarketing WHERE a.id_material IN (".$this->_mat_in($id_material).") ")->result();
 		echo "
 			<th>$loop</th>
 			<th><select id='used_no_surat_$loop' name='dt[$loop][no_surat]' readonly onchange='CariDetail($loop)' class='form-control' required>
@@ -3469,7 +3498,7 @@ class Spk_produksi extends Admin_Controller
 		$nosurat = $this->db->query("SELECT a.*, b.no_surat as no_surat 
 									FROM dt_spkmarketing as a 
 									INNER JOIN tr_spk_marketing as b ON a.id_spkmarketing = b.id_spkmarketing 
-									WHERE a.id_material='$id_material' 
+									WHERE a.id_material IN (".$this->_mat_in($id_material).") 
 									AND a.deal='1' AND b.status_approve = '1' ")->result();
 
 		echo "
