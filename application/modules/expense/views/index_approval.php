@@ -4,36 +4,66 @@ $ENABLE_MANAGE  = has_permission('Expense_Approval.Manage');
 $ENABLE_VIEW    = has_permission('Expense_Approval.View');
 $ENABLE_DELETE  = has_permission('Expense_Approval.Delete');
 ?>
+<link rel="stylesheet" href="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.css') ?>">
+
+<style>
+	#mytabledata_approval thead th {
+		background-color: #3c8dbc;
+		color: #ffffff;
+		text-align: center;
+		vertical-align: middle;
+		border: 1px solid #367fa9;
+	}
+	#mytabledata_approval tbody td {
+		vertical-align: middle;
+	}
+	.badge {
+		font-size: 11px;
+		padding: 4px 8px;
+		font-weight: 600;
+	}
+</style>
+
 <div id="alert_edit" class="alert alert-success alert-dismissable" style="padding: 15px; display: none;"></div>
-<div class="box">
+
+<div class="box box-primary">
+	<div class="box-header with-border">
+		<h3 class="box-title"><i class="fa fa-check-square-o"></i> Daftar Pengajuan Expense Menunggu Approval</h3>
+	</div>
+	<!-- /.box-header -->
 	<div class="box-body">
-		<div class="table-responsive col-md-12">
-			<table id="mytabledata" class="table table-bordered table-striped">
+		<div class="table-responsive">
+			<table id="mytabledata_approval" class="table table-bordered table-striped table-hover" width="100%">
 				<thead>
 					<tr>
-						<th width="5">#</th>
-						<th>No Dokumen</th>
-						<th>Tanggal</th>
-						<th>Nama</th>
-						<th>Keterangan</th>
-						<th>Nominal</th>
-						<th>Status</th>
-						<th width="120">Action</th>
+						<th width="4%">#</th>
+						<th width="15%">No Dokumen</th>
+						<th width="10%">Tanggal</th>
+						<th width="15%">Nama</th>
+						<th width="20%">Keterangan</th>
+						<th width="14%">Nominal</th>
+						<th width="10%">Status</th>
+						<th width="12%">Action</th>
 					</tr>
 				</thead>
-				<tbody></tbody>
+				<tbody>
+				</tbody>
 			</table>
 		</div>
 	</div>
+	<!-- /.box-body -->
 </div>
 <div id="form-data"></div>
+
 <script src="<?= base_url('assets/plugins/datatables/jquery.dataTables.min.js') ?>"></script>
 <script src="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.min.js') ?>"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script type="text/javascript">
-	var url_approval = siteurl + 'expense/approval/';
+<script src="<?= base_url('assets/js/basic.js') ?>"></script>
 
-	DataTables();
+<script type="text/javascript">
+	var url_edit = siteurl + 'expense/edit/';
+	var url_view = siteurl + 'expense/view/';
+	var url_approval = siteurl + 'expense/approval/';
 
 	function data_approve(id) {
 		if (id != "") {
@@ -43,46 +73,35 @@ $ENABLE_DELETE  = has_permission('Expense_Approval.Delete');
 		}
 	}
 
+	$(document).ready(function() {
+		DataTables();
+	});
+
 	function DataTables() {
-		$('#mytabledata').dataTable({
+		$('#mytabledata_approval').DataTable({
 			serverSide: true,
 			processing: true,
-			stateSave: true,
 			destroy: true,
-			paging: true,
+			responsive: true,
+			columnDefs: [{
+				targets: [0, 6, 7],
+				orderable: false
+			}],
 			ajax: {
 				type: 'GET',
 				url: siteurl + active_controller + 'get_expense_app_finance',
 				cache: false,
 				dataType: 'json'
 			},
-			columns: [{
-					data: 'no',
-					orderable: false
-				},
-				{
-					data: 'no_doc'
-				},
-				{
-					data: 'tgl_doc'
-				},
-				{
-					data: 'nmuser'
-				},
-				{
-					data: 'informasi'
-				},
-				{
-					data: 'nominal',
-					className: 'text-right'
-				},
-				{
-					data: 'status'
-				},
-				{
-					data: 'action',
-					orderable: false
-				}
+			columns: [
+				{ data: 'no', className: 'text-center' },
+				{ data: 'no_doc', className: 'text-center' },
+				{ data: 'tgl_doc', className: 'text-center' },
+				{ data: 'nmuser' },
+				{ data: 'informasi' },
+				{ data: 'nominal', className: 'text-right' },
+				{ data: 'status', className: 'text-center' },
+				{ data: 'action', className: 'text-center' }
 			],
 			language: {
 				processing: "Memuat data...",
@@ -101,4 +120,3 @@ $ENABLE_DELETE  = has_permission('Expense_Approval.Delete');
 		});
 	}
 </script>
-<script src="<?= base_url('assets/js/basic.js') ?>"></script>

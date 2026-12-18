@@ -368,6 +368,183 @@ class Pembayaran_material extends Admin_Controller
 		$this->template->render('index_payment_new');
 	}
 	/**
+	 * Batalkan payment (hanya admin): jurnal dibalik (acc_jurnal + acc_japh, jurnaltras, tr_kartu_hutang),
+	 * dokumen payment_approve dikembalikan ke status 1 dan tr_payment_paid ditandai dibatalkan.
+	 */
+	public function cancel_payment()
+	{
+		if (!$this->auth->is_admin()) {
+			echo json_encode(['status' => false, 'message' => 'Anda tidak memiliki akses untuk membatalkan payment.']);
+			return;
+		}
+
+		$id_payment = $this->input->post('id_payment');
+		if (empty($id_payment)) {
+			echo json_encode(['status' => false, 'message' => 'ID Payment tidak valid.']);
+			return;
+		}
+
+		$Username = $this->auth->user_name();
+		if (empty($Username)) {
+			$Username = 'admin';
+		}
+
+		$payment_header = $this->db->get_where('tr_payment_paid', ['id' => $id_payment])->row();
+		if (!$payment_header) {
+			echo json_encode(['status' => false, 'message' => 'Data payment tidak ditemukan.']);
+			return;
+		}
+
+		// Payment yang sudah dibatalkan tidak punya dokumen terkait lagi
+		$docs = $this->db->get_where('payment_approve', ['id_payment' => $id_payment])->result();
+		if (empty($docs)) {
+			echo json_encode(['status' => false, 'message' => 'Payment ' . $id_payment . ' sudah dibatalkan atau tidak memiliki dokumen.']);
+			return;
+		}
+
+		$tgl_batal = date('Y-m-d');
+		$this->db->trans_begin();
+
+		// 1) Balik jurnal GL (acc_japh / acc_jurnal)
+		$japh = null;
+		if (!empty($payment_header->no_jurnal)) {
+			$japh = $this->db->get_where('acc_japh', ['nomor' => $payment_header->no_jurnal])->row();
+		}
+		if (!$japh) {
+			$japh = $this->db->order_by('nomor')->get_where('acc_japh', ['no_reff' => $id_payment, 'jenis_reff' => 'BUK'])->row();
+		}
+		if ($japh) {
+			$jurnal_acc = $this->db->get_where('acc_jurnal', ['nomor' => $japh->nomor])->result();
+			if (!empty($jurnal_acc)) {
+				$Nomor_JV_Rev = $this->Jurnal_model->get_no_buk('101', $tgl_batal);
+				$total_rev = 0;
+				foreach ($jurnal_acc as $jacc) {
+					$this->db->insert('acc_jurnal', [
+						'tipe'               => 'BUK',
+						'nomor'              => $Nomor_JV_Rev,
+						'tanggal'            => $tgl_batal,
+						'no_perkiraan'       => $jacc->no_perkiraan,
+						'keterangan'         => substr('BATAL - ' . $jacc->keterangan, 0, 255),
+						'no_reff'            => $jacc->no_reff,
+						'debet'              => $jacc->kredit,
+						'kredit'             => $jacc->debet,
+						'nilai_valas_debet'  => isset($jacc->nilai_valas_kredit) ? $jacc->nilai_valas_kredit : 0,
+						'nilai_valas_kredit' => isset($jacc->nilai_valas_debet) ? $jacc->nilai_valas_debet : 0,
+						'kurs_transaksi'     => isset($jacc->kurs_transaksi) ? $jacc->kurs_transaksi : 1,
+					]);
+					$total_rev += $jacc->kredit;
+				}
+				$this->db->insert('acc_japh', [
+					'nomor'        => $Nomor_JV_Rev,
+					'tgl'          => $tgl_batal,
+					'jml'          => $total_rev,
+					'jenis_ap'     => 'V',
+					'bayar_kepada' => $japh->bayar_kepada,
+					'kdcab'        => '101',
+					'jenis_reff'   => 'BUK',
+					'no_reff'      => $id_payment,
+					'note'         => substr('BATAL - ' . $japh->note, 0, 255),
+					'user_id'      => $this->auth->user_id(),
+					'ho_valid'     => '',
+					'coa'          => isset($japh->coa) ? $japh->coa : null,
+				]);
+				$this->db->query("UPDATE acc_pastibisa_tb_cabang SET nobuk = nobuk + 1 WHERE nocab = '101'");
+			}
+		}
+
+		// 2) Balik jurnaltras
+		$jurnaltras = $this->db->get_where('jurnaltras', ['no_reff' => $id_payment])->result();
+		$arr_jurnaltras = [];
+		foreach ($jurnaltras as $jrn) {
+			$arr_jurnaltras[] = [
+				'nomor'              => $jrn->nomor . '-REV',
+				'tanggal'            => $tgl_batal,
+				'tipe'               => $jrn->tipe,
+				'no_perkiraan'       => $jrn->no_perkiraan,
+				'keterangan'         => substr('BATAL - ' . $jrn->keterangan, 0, 255),
+				'no_request'         => $jrn->no_request,
+				'debet'              => $jrn->kredit,
+				'kredit'             => $jrn->debet,
+				'nilai_valas_debet'  => $jrn->nilai_valas_kredit,
+				'nilai_valas_kredit' => $jrn->nilai_valas_debet,
+				'kurs_transaksi'     => isset($jrn->kurs_transaksi) ? $jrn->kurs_transaksi : 1,
+				'no_reff'            => $jrn->no_reff,
+				'jenis_jurnal'       => $jrn->jenis_jurnal,
+				'nocust'             => $jrn->nocust,
+				'stspos'             => '1'
+			];
+		}
+		if (!empty($arr_jurnaltras)) {
+			$this->db->insert_batch('jurnaltras', $arr_jurnaltras);
+		}
+
+		// 3) Balik kartu hutang
+		$kartu_hutang = $this->db->get_where('tr_kartu_hutang', ['no_request' => $id_payment])->result();
+		foreach ($kartu_hutang as $kh) {
+			$this->db->insert('tr_kartu_hutang', [
+				'tipe'          => $kh->tipe,
+				'nomor'         => $kh->nomor . '-REV',
+				'tanggal'       => $tgl_batal,
+				'no_perkiraan'  => $kh->no_perkiraan,
+				'keterangan'    => substr('BATAL - ' . $kh->keterangan, 0, 255),
+				'no_reff'       => $kh->no_reff,
+				'debet'         => $kh->kredit,
+				'kredit'        => $kh->debet,
+				'jenis_jurnal'  => $kh->jenis_jurnal,
+				'id_supplier'   => $kh->id_supplier,
+				'nama_supplier' => $kh->nama_supplier,
+				'no_request'    => $kh->no_request,
+			]);
+		}
+
+		// 4) Dokumen payment_approve kembali ke status 1
+		$this->db->where('id_payment', $id_payment);
+		$this->db->update('payment_approve', [
+			'status'                => 1,
+			'id_payment'            => null,
+			'tgl_bayar'             => null,
+			'payment_bank'          => null,
+			'total_payment'         => null,
+			'keterangan_pembayaran' => null,
+			'link_doc'              => null,
+			'coa_bank'              => null,
+			'nm_coa_bank'           => null,
+			'mata_uang'             => null,
+			'kurs_payment'          => null,
+			'selisih'               => null
+		]);
+
+		// Receive Invoice (tipe po): status invoice dihitung ulang
+		$no_doc_po = [];
+		foreach ($docs as $doc) {
+			if ($doc->tipe == 'po') {
+				$no_doc_po[$doc->no_doc] = $doc->no_doc;
+			}
+		}
+		if (!empty($no_doc_po)) {
+			$this->load->model('purchase_order_payment/Purchase_order_payment_model', 'pop_model');
+			foreach ($no_doc_po as $no_doc) {
+				$this->pop_model->refresh_status($no_doc);
+			}
+		}
+
+		// 5) Tandai batal di tr_payment_paid
+		$this->db->where('id', $id_payment);
+		$this->db->update('tr_payment_paid', [
+			'keterangan_pembayaran' => 'DIBATALKAN oleh ' . $Username . ' pada ' . date('Y-m-d H:i:s')
+		]);
+
+		$this->db->trans_complete();
+
+		if ($this->db->trans_status()) {
+			history('Cancel Payment: ' . $id_payment . ' by ' . $Username);
+			echo json_encode(['status' => true, 'message' => 'Payment ' . $id_payment . ' berhasil dibatalkan beserta jurnal baliknya.']);
+		} else {
+			echo json_encode(['status' => false, 'message' => 'Gagal membatalkan payment. Error: ' . json_encode($this->db->error())]);
+		}
+	}
+
+	/**
 	 * Daftar PPh pembayaran: COA => label. Label disimpan di payment_approve.tipe_pph,
 	 * COA dipakai di jurnal pembayaran (Kredit).
 	 */
@@ -2927,7 +3104,14 @@ class Pembayaran_material extends Admin_Controller
 		return $pasangan[$this->_semua_invoice_incoming($id_payment) ? 1 : 0];
 	}
 
-	private function _insert_jurnal_payment($post, $id_payment_paid)
+	/**
+	 * Susun baris jurnal pembayaran (tanpa menulis ke database). Dipakai _insert_jurnal_payment (simpan)
+	 * dan set_jurnal (preview di form).
+	 * $pajak (opsional): [id payment_approve => ['total_pph' => nilai, 'tipe_pph' => label]] menggantikan
+	 * nilai PPh yang tersimpan, untuk preview sebelum form disimpan.
+	 * Mengembalikan array hasil atau false bila template / kurs / data tidak lengkap.
+	 */
+	private function _build_jurnal_payment($post, $id_payment_paid, $pajak = null)
 	{
 		$num = function ($v) {
 			return (float) str_replace(',', '', (string) $v);
@@ -2974,6 +3158,14 @@ class Pembayaran_material extends Admin_Controller
 			->where_in('id', explode(',', $post['id_payment']))
 			->get('payment_approve')
 			->result();
+		if ($pajak !== null) {
+			foreach ($rows as $row) {
+				if (isset($pajak[$row->id])) {
+					$row->total_pph = $pajak[$row->id]['total_pph'];
+					$row->tipe_pph  = $pajak[$row->id]['tipe_pph'];
+				}
+			}
+		}
 		// PPh per COA (nilai dokumen x kurs payment), Kredit.
 		// Parameter PPh di template: BUK007 = 5, BUK003 = 6. COA diganti PPh yang dipilih di form,
 		// COA template dipakai bila tipe PPh dokumen tidak dikenal.
@@ -3084,6 +3276,34 @@ class Pembayaran_material extends Admin_Controller
 		if (empty($det_jurnal)) {
 			return false;
 		}
+
+		return [
+			'det_jurnal'   => $det_jurnal,
+			'jenis_jurnal' => $jenis_jurnal,
+			'tanggal'      => $tanggal,
+			'bank_coa'     => $bank_coa,
+			'nm_supplier'  => $nm_supplier,
+			'keterangan'   => $keterangan,
+			'hutang_idr'   => $hutang_idr,
+			'coa_hutang'   => $template[1]->no_perkiraan,
+		];
+	}
+
+	/** Insert jurnal pembayaran (jurnaltras, acc_jurnal, acc_japh, tr_kartu_hutang). Lihat _build_jurnal_payment. */
+	private function _insert_jurnal_payment($post, $id_payment_paid)
+	{
+		$build = $this->_build_jurnal_payment($post, $id_payment_paid);
+		if ($build === false) {
+			return false;
+		}
+		$det_jurnal   = $build['det_jurnal'];
+		$jenis_jurnal = $build['jenis_jurnal'];
+		$tanggal      = $build['tanggal'];
+		$bank_coa     = $build['bank_coa'];
+		$nm_supplier  = $build['nm_supplier'];
+		$keterangan   = $build['keterangan'];
+		$hutang_idr   = $build['hutang_idr'];
+
 		$this->db->insert_batch('jurnaltras', $det_jurnal);
 
 		$Nomor_JV = $this->Jurnal_model->get_no_buk('101', $tanggal);
@@ -3128,7 +3348,7 @@ class Pembayaran_material extends Admin_Controller
 			'tipe'          => 'BUK',
 			'nomor'         => $Nomor_JV,
 			'tanggal'       => $tanggal,
-			'no_perkiraan'  => $template[1]->no_perkiraan,
+			'no_perkiraan'  => $build['coa_hutang'],
 			'keterangan'    => $keterangan,
 			'no_reff'       => $id_payment_paid,
 			'debet'         => $hutang_idr,
@@ -3140,6 +3360,100 @@ class Pembayaran_material extends Admin_Controller
 		]);
 
 		return true;
+	}
+
+	public function get_list_req_payment()
+	{
+		$this->Pembayaran_material_model->get_list_req_payment();
+	}
+
+	public function set_jurnal_refill()
+	{
+		$this->Pembayaran_material_model->set_jurnal_refill();
+	}
+
+	/**
+	 * Preview jurnal pembayaran di form_payment_new (AJAX, tidak menyimpan apa pun).
+	 * Memakai aturan yang sama dengan penyimpanan (_build_jurnal_payment), PPh diambil dari isian form (dt[...]).
+	 * Respons: hasil_jurnal (HTML baris), ttl_debit, ttl_kredit, error.
+	 */
+	public function set_jurnal()
+	{
+		$post = $this->input->post();
+
+		$defaults = [
+			'id_payment' => '', 'bank' => '', 'mata_uang' => 'IDR', 'kurs_payment' => '1', 'payment_bank' => '0',
+			'bank_charge' => '0', 'tgl_bayar' => date('Y-m-d'), 'supplier_input' => '', 'nm_supplier_input' => '',
+			'keterangan_pembayaran' => ''
+		];
+		foreach ($defaults as $key => $val) {
+			if (!isset($post[$key]) || $post[$key] === '' || $post[$key] === null) {
+				$post[$key] = $val;
+			}
+		}
+
+		$empty = ['hasil_jurnal' => '', 'ttl_debit' => 0, 'ttl_kredit' => 0];
+		if ($post['id_payment'] === '' || $post['bank'] === '') {
+			echo json_encode($empty);
+			return;
+		}
+
+		// PPh dari form: value select = COA PPh, dikonversi ke label seperti disimpan di payment_approve.tipe_pph
+		$pajak    = [];
+		$list_pph = $this->_list_pph();
+		if (!empty($post['dt']) && is_array($post['dt'])) {
+			foreach ($post['dt'] as $dt) {
+				if (empty($dt['id_payment'])) {
+					continue;
+				}
+				$coa_pph = isset($dt['tipe_pph']) ? (string) $dt['tipe_pph'] : '';
+				$pajak[$dt['id_payment']] = [
+					'total_pph' => (float) str_replace(',', '', isset($dt['nilai_pph']) && $dt['nilai_pph'] !== '' ? $dt['nilai_pph'] : '0'),
+					'tipe_pph'  => isset($list_pph[$coa_pph]) ? $list_pph[$coa_pph] : '',
+				];
+			}
+		}
+
+		$build = $this->_build_jurnal_payment($post, '(preview)', empty($pajak) ? null : $pajak);
+		if ($build === false) {
+			$empty['error'] = 'Jurnal belum dapat dibentuk: template jurnal, kurs, atau data PPh belum lengkap.';
+			echo json_encode($empty);
+			return;
+		}
+
+		$coa_list = [];
+		foreach ($build['det_jurnal'] as $line) {
+			$coa_list[] = $line['no_perkiraan'];
+		}
+		$nm_coa = [];
+		if (!empty($coa_list)) {
+			foreach ($this->db->select('no_perkiraan, nama')->where_in('no_perkiraan', array_values(array_unique($coa_list)))->get('acc_master_coa')->result() as $c) {
+				$nm_coa[$c->no_perkiraan] = $c->nama;
+			}
+		}
+
+		$html = '';
+		$ttl_debit = 0;
+		$ttl_kredit = 0;
+		foreach ($build['det_jurnal'] as $line) {
+			$html .= '<tr>';
+			$html .= '<td class="text-center">' . date('d F Y', strtotime($line['tanggal'])) . '</td>';
+			$html .= '<td class="text-center">' . htmlspecialchars($line['tipe']) . '</td>';
+			$html .= '<td class="text-center">' . htmlspecialchars($line['no_perkiraan']) . '</td>';
+			$html .= '<td>' . htmlspecialchars(isset($nm_coa[$line['no_perkiraan']]) ? $nm_coa[$line['no_perkiraan']] : '') . '</td>';
+			$html .= '<td>' . htmlspecialchars($line['keterangan']) . '</td>';
+			$html .= '<td class="text-right">' . number_format($line['debet'], 0) . '</td>';
+			$html .= '<td class="text-right">' . number_format($line['kredit'], 0) . '</td>';
+			$html .= '</tr>';
+			$ttl_debit += $line['debet'];
+			$ttl_kredit += $line['kredit'];
+		}
+
+		echo json_encode([
+			'hasil_jurnal' => $html,
+			'ttl_debit'    => $ttl_debit,
+			'ttl_kredit'   => $ttl_kredit
+		]);
 	}
 
 	public function used_choosed_payment()

@@ -1,12 +1,13 @@
-<link rel="stylesheet" href="https://cdn.datatables.net/2.0.8/css/dataTables.dataTables.min.css">
+<link rel="stylesheet" href="https://cdn.datatables.net/2.3.2/css/dataTables.dataTables.min.css">
 <div id='alert_edit' class="alert alert-success alert-dismissable" style="padding: 15px; display: none;"></div>
 <div class="box">
     <div class="box-header">
+        <a href="<?= base_url('pembayaran_material/payment_list') ?>" class="btn btn-sm btn-danger"><i class="fa fa-arrow-left"></i> Back</a>
+        <button type="button" class="btn btn-sm btn-warning clear_choosed_payment"><i class="fa fa-refresh"></i> Clear Checked Payment</button>
         <button type="button" class="btn btn-sm btn-success proses_payment"><i class="fa fa-check"></i> Proses</button>
-        <button type="button" class="btn btn-sm btn-danger clear_choosed_payment"><i class="fa fa-close"></i> Clear Checked Payment</button>
     </div>
     <div class="box-body">
-        <table class="table table-bordered">
+        <table class="table table-bordered" id="table_list_req_payment">
             <thead>
                 <tr>
                     <th class="text-center">No</th>
@@ -14,8 +15,8 @@
                     <th class="text-center">Tgl</th>
                     <th class="text-center">Keperluan</th>
                     <th class="text-center">Currency</th>
-                    <th class="text-center">Supplier</th>
                     <th class="text-center">Total Invoice</th>
+                    <th class="text-center">Supplier</th>
                     <th class="text-center">Option</th>
                 </tr>
             </thead>
@@ -28,8 +29,6 @@
                     $nm_supplier = [];
 
                     $get_rec_invoice = $this->db->get_where('tr_invoice_po', ['id' => $item->no_doc])->row();
-                    // print_r($get_rec_invoice);
-                    // exit;
                     if (!empty($get_rec_invoice)) {
                         if ($get_rec_invoice->src === 'mat') {
                             // Invoice PO Material: supplier tersimpan di tr_invoice_po (tidak ada di tabel PO Non Material)
@@ -40,7 +39,7 @@
                             $arr_no_incoming = str_replace(', ', ',', $get_rec_invoice->no_po);
                             $get_no_po = $this->db
                                 ->select('a.no_ipp')
-->from('warehouse_adjustment a')
+                                ->from('warehouse_adjustment a')
                                 ->where_in('a.kode_trans', explode(',', $arr_no_incoming))
                                 ->get()
                                 ->result();
@@ -53,7 +52,7 @@
                             $arr_no_po = implode(',', $arr_no_po);
                             $arr_no_po = str_replace(', ', ',', $arr_no_po);
 
-$get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_material a WHERE a.no_po IN ('" . str_replace(",", "','", $arr_no_po) . "') OR a.no_surat IN ('" . str_replace(",", "','", $arr_no_po) . "')")->result();
+                            $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_material a WHERE a.no_po IN ('" . str_replace(",", "','", $arr_no_po) . "') OR a.no_surat IN ('" . str_replace(",", "','", $arr_no_po) . "')")->result();
                             foreach ($get_no_surat as $item_no_surat) {
                                 $no_po[] = $item_no_surat->no_surat;
                             }
@@ -76,13 +75,15 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
                         }
                     }
 
-                    if($item->tipe == 'po_material') {
+                    if ($item->tipe == 'po_material') {
                         $this->db->select('a.nm_suplier');
                         $this->db->from('tr_receive_invoice_ap_header a');
                         $this->db->where('a.id_rec_inv_ap', $item->no_doc);
                         $get_suplier = $this->db->get()->row();
 
-                        $nm_supplier[] = $get_suplier->nm_suplier;
+                        if (!empty($get_suplier)) {
+                            $nm_supplier[] = $get_suplier->nm_suplier;
+                        }
                     }
 
                     $nm_supplier = implode(', ', $nm_supplier);
@@ -96,8 +97,8 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
                     echo '<td class="text-center">' . date('d F Y', strtotime($item->created_on)) . '</td>';
                     echo '<td class="text-left">' . $item->keperluan . '</td>';
                     echo '<td class="text-center">' . $item->currency . '</td>';
-                    echo '<td class="text-center">' . $nm_supplier . '</td>';
                     echo '<td class="text-right">' . number_format($item->jumlah, 2) . '</td>';
+                    echo '<td class="text-center">' . $nm_supplier . '</td>';
                     echo '<td class="text-center">';
                     echo '<input type="checkbox" class="check_payment" value="' . $item->id . '" data-supp="' . htmlspecialchars(trim($nm_supplier), ENT_QUOTES) . '" ' . $checked . '>';
                     echo '</td>';
@@ -110,10 +111,26 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
     </div>
 </div>
 
-<script src="https://cdn.datatables.net/2.0.8/js/dataTables.min.js"></script>
+<script src="<?= base_url('assets/plugins/datatables/dataTables-2.3.2.min.js') ?>"></script>
 
 <!-- page script -->
 <script>
+    // Data dirender di PHP (kolom Supplier + validasi supplier sama), DataTables dipakai untuk tampilan/paging/search.
+    var table_list_req_payment = $('#table_list_req_payment').DataTable({
+        paging: true,
+        stateSave: true,
+        order: [],
+        columnDefs: [{
+            orderable: false,
+            targets: -1
+        }]
+    });
+
+    // Semua checkbox yang tercentang di seluruh halaman DataTables (bukan hanya halaman yang tampil)
+    function checked_payment_rows() {
+        return table_list_req_payment.$('.check_payment:checked');
+    }
+
     function check_choosed_payment() {
         return $.ajax({
             type: "POST",
@@ -122,6 +139,7 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
             dataType: 'json'
         });
     }
+
     $(document).on('click', '.check_payment', function() {
         var val = $(this).val();
 
@@ -129,8 +147,9 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
         if ($(this).is(':checked')) {
             checked = 1;
             // Payment hanya boleh untuk Supplier yang sama
-            var me = $(this), supp = String(me.data('supp') || '');
-            var beda = $('.check_payment:checked').not(me).filter(function() {
+            var me = $(this),
+                supp = String(me.data('supp') || '');
+            var beda = checked_payment_rows().not(me).filter(function() {
                 return String($(this).data('supp') || '') !== supp;
             });
             if (beda.length > 0) {
@@ -217,9 +236,11 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
     });
 
     $(document).on('click', '.proses_payment', function() {
-        
+
         var supps = {};
-        $('.check_payment:checked').each(function() { supps[String($(this).data('supp') || '')] = 1; });
+        checked_payment_rows().each(function() {
+            supps[String($(this).data('supp') || '')] = 1;
+        });
         if (Object.keys(supps).length > 1) {
             swal({
                 title: 'Supplier berbeda',
@@ -231,16 +252,15 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
         check_choosed_payment().done(function(data) {
             var choosed_payment = data.count_choosed_payment;
 
-            if(choosed_payment > 0) {
+            if (choosed_payment > 0) {
                 window.location.href = siteurl + active_controller + 'form_payment_new/?id_payment=' + data.arr_choosed_payment;
-            }else{
+            } else {
                 swal({
                     title: 'Warning !',
                     text: 'Please check at least 1 payment data !',
                     type: 'warning'
                 });
             }
-        }).fail(function(data) {
-        });
+        }).fail(function(data) {});
     });
 </script>

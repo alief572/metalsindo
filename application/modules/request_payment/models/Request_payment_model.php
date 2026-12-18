@@ -207,9 +207,18 @@ class Request_payment_model extends BF_Model
         return $data;
     }
 
-    public function GetListDataJurnal()
+    public function GetListDataJurnal($tgl_from = '', $tgl_to = '')
     {
-        $data    = $this->db->query("SELECT nomor,tanggal,tipe,no_reff,stspos,sum(kredit) as total FROM jurnal group by nomor order by nomor desc")->result();
+        // Filter tanggal jurnal (opsional), dipakai halaman Payment Jurnal dan export Excel
+        $filter_tgl = '';
+        if ($tgl_from !== '' && $tgl_to !== '') {
+            $filter_tgl = " WHERE tanggal BETWEEN " . $this->db->escape($tgl_from) . " AND " . $this->db->escape($tgl_to);
+        } elseif ($tgl_from !== '') {
+            $filter_tgl = " WHERE tanggal >= " . $this->db->escape($tgl_from);
+        } elseif ($tgl_to !== '') {
+            $filter_tgl = " WHERE tanggal <= " . $this->db->escape($tgl_to);
+        }
+        $data    = $this->db->query("SELECT nomor,tanggal,tipe,no_reff,stspos,sum(kredit) as total FROM jurnal" . $filter_tgl . " group by nomor order by nomor desc")->result();
         return $data;
     }
 
@@ -1130,6 +1139,235 @@ class Request_payment_model extends BF_Model
         $get_list = $this->db->get()->result();
 
         return $get_list;
+    }
+
+    /**
+     * Ekspresi SQL "Request By" untuk dokumen Cash (tr_pr_non_po): nama pembuat PR asal,
+     * fallback ke nm_pic bila PR / pembuatnya tidak ditemukan.
+     */
+    public function cash_sql_request_by($a = 'a')
+    {
+        return "COALESCE((CASE {$a}.jenis_pr
+            WHEN 'pr departemen' THEN (SELECT u.nm_lengkap FROM rutin_non_planning_header h JOIN users u ON u.id_user = h.created_by WHERE h.no_pr = {$a}.no_pr LIMIT 1)
+            WHEN 'pr stok' THEN (SELECT u.nm_lengkap FROM material_planning_base_on_produksi h JOIN users u ON u.id_user = h.created_by WHERE h.no_pr = {$a}.no_pr LIMIT 1)
+            WHEN 'pr asset' THEN (SELECT u.nm_lengkap FROM tran_pr_header h JOIN users u ON u.id_user = h.created_by WHERE h.no_pr = {$a}.no_pr LIMIT 1)
+        END), {$a}.nm_pic)";
+    }
+
+    /**
+     * Ekspresi SQL "Keperluan" untuk dokumen Cash:
+     * pr stok = "PR Stock - <no_pr>", pr departemen = "<project_name> - <no_pr>", pr asset = "PR Asset - <no_pr> - <nm_barang>".
+     * Nomor PR selalu ada di teks supaya dokumen bisa ditelusuri ke PR asalnya.
+     */
+    public function cash_sql_keperluan($a = 'a')
+    {
+        return "COALESCE((CASE {$a}.jenis_pr
+            WHEN 'pr stok' THEN CONCAT('PR Stock - ', {$a}.no_pr)
+            WHEN 'pr departemen' THEN (SELECT CONCAT(h.project_name, ' - ', {$a}.no_pr) FROM rutin_non_planning_header h WHERE h.no_pr = {$a}.no_pr LIMIT 1)
+            WHEN 'pr asset' THEN (SELECT CONCAT('PR Asset - ', {$a}.no_pr, ' - ', d.nm_barang) FROM tran_pr_detail d WHERE d.no_pr = {$a}.no_pr LIMIT 1)
+        END), CONCAT('PR Cash - ', {$a}.no_pr))";
+    }
+
+    /**
+     * Rincian per item untuk dokumen Cash (halaman approval + payment_approve_details).
+     * - PR Departemen: satu baris per item PR (COA per item; PR lama tanpa COA item memakai COA header PR).
+     * - PR Asset / PR Stok: satu baris (COA asset atau 1103-01-04).
+     * Nilai diskalakan ke $amount (jumlah dokumen); sisa pembulatan masuk ke baris terakhir.
+     * Tiap elemen: stdClass(id, no_pr, coa, deskripsi, tgl_doc, nilai, sts).
+     */
+    public function get_cash_items($no_non_po, $amount = null)
+    {
+        $cash = $this->db->get_where('tr_pr_non_po', ['no_non_po' => $no_non_po])->row();
+        if (empty($cash)) {
+            return [];
+        }
+
+        $amount      = ($amount !== null) ? (float) $amount : (float) $cash->total_pr;
+        $default_coa = '1103-01-04';
+        $tgl_doc     = date('Y-m-d', strtotime($cash->created_date));
+        $items       = [];
+
+        if ($cash->jenis_pr == 'pr departemen') {
+            $header = $this->db->select('no_pengajuan, coa')->get_where('rutin_non_planning_header', ['no_pr' => $cash->no_pr])->row();
+            if (!empty($header)) {
+                $rows = $this->db->select('nm_barang, coa, qty, harga')->order_by('id', 'asc')->get_where('rutin_non_planning_detail', ['no_pengajuan' => $header->no_pengajuan])->result();
+                foreach ($rows as $row) {
+                    $items[] = (object) [
+                        'id'        => $cash->id,
+                        'no_pr'     => $cash->no_pr,
+                        'coa'       => (!empty($row->coa)) ? $row->coa : ((!empty($header->coa)) ? $header->coa : $default_coa),
+                        'deskripsi' => trim(strtoupper((string) $row->nm_barang)) . ' - ' . $cash->no_pr,
+                        'tgl_doc'   => $tgl_doc,
+                        'nilai'     => ((float) $row->qty * (float) $row->harga),
+                        'sts'       => $cash->sts
+                    ];
+                }
+            }
+
+            $sum_all = 0;
+            foreach ($items as $item) {
+                $sum_all += $item->nilai;
+            }
+            if ($sum_all > 0) {
+                $allocated  = 0;
+                $last_index = count($items) - 1;
+                foreach ($items as $i => $item) {
+                    if ($i === $last_index) {
+                        $items[$i]->nilai = round($amount - $allocated, 2);
+                    } else {
+                        $items[$i]->nilai = round($amount * $item->nilai / $sum_all, 2);
+                        $allocated += $items[$i]->nilai;
+                    }
+                }
+            } else {
+                $items = [];
+            }
+        }
+
+        if (empty($items)) {
+            $coa = $default_coa;
+            if ($cash->jenis_pr == 'pr asset') {
+                $get_asset = $this->db->select('id_coa')->get_where('tran_pr_detail', ['no_pr' => $cash->no_pr])->row();
+                if (!empty($get_asset->id_coa)) {
+                    $coa = $get_asset->id_coa;
+                }
+            }
+            $info = $this->get_cash_info($no_non_po);
+
+            $items[] = (object) [
+                'id'        => $cash->id,
+                'no_pr'     => $cash->no_pr,
+                'coa'       => $coa,
+                'deskripsi' => (!empty($info->keperluan)) ? $info->keperluan : 'PR Cash - ' . $cash->no_pr,
+                'tgl_doc'   => $tgl_doc,
+                'nilai'     => $amount,
+                'sts'       => $cash->sts
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * Request By dan Keperluan satu dokumen Cash (dipakai saat menyimpan request payment).
+     */
+    public function get_cash_info($no_non_po)
+    {
+        return $this->db->query(
+            'SELECT ' . $this->cash_sql_request_by('a') . ' AS request_by, ' . $this->cash_sql_keperluan('a') . ' AS keperluan FROM tr_pr_non_po a WHERE a.no_non_po = ? LIMIT 1',
+            [$no_non_po]
+        )->row();
+    }
+
+    /**
+     * Server-side DataTables untuk halaman Pengembalian Expense (request_payment/list_return).
+     * Kriteria dokumen sama dengan list_return metalsindo (tr_expense status 1, bukan PIB / Receive Invoice PO,
+     * tipe penggantian / pengembalian = 2). Rumus terbayar / sisa / status sama dengan tampilan sebelumnya.
+     */
+    public function get_data_list_return()
+    {
+        $post = $this->input->post();
+
+        $draw   = isset($post['draw']) ? intval($post['draw']) : 1;
+        $length = isset($post['length']) ? intval($post['length']) : 10;
+        $start  = isset($post['start']) ? intval($post['start']) : 0;
+        $search = isset($post['search']['value']) ? trim($post['search']['value']) : '';
+
+        $base_where = "a.status = 1 AND a.jumlah <> 0 AND a.exp_pib IS NULL AND a.exp_inv_po IS NULL
+            AND (a.tipe_penggantian = '2' OR a.tipe_penggantian IS NULL)
+            AND (a.tipe_pengembalian = '2' OR a.tipe_pengembalian IS NULL)";
+
+        // Total tanpa pencarian
+        $this->db->from('tr_expense a');
+        $this->db->where($base_where, null, false);
+        $count_all = $this->db->count_all_results();
+
+        $this->db->from('tr_expense a');
+        $this->db->join('users c', 'a.nama = c.nm_lengkap', 'left');
+        $this->db->where($base_where, null, false);
+        if ($search !== '') {
+            $this->db->group_start();
+            $this->db->like('a.no_doc', $search, 'both');
+            $this->db->or_like('a.tgl_doc', $search, 'both');
+            $this->db->or_like('a.created_by', $search, 'both');
+            $this->db->or_like('c.nm_lengkap', $search, 'both');
+            $this->db->or_like('a.informasi', $search, 'both');
+            $this->db->group_end();
+        }
+        $this->db->group_by('a.id');
+
+        $db_filtered    = clone $this->db;
+        $count_filtered = $db_filtered->count_all_results();
+
+        $this->db->select("a.id as ids, a.no_doc, a.created_by, c.nm_lengkap as nama, a.tgl_doc, a.informasi as keperluan, 'expense' as tipe, a.jumlah", false);
+
+        $columns_order = [
+            1 => 'a.no_doc',
+            2 => 'a.created_by',
+            3 => 'a.tgl_doc',
+            4 => 'a.informasi',
+            6 => 'a.jumlah'
+        ];
+        $order_col = isset($post['order'][0]['column']) ? intval($post['order'][0]['column']) : 0;
+        $order_dir = (isset($post['order'][0]['dir']) && strtolower($post['order'][0]['dir']) == 'asc') ? 'asc' : 'desc';
+        if (isset($columns_order[$order_col])) {
+            $this->db->order_by($columns_order[$order_col], $order_dir);
+        } else {
+            $this->db->order_by('a.id', 'desc');
+        }
+        if ($length != -1) {
+            $this->db->limit($length, $start);
+        }
+
+        $get_data = $this->db->get()->result();
+
+        $hasil = [];
+        $no    = $start;
+        foreach ($get_data as $record) {
+            $no++;
+
+            $sisa_expense = $record->jumlah;
+
+            $get_pengembalian = $this->db
+                ->select('IF(SUM(transfer_jumlah) IS NULL, 0, SUM(transfer_jumlah)) as ttl_kembali_expense', false)
+                ->get_where('tr_pengembalian_expense', ['no_doc' => $record->no_doc, 'status' => 1])
+                ->row();
+            $terbayar = (float) $get_pengembalian->ttl_kembali_expense;
+
+            $sisa_kembali = ($sisa_expense - $terbayar);
+            if ($sisa_expense < 0) {
+                $sisa_kembali = ($sisa_expense + $terbayar);
+            }
+
+            $status = '<div class="badge bg-red">Outstanding</div>';
+            if ($terbayar > 0) {
+                $status = '<div class="badge bg-yellow">Partial</div>';
+            }
+            if ($sisa_kembali == 0) {
+                $status = '<div class="badge bg-green">Paid</div>';
+            }
+
+            $hasil[] = [
+                'no'                 => $no,
+                'no_doc'             => $record->no_doc,
+                'request_by'         => $record->created_by,
+                'tgl_doc'            => $record->tgl_doc,
+                'keperluan'          => $record->keperluan,
+                'tipe'               => $record->tipe,
+                'nilai_pengembalian' => number_format($record->jumlah),
+                'terbayar'           => number_format($terbayar),
+                'sisa'               => number_format($sisa_kembali),
+                'status'             => $status,
+                'action'             => '<a href="javascript:edit(' . (int) $record->ids . ')"><i class="fa fa-check fa-2x"></i></a>'
+            ];
+        }
+
+        echo json_encode([
+            'draw'            => $draw,
+            'recordsTotal'    => intval($count_all),
+            'recordsFiltered' => intval($count_filtered),
+            'data'            => $hasil
+        ]);
     }
 
     public function list_all_request_payment($filters = [])

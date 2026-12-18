@@ -1,110 +1,77 @@
 <?php
 $ENABLE_VIEW = has_permission('Request_Payment.View');
 
-$current_month = (int) date('n');
-$current_year  = (int) date('Y');
-
 // Default date range: first day of current year to today
 $default_date_from = date('Y') . '-01-01';
 $default_date_to   = date('Y-m-d');
 ?>
 
+<style>
+	.table-container {
+		max-height: 500px;
+		overflow-y: auto;
+	}
+
+	.table-container table {
+		width: 100% !important;
+		border-collapse: collapse !important;
+	}
+
+	.table-container th,
+	.table-container td {
+		padding: 8px;
+		border: 1px solid #ddd;
+		vertical-align: middle !important;
+	}
+
+	.sticky-header th {
+		position: sticky !important;
+		top: 0 !important;
+		z-index: 1;
+		background-color: #3c8dbc;
+		color: white;
+		font-weight: bold;
+		white-space: nowrap;
+	}
+
+	#table_req_payment td.col-nilai {
+		text-align: right;
+	}
+
+	.nav-tabs .badge {
+		margin-left: 5px;
+	}
+</style>
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <link rel="stylesheet" href="https://cdn.datatables.net/2.2.2/css/dataTables.dataTables.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-datepicker/1.9.0/css/bootstrap-datepicker.min.css">
+<div id="alert_edit" class="alert alert-success alert-dismissable" style="padding: 15px; display: none;"></div>
 
-<style>
-	.filter-card {
-		background: #f9f9f9;
-		border: 1px solid #e0e0e0;
-		border-radius: 4px;
-		padding: 15px;
-		margin-bottom: 15px;
-	}
 
-	.filter-card .form-group {
-		margin-bottom: 10px;
-	}
-
-	.filter-card label {
-		font-weight: 600;
-		font-size: 12px;
-		text-transform: uppercase;
-		color: #666;
-		margin-bottom: 5px;
-	}
-
-	.active-filter-badge {
-		display: inline-block;
-		background: #e8f5e9;
-		color: #2e7d32;
-		border: 1px solid #a5d6a7;
-		border-radius: 3px;
-		padding: 5px 12px;
-		font-size: 12px;
-		margin-top: 10px;
-	}
-
-	.breadcrumb-custom {
-		background: none;
-		padding: 0;
-		margin-bottom: 5px;
-		font-size: 12px;
-	}
-
-	.breadcrumb-custom li a {
-		color: #3c8dbc;
-	}
-
-	.breadcrumb-custom li.active {
-		color: #777;
-	}
-</style>
-
-<div class="box">
-	<div class="box-header with-border">
-		<ol class="breadcrumb breadcrumb-custom">
-			<li><a href="javascript:void(0);">Finance</a></li>
-			<li class="active">Request Payment</li>
-		</ol>
-		<h3 class="box-title" style="font-size: 22px; font-weight: 600;">Request Payment</h3>
-		<div class="box-tools pull-right">
-			<button type="button" class="btn btn-sm btn-success" onclick="exportExcel();">
-				<i class="fa fa-file-excel-o"></i> Export Excel
-			</button>
-			<button type="button" class="btn btn-sm btn-default" onclick="resetFilter();">
-				<i class="fa fa-refresh"></i> Reset Filter
-			</button>
+<form action="<?= $this->uri->uri_string() ?>" id="frm_data" name="frm_data" class="form-horizontal" enctype="multipart/form-data">
+	<div class="box">
+		<div class="box-header text-right">
+			<button type="button" class="btn btn-sm btn-success" onclick="exportExcel();"><i class="fa fa-download"></i> Excel</button>
+			<button type="button" class="btn btn-sm btn-danger" onclick="resetChecked();"><i class="fa fa-refresh"></i> Reset</button>
 		</div>
-	</div>
-	<div class="box-body">
+		<div class="box-body">
 
-		<!-- Filter Bar Card -->
-		<div class="filter-card">
+			<!-- Filter -->
 			<div class="row">
-				<!-- PERIODE Date Range -->
-				<div class="col-md-6">
-					<div class="form-group">
+				<div class="col-md-5">
+					<div class="form-group" style="margin: 0 0 10px 0;">
 						<label>Periode</label>
-						<div style="display: flex; align-items: center; gap: 5px;">
-							<div style="flex: 1;">
-								<input type="text" id="filter_date_from" class="form-control datepicker-filter" placeholder="Dari tanggal" value="<?= date('d/m/Y', strtotime($default_date_from)); ?>" readonly>
-							</div>
-							<div style="flex: 0; padding: 0 5px; font-weight: 600;">
-								&mdash;
-							</div>
-							<div style="flex: 1;">
-								<input type="text" id="filter_date_to" class="form-control datepicker-filter" placeholder="Sampai tanggal" value="<?= date('d/m/Y', strtotime($default_date_to)); ?>" readonly>
-							</div>
+						<div class="input-group">
+							<input type="text" id="filter_date_from" class="form-control input-sm datepicker-filter" placeholder="Dari tanggal" value="<?= date('d/m/Y', strtotime($default_date_from)); ?>" readonly>
+							<span class="input-group-addon">s/d</span>
+							<input type="text" id="filter_date_to" class="form-control input-sm datepicker-filter" placeholder="Sampai tanggal" value="<?= date('d/m/Y', strtotime($default_date_to)); ?>" readonly>
 						</div>
 					</div>
 				</div>
-
-				<!-- KATEGORI Dropdown -->
-				<div class="col-md-4">
-					<div class="form-group">
+				<div class="col-md-3">
+					<div class="form-group" style="margin: 0 0 10px 0;">
 						<label>Kategori</label>
-						<select id="filter_kategori" class="form-control select2-filter" style="width: 100%;">
+						<select id="filter_kategori" class="form-control input-sm select2-filter" style="width: 100%;">
 							<option value="">Semua</option>
 							<option value="Cash">Cash</option>
 							<option value="Transport">Transport</option>
@@ -117,409 +84,219 @@ $default_date_to   = date('Y-m-d');
 						</select>
 					</div>
 				</div>
-
-				<!-- Apply Filter Button -->
-				<div class="col-md-2">
-					<div class="form-group">
+				<div class="col-md-4">
+					<div class="form-group" style="margin: 0 0 10px 0;">
 						<label>&nbsp;</label>
-						<button type="button" class="btn btn-sm btn-primary btn-block" onclick="applyFilter();" style="margin-top: 1px;">
-							<i class="fa fa-filter"></i> Filter
-						</button>
+						<div>
+							<button type="button" class="btn btn-sm btn-primary" onclick="applyFilter();"><i class="fa fa-filter"></i> Filter</button>
+							<button type="button" class="btn btn-sm btn-default" onclick="resetFilter();"><i class="fa fa-refresh"></i> Reset Filter</button>
+						</div>
 					</div>
 				</div>
-			</div>
-
-			<!-- Active Filter Badge -->
-			<div class="row">
 				<div class="col-md-12">
-					<span class="active-filter-badge" id="active_filter_badge">
+					<small class="text-muted" id="active_filter_badge">
 						<i class="fa fa-info-circle"></i>
 						Periode: <?= date('d/m/Y', strtotime($default_date_from)); ?> - <?= date('d/m/Y', strtotime($default_date_to)); ?>
-					</span>
+					</small>
 				</div>
 			</div>
-		</div>
-		<!-- End Filter Bar Card -->
+			<!-- End Filter -->
 
-		<!-- Summary Cards Section -->
-		<div class="row" style="margin-bottom: 20px;">
-			<!-- Card 1: Total Pengajuan -->
-			<div class="col-md-4">
-				<div class="card-summary" style="border: 1px solid #e0e0e0; border-radius: 4px; padding: 15px; background-color: #fff;">
-					<div style="font-size: 11px; font-weight: bold; color: #888; text-transform: uppercase; margin-bottom: 5px;">TOTAL PENGAJUAN</div>
-					<div style="font-size: 22px; font-weight: bold; color: #333;" id="card_total_pengajuan">0</div>
-					<div style="font-size: 12px; color: #999;">item</div>
+			<!-- Summary -->
+			<div class="row" style="margin-top: 10px;">
+				<div class="col-md-4 col-sm-6">
+					<div class="info-box">
+						<span class="info-box-icon bg-aqua"><i class="fa fa-files-o"></i></span>
+						<div class="info-box-content">
+							<span class="info-box-text">Total Pengajuan</span>
+							<span class="info-box-number"><span id="card_total_pengajuan">0</span> <small>item</small></span>
+						</div>
+					</div>
 				</div>
-			</div>
-			<!-- Card 2: Total Nilai -->
-			<div class="col-md-4">
-				<div class="card-summary" style="border: 1px solid #e0e0e0; border-radius: 4px; padding: 15px; background-color: #fff;">
-					<div style="font-size: 11px; font-weight: bold; color: #888; text-transform: uppercase; margin-bottom: 5px;">TOTAL NILAI</div>
-					<div style="font-size: 22px; font-weight: bold; color: #2196F3;">
-						<span style="font-size: 14px;">Rp</span> <span id="card_total_nilai">0</span>
+				<div class="col-md-4 col-sm-6">
+					<div class="info-box">
+						<span class="info-box-icon bg-blue"><i class="fa fa-money"></i></span>
+						<div class="info-box-content">
+							<span class="info-box-text">Total Nilai</span>
+							<span class="info-box-number"><small>Rp</small> <span id="card_total_nilai">0</span></span>
+						</div>
+					</div>
+				</div>
+				<div class="col-md-4 col-sm-6">
+					<div class="info-box">
+						<span class="info-box-icon bg-yellow"><i class="fa fa-credit-card"></i></span>
+						<div class="info-box-content">
+							<span class="info-box-text">Kasbon</span>
+							<span class="info-box-number"><small>Rp</small> <span id="card_total_kasbon">0</span></span>
+						</div>
 					</div>
 				</div>
 			</div>
+			<!-- End Summary -->
 
-			<!-- Card 4: Kasbon -->
-			<div class="col-md-4">
-				<div class="card-summary" style="border: 1px solid #e0e0e0; border-radius: 4px; padding: 15px; background-color: #fff;">
-					<div style="font-size: 11px; font-weight: bold; color: #888; text-transform: uppercase; margin-bottom: 5px;">KASBON</div>
-					<div style="font-size: 22px; font-weight: bold; color: #FF9800;">
-						<span style="font-size: 14px;">Rp</span> <span id="card_total_kasbon">0</span>
-					</div>
-				</div>
-			</div>
-		</div>
-		<!-- End Summary Cards Section -->
-
-		<!-- Tab Navigation Section -->
-		<style>
-			.nav-tabs-custom {
-				margin-bottom: 0;
-			}
-
-			.nav-tabs-custom>.nav-tabs>li.active>a {
-				border-top-color: #3c8dbc;
-				font-weight: 600;
-			}
-
-			.nav-tabs-custom>.nav-tabs>li>a .badge {
-				margin-left: 5px;
-				font-size: 11px;
-			}
-
-			.tab-badge-belum {
-				background-color: #f39c12;
-				color: #fff;
-			}
-
-			.tab-badge-sudah {
-				background-color: #00a65a;
-				color: #fff;
-			}
-
-			.datatable-controls {
-				display: flex;
-				justify-content: space-between;
-				align-items: center;
-				margin-bottom: 15px;
-				flex-wrap: wrap;
-				gap: 10px;
-			}
-
-			.datatable-controls .entries-control {
-				font-size: 13px;
-				color: #555;
-			}
-
-			.datatable-controls .entries-control select {
-				display: inline-block;
-				width: auto;
-				padding: 4px 8px;
-				font-size: 13px;
-				border: 1px solid #ccc;
-				border-radius: 3px;
-			}
-
-			.datatable-controls .search-control {
-				position: relative;
-			}
-
-			.datatable-controls .search-control input {
-				padding: 6px 12px;
-				font-size: 13px;
-				border: 1px solid #ccc;
-				border-radius: 3px;
-				width: 250px;
-			}
-
-			#table_req_payment {
-				width: 100% !important;
-			}
-
-			#table_req_payment thead th {
-				position: sticky;
-				top: 0;
-				background-color: #3c8dbc;
-				color: #fff;
-				z-index: 10;
-				font-size: 12px;
-				text-align: center;
-				vertical-align: middle;
-				white-space: nowrap;
-			}
-
-			#table_req_payment tbody td {
-				font-size: 13px;
-				vertical-align: middle;
-			}
-
-			#table_req_payment .col-nilai {
-				text-align: right;
-			}
-
-			#table_req_payment .col-checkbox {
-				text-align: center;
-				width: 30px;
-			}
-
-			#table_req_payment .col-no {
-				text-align: center;
-				width: 40px;
-			}
-
-			.table-wrapper {
-				max-height: 500px;
-				overflow-y: auto;
-				border: 1px solid #ddd;
-			}
-		</style>
-
-		<div class="nav-tabs-custom">
-			<ul class="nav nav-tabs" id="payment_tabs">
-				<li class="active">
-					<a href="#tab_belum_dibayar" data-toggle="tab" data-tab="belum_dibayar">
-						Belum Dibayar <span class="badge tab-badge-belum" id="badge_belum_dibayar">0</span>
-					</a>
-				</li>
-				<li>
-					<a href="#tab_menunggu_pembayaran" data-toggle="tab" data-tab="menunggu_pembayaran">
-						Menunggu Pembayaran <span class="badge" style="background-color:#0073b7;color:#fff;" id="badge_menunggu_pembayaran">0</span>
-					</a>
-				</li>
-				<li>
-					<a href="#tab_sudah_dibayar" data-toggle="tab" data-tab="sudah_dibayar">
-						Sudah Dibayar <span class="badge tab-badge-sudah" id="badge_sudah_dibayar">0</span>
-					</a>
-				</li>
+			<input type="hidden" name="" class="actived_tab" value="belum_dibayar">
+			<ul class="nav nav-tabs" role="tablist" id="payment_tabs">
+				<li role="presentation" class="belum_dibayar_tab tab_pin active"><a href="javascript:void(0);" onclick="change_tab('belum_dibayar')">Belum Dibayar <span class="badge bg-yellow" id="badge_belum_dibayar">0</span></a></li>
+				<li role="presentation" class="menunggu_pembayaran_tab tab_pin"><a href="javascript:void(0);" onclick="change_tab('menunggu_pembayaran')">Menunggu Pembayaran <span class="badge bg-blue" id="badge_menunggu_pembayaran">0</span></a></li>
+				<li role="presentation" class="sudah_dibayar_tab tab_pin"><a href="javascript:void(0);" onclick="change_tab('sudah_dibayar')">Sudah Dibayar <span class="badge bg-green" id="badge_sudah_dibayar">0</span></a></li>
 			</ul>
-			<div class="tab-content">
-				<div class="tab-pane active" id="tab_belum_dibayar">
+			<div class="col-md-12 table-container" style="margin-top: 10px;">
+				<table id="table_req_payment" class="table table-bordered">
+					<thead class="sticky-header">
+						<tr>
+							<th class="text-center">No.</th>
+							<th class="text-center">No. Dokumen</th>
+							<th class="text-center">Request By</th>
+							<th class="text-center">Tanggal</th>
+							<th class="text-center">Tanggal Approval</th>
+							<th class="text-center">Keperluan</th>
+							<th class="text-center">Kategori</th>
+							<th class="text-center">Nilai Pengajuan</th>
+							<th class="text-center">Tanggal Pembayaran</th>
+							<th class="text-center"><input type="checkbox" id="check_all" title="Pilih semua"> Action</th>
+						</tr>
+					</thead>
+					<tbody></tbody>
+				</table>
+			</div>
+			<div id="process_section" class="col-md-12" style="margin-top: 10px; padding: 0;">
+				<div class="col-md-6">
+					<div class="form-group">
+						<label for="reject_reason">Reject Reason</label>
+						<textarea name="reject_reason" id="reject_reason" class="form-control form-control-sm"></textarea>
+					</div>
 				</div>
-				<div class="tab-pane" id="tab_menunggu_pembayaran">
-				</div>
-				<div class="tab-pane" id="tab_sudah_dibayar">
+				<div class="pull-right">
+					<button type="button" class="btn btn-sm btn-danger" onclick="reject_req_payment()"><i class="fa fa-close"></i> Reject</button>
+					<button type="submit" name="save" class="btn btn-success btn-sm" id="submit"><i class="fa fa-save">&nbsp;</i>Update</button>
 				</div>
 			</div>
 		</div>
-		<!-- End Tab Navigation -->
-
-		<!-- DataTables Controls -->
-		<div class="datatable-controls">
-			<div class="entries-control">
-				Tampilkan
-				<select id="dt_entries_per_page">
-					<option value="10">10</option>
-					<option value="25">25</option>
-					<option value="50">50</option>
-					<option value="100">100</option>
-				</select>
-				entri per halaman
-			</div>
-			<div class="search-control">
-				<input type="text" id="dt_search" class="form-control" placeholder="Cari dokumen, pemohon...">
-			</div>
-		</div>
-		<!-- End DataTables Controls -->
-
-		<!-- DataTable -->
-		<div class="table-wrapper">
-			<table id="table_req_payment" class="table table-bordered table-striped" style="width:100%;">
-				<thead>
-					<tr>
-						<th class="col-checkbox"><input type="checkbox" id="check_all"></th>
-						<th class="col-no">NO</th>
-						<th>NO. DOKUMEN</th>
-						<th>DIMINTA OLEH</th>
-						<th>TANGGAL PENGAJUAN</th>
-						<th>TANGGAL APPROVAL</th>
-						<th>KEPERLUAN</th>
-						<th>KATEGORI</th>
-						<th class="col-nilai">NILAI (RP)</th>
-						<th>TGL PEMBAYARAN</th>
-					</tr>
-				</thead>
-				<tbody>
-				</tbody>
-			</table>
-		</div>
-		<!-- End DataTable -->
-
-		<!-- Process Buttons (only for Belum Dibayar tab) -->
-		<div id="process_section" class="row" style="margin-top: 15px;">
-			<div class="col-md-6">
-				<div class="form-group">
-					<label for="reject_reason">Reject Reason</label>
-					<textarea name="reject_reason" id="reject_reason" class="form-control form-control-sm" rows="2" placeholder="Masukkan alasan reject..."></textarea>
-				</div>
-			</div>
-			<div class="col-md-6 text-right" style="padding-top: 25px;">
-				<button type="button" class="btn btn-sm btn-default" onclick="resetChecked();"><i class="fa fa-refresh"></i> Reset Pilihan</button>
-				<button type="button" class="btn btn-sm btn-danger" onclick="rejectReqPayment();"><i class="fa fa-close"></i> Reject</button>
-				<button type="button" class="btn btn-sm btn-success" onclick="processReqPayment();"><i class="fa fa-save"></i> Proses Pembayaran</button>
-			</div>
-		</div>
-		<!-- End Process Buttons -->
-
-	</div><!-- /.box-body -->
-</div><!-- /.box -->
-
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+		<!-- /.box-body -->
+	</div>
+</form>
 <script src="https://cdn.datatables.net/2.2.2/js/dataTables.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-datepicker/1.9.0/js/bootstrap-datepicker.min.js"></script>
 
-<script>
+<script type="text/javascript">
+	var defaultDateFrom = '<?= date("d/m/Y", strtotime($default_date_from)); ?>';
+	var defaultDateTo = '<?= date("d/m/Y", strtotime($default_date_to)); ?>';
+	var currentTab = 'belum_dibayar';
+	var dataTable = null;
+
 	$(document).ready(function() {
-		// Default dates from PHP
-		var defaultDateFrom = '<?= date("d/m/Y", strtotime($default_date_from)); ?>';
-		var defaultDateTo = '<?= date("d/m/Y", strtotime($default_date_to)); ?>';
+		initFilters();
+		DataTables();
+		loadSummaryCards(getFilters());
+		toggleProcessSection();
+	});
 
-		// Active tab variable
-		var currentTab = 'belum_dibayar';
+	function initFilters() {
+		$('.select2-filter').select2({
+			minimumResultsForSearch: -1,
+			width: '100%'
+		});
 
-		// DataTables instance
-		var dataTable = null;
+		$('.datepicker-filter').datepicker({
+			format: 'dd/mm/yyyy',
+			autoclose: true,
+			todayHighlight: true,
+			orientation: 'bottom auto'
+		});
 
-		// ========================================
-		// INIT FILTERS
-		// ========================================
-		function initFilters() {
-			$('.select2-filter').select2({
-				minimumResultsForSearch: -1,
-				width: '100%'
-			});
+		$('#filter_date_from').datepicker('update', defaultDateFrom);
+		$('#filter_date_to').datepicker('update', defaultDateTo);
+		$('#filter_kategori').val('').trigger('change.select2');
+	}
 
-			// Init datepicker for filter dates
-			$('.datepicker-filter').datepicker({
-				format: 'dd/mm/yyyy',
-				autoclose: true,
-				todayHighlight: true,
-				orientation: 'bottom auto'
-			});
+	// dd/mm/yyyy -> yyyy-mm-dd untuk server
+	function toServerDate(val) {
+		if (!val) return '';
+		var parts = val.split('/');
+		return parts[2] + '-' + parts[1] + '-' + parts[0];
+	}
 
-			// Set defaults
-			$('#filter_date_from').datepicker('update', defaultDateFrom);
-			$('#filter_date_to').datepicker('update', defaultDateTo);
-			$('#filter_kategori').val('').trigger('change.select2');
-		}
-
-		// ========================================
-		// GET CURRENT FILTERS
-		// ========================================
-		function getFilters() {
-			// Convert dd/mm/yyyy to yyyy-mm-dd for server
-			var dateFromRaw = $('#filter_date_from').val();
-			var dateToRaw = $('#filter_date_to').val();
-			var dateFrom = '';
-			var dateTo = '';
-
-			if (dateFromRaw) {
-				var parts = dateFromRaw.split('/');
-				dateFrom = parts[2] + '-' + parts[1] + '-' + parts[0];
-			}
-			if (dateToRaw) {
-				var parts = dateToRaw.split('/');
-				dateTo = parts[2] + '-' + parts[1] + '-' + parts[0];
-			}
-
-			return {
-				date_from: dateFrom,
-				date_to: dateTo,
-				kategori: $('#filter_kategori').val()
-			};
-		}
-
-		// ========================================
-		// VALIDATE FILTERS
-		// ========================================
-		function validateFilters(filters) {
-			if (filters.date_from && filters.date_to) {
-				if (filters.date_from > filters.date_to) {
-					alert('Tanggal awal tidak boleh lebih besar dari tanggal akhir.');
-					return false;
-				}
-			}
-			return true;
-		}
-
-		// ========================================
-		// APPLY FILTER
-		// ========================================
-		window.applyFilter = function() {
-			var filters = getFilters();
-
-			if (!validateFilters(filters)) {
-				return;
-			}
-
-			// Update active filter badge text
-			var badgeText = 'Periode: ' + ($('#filter_date_from').val() || '-') + ' - ' + ($('#filter_date_to').val() || '-');
-			$('#active_filter_badge').html('<i class="fa fa-info-circle"></i> ' + badgeText);
-
-			// Reload DataTables
-			if (dataTable) {
-				dataTable.ajax.reload(null, true);
-			}
-
-			// Reload summary cards
-			loadSummaryCards(filters);
+	function getFilters() {
+		return {
+			date_from: toServerDate($('#filter_date_from').val()),
+			date_to: toServerDate($('#filter_date_to').val()),
+			kategori: $('#filter_kategori').val()
 		};
+	}
 
-		// ========================================
-		// RESET FILTER
-		// ========================================
-		window.resetFilter = function() {
-			$('#filter_date_from').datepicker('update', defaultDateFrom);
-			$('#filter_date_to').datepicker('update', defaultDateTo);
-			$('#filter_kategori').val('').trigger('change.select2');
+	function validateFilters(filters) {
+		if (filters.date_from && filters.date_to && filters.date_from > filters.date_to) {
+			swal({
+				type: 'warning',
+				title: 'Warning !',
+				text: 'Tanggal awal tidak boleh lebih besar dari tanggal akhir !'
+			});
+			return false;
+		}
+		return true;
+	}
 
-			applyFilter();
-		};
+	function applyFilter() {
+		var filters = getFilters();
+		if (!validateFilters(filters)) {
+			return;
+		}
 
-		// ========================================
-		// LOAD SUMMARY CARDS
-		// ========================================
-		function loadSummaryCards(filters) {
+		$('#active_filter_badge').html('<i class="fa fa-info-circle"></i> Periode: ' + ($('#filter_date_from').val() || '-') + ' - ' + ($('#filter_date_to').val() || '-'));
+
+		if (dataTable) {
+			dataTable.ajax.reload(null, true);
+		}
+		loadSummaryCards(filters);
+	}
+
+	function resetFilter() {
+		$('#filter_date_from').datepicker('update', defaultDateFrom);
+		$('#filter_date_to').datepicker('update', defaultDateTo);
+		$('#filter_kategori').val('').trigger('change.select2');
+		applyFilter();
+	}
+
+	function formatNumber(num) {
+		if (num === null || num === undefined || num === '') return '0';
+		num = parseInt(num);
+		if (isNaN(num)) return '0';
+		return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+	}
+
+	function loadSummaryCards(filters) {
+		$.ajax({
+			url: '<?= site_url("request_payment/get_summary_cards"); ?>',
+			type: 'POST',
+			data: filters,
+			dataType: 'json',
+			success: function(response) {
+				$('#card_total_pengajuan').text(formatNumber(response.total_pengajuan || 0));
+				$('#card_total_nilai').text(formatNumber(response.total_nilai || 0));
+				$('#card_total_kasbon').text(formatNumber(response.total_kasbon || 0));
+			},
+			error: function() {
+				$('#card_total_pengajuan').text('-');
+				$('#card_total_nilai').text('-');
+				$('#card_total_kasbon').text('-');
+			}
+		});
+	}
+
+	function setTabBadge(tabName, total) {
+		$('#badge_' + tabName).text(total || 0);
+	}
+
+	function loadOtherTabCount() {
+		var filters = getFilters();
+		['belum_dibayar', 'menunggu_pembayaran', 'sudah_dibayar'].forEach(function(tabName) {
+			if (tabName === currentTab) return;
+
 			$.ajax({
-				url: '<?= site_url("request_payment/get_summary_cards"); ?>',
+				url: '<?= site_url("request_payment/get_data_req_payment"); ?>',
 				type: 'POST',
-				data: filters,
-				dataType: 'json',
-				success: function(response) {
-					$('#card_total_pengajuan').text(formatNumber(response.total_pengajuan || 0));
-					$('#card_total_nilai').text(formatNumber(response.total_nilai || 0));
-					$('#card_total_kasbon').text(formatNumber(response.total_kasbon || 0));
-				},
-				error: function() {
-					$('#card_total_pengajuan').text('-');
-					$('#card_total_nilai').text('-');
-					$('#card_total_kasbon').text('-');
-				}
-			});
-		}
-
-		// ========================================
-		// FORMAT NUMBER (dot as thousand separator)
-		// ========================================
-		function formatNumber(num) {
-			if (num === null || num === undefined || num === '') return '0';
-			num = parseInt(num);
-			if (isNaN(num)) return '0';
-			return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-		}
-
-		// ========================================
-		// LOAD OTHER TAB COUNT
-		// ========================================
-		function loadOtherTabCount() {
-			var filters = getFilters();
-			var allTabs = ['belum_dibayar', 'menunggu_pembayaran', 'sudah_dibayar'];
-
-			allTabs.forEach(function(tabName) {
-				if (tabName === currentTab) return;
-
-				var postData = $.extend({}, filters, {
+				data: $.extend({}, filters, {
 					tab: tabName,
 					draw: 1,
 					start: 0,
@@ -527,323 +304,330 @@ $default_date_to   = date('Y-m-d');
 					search: {
 						value: ''
 					}
-				});
-
-				$.ajax({
-					url: '<?= site_url("request_payment/get_data_req_payment"); ?>',
-					type: 'POST',
-					data: postData,
-					dataType: 'json',
-					success: function(response) {
-						if (tabName === 'belum_dibayar') {
-							$('#badge_belum_dibayar').text(response.recordsTotal || 0);
-						} else if (tabName === 'menunggu_pembayaran') {
-							$('#badge_menunggu_pembayaran').text(response.recordsTotal || 0);
-						} else {
-							$('#badge_sudah_dibayar').text(response.recordsTotal || 0);
-						}
-					}
-				});
-			});
-		}
-
-		// ========================================
-		// INIT DATATABLES
-		// ========================================
-		function initDataTable() {
-			// Destroy existing if any
-			if (dataTable) {
-				dataTable.destroy();
-				dataTable = null;
-			}
-
-			dataTable = $('#table_req_payment').DataTable({
-				processing: true,
-				serverSide: true,
-				ajax: {
-					url: '<?= site_url("request_payment/get_data_req_payment"); ?>',
-					type: 'POST',
-					data: function(d) {
-						var filters = getFilters();
-						d.date_from = filters.date_from;
-						d.date_to = filters.date_to;
-						d.kategori = filters.kategori;
-						d.tab = currentTab;
-					},
-					error: function(xhr, error, thrown) {
-						alert('Gagal memuat data. Silakan coba lagi.');
-						console.error('DataTables AJAX error:', error, thrown);
-					}
-				},
-				columns: [{
-						data: 'checkbox',
-						orderable: false,
-						searchable: false
-					},
-					{
-						data: 'no',
-						orderable: false,
-						searchable: false
-					},
-					{
-						data: 'no_dokumen'
-					},
-					{
-						data: 'diminta_oleh'
-					},
-					{
-						data: 'tanggal'
-					},
-					{
-						data: 'tanggal_approval'
-					},
-					{
-						data: 'keperluan'
-					},
-					{
-						data: 'kategori'
-					},
-					{
-						data: 'nilai',
-						className: 'col-nilai'
-					},
-					{
-						data: 'tgl_pembayaran',
-						orderable: false,
-						searchable: false
-					}
-				],
-				order: [
-					[4, 'desc']
-				],
-				pageLength: parseInt($('#dt_entries_per_page').val()) || 10,
-				searching: true,
-				lengthChange: false,
-				dom: 'rtip',
-				language: {
-					processing: '<i class="fa fa-spinner fa-spin"></i> Memproses...',
-					emptyTable: 'Tidak ada data yang tersedia',
-					zeroRecords: 'Tidak ada data yang cocok dengan pencarian',
-					info: 'Menampilkan _START_ - _END_ dari _TOTAL_ entri',
-					infoEmpty: 'Menampilkan 0 - 0 dari 0 entri',
-					infoFiltered: '(disaring dari _MAX_ total entri)',
-					paginate: {
-						first: 'Pertama',
-						last: 'Terakhir',
-						next: 'Selanjutnya',
-						previous: 'Sebelumnya'
-					}
-				},
-				drawCallback: function(settings) {
-					// Update tab badge counts from server response
-					var json = this.api().ajax.json();
-					if (json) {
-						if (currentTab === 'belum_dibayar') {
-							$('#badge_belum_dibayar').text(json.recordsTotal || 0);
-						} else if (currentTab === 'menunggu_pembayaran') {
-							$('#badge_menunggu_pembayaran').text(json.recordsTotal || 0);
-						} else {
-							$('#badge_sudah_dibayar').text(json.recordsTotal || 0);
-						}
-					}
-					// Load the opposite tab count
-					loadOtherTabCount();
-
-					// Initialize datepicker on rendered date inputs
-					$('#table_req_payment .datepicker').datepicker({
-						format: 'dd/mm/yyyy',
-						autoclose: true,
-						todayHighlight: true,
-						orientation: 'bottom auto'
-					});
-				}
-			});
-		}
-
-		// ========================================
-		// TAB SWITCHING
-		// ========================================
-		$('#payment_tabs a[data-toggle="tab"]').on('shown.bs.tab', function(e) {
-			var tab = $(e.target).data('tab');
-			currentTab = tab;
-
-			// Reinitialize DataTables with new tab
-			initDataTable();
-			toggleProcessSection();
-		});
-
-		// ========================================
-		// ENTRIES PER PAGE CHANGE
-		// ========================================
-		$('#dt_entries_per_page').on('change', function() {
-			if (dataTable) {
-				dataTable.page.len(parseInt($(this).val())).draw();
-			}
-		});
-
-		// ========================================
-		// CUSTOM SEARCH
-		// ========================================
-		$('#dt_search').on('keyup', function() {
-			if (dataTable) {
-				dataTable.search($(this).val()).draw();
-			}
-		});
-
-		// ========================================
-		// CHECK ALL CHECKBOX
-		// ========================================
-		$('#check_all').on('change', function() {
-			var isChecked = $(this).is(':checked');
-			$('#table_req_payment tbody input[type="checkbox"]').prop('checked', isChecked);
-		});
-
-		// ========================================
-		// EXPORT EXCEL
-		// ========================================
-		window.exportExcel = function() {
-			var filters = getFilters();
-
-			if (!validateFilters(filters)) {
-				return;
-			}
-
-			var params = [];
-			if (filters.date_from) params.push('date_from=' + encodeURIComponent(filters.date_from));
-			if (filters.date_to) params.push('date_to=' + encodeURIComponent(filters.date_to));
-			if (filters.kategori) params.push('kategori=' + encodeURIComponent(filters.kategori));
-
-			var url = '<?= site_url("request_payment/download_excel_request_payment"); ?>';
-			if (params.length > 0) {
-				url += '?' + params.join('&');
-			}
-
-			window.location = url;
-		};
-
-		// ========================================
-		// PROCESS / REJECT FUNCTIONS
-		// ========================================
-
-		// Toggle process section visibility based on active tab
-		function toggleProcessSection() {
-			if (currentTab === 'belum_dibayar') {
-				$('#process_section').show();
-			} else {
-				$('#process_section').hide();
-			}
-		}
-
-		// Track checkbox selection via AJAX (same as backup)
-		$(document).on('click', '.pilih_data', function() {
-			var val_pilih = $(this).val();
-			var kategori = $(this).data('kategori');
-			var isChecked = $(this).is(':checked');
-			var wdo = isChecked ? 1 : 0;
-
-			$.ajax({
-				type: 'post',
-				url: '<?= site_url("request_payment/added_pilih_data"); ?>',
-				data: {
-					id: val_pilih,
-					kategori: kategori,
-					wdo: wdo
-				},
-				cache: false
-			});
-		});
-
-		// Reset checked items (clear tr_added_req_payment)
-		window.resetChecked = function() {
-			$.ajax({
-				type: 'post',
-				url: '<?= site_url("request_payment/reset_choosed_req_payment"); ?>',
-				cache: false,
-				success: function() {
-					initDataTable();
-				}
-			});
-		};
-
-		// Process payment (submit selected data)
-		window.processReqPayment = function() {
-			var checked = $('#table_req_payment tbody input.pilih_data:checked');
-			if (checked.length === 0) {
-				alert('Pilih minimal 1 data sebelum memproses!');
-				return;
-			}
-
-			if (!confirm('Data yang dipilih akan diproses. Lanjutkan?')) return;
-
-			var formData = $('#table_req_payment tbody input').serialize();
-
-			$.ajax({
-				type: 'post',
-				url: '<?= site_url("request_payment/save_request_payment"); ?>',
-				data: formData,
+				}),
 				dataType: 'json',
-				cache: false,
-				success: function(result) {
-					if (result.status == '1') {
-						alert(result.msg || 'Data berhasil diproses!');
-						initDataTable();
-						loadSummaryCards(getFilters());
-					} else {
-						alert(result.msg || 'Gagal memproses data!');
-					}
-				},
-				error: function() {
-					alert('Terjadi error. Silakan coba lagi.');
+				success: function(response) {
+					setTabBadge(tabName, response.recordsTotal);
 				}
 			});
-		};
+		});
+	}
 
-		// Reject selected data
-		window.rejectReqPayment = function() {
-			var reject_reason = $('#reject_reason').val();
-			if (reject_reason === '') {
-				alert('Reject Reason masih kosong!');
-				return;
-			}
+	function change_tab(tab) {
+		$('.tab_pin').removeClass('active');
+		$('.' + tab + '_tab').addClass('active');
+		$('.actived_tab').val(tab);
 
-			var checked = $('#table_req_payment tbody input.pilih_data:checked');
-			if (checked.length === 0) {
-				alert('Pilih minimal 1 data sebelum reject!');
-				return;
-			}
-
-			if (!confirm('Data yang dipilih akan di-reject. Lanjutkan?')) return;
-
-			$.ajax({
-				type: 'post',
-				url: '<?= site_url("request_payment/reject_req_payment"); ?>',
-				data: {
-					reject_reason: reject_reason
-				},
-				dataType: 'json',
-				cache: false,
-				success: function(result) {
-					if (result.status == '1') {
-						alert(result.msg || 'Data berhasil di-reject!');
-						$('#reject_reason').val('');
-						initDataTable();
-						loadSummaryCards(getFilters());
-					} else {
-						alert(result.msg || 'Gagal reject data!');
-					}
-				},
-				error: function() {
-					alert('Terjadi error. Silakan coba lagi.');
-				}
-			});
-		};
-
-		// ========================================
-		// INITIALIZATION
-		// ========================================
-		initFilters();
-		initDataTable();
-		loadSummaryCards(getFilters());
+		currentTab = tab;
+		$('#check_all').prop('checked', false);
+		DataTables();
 		toggleProcessSection();
+	}
+
+	// Proses / reject hanya untuk tab Belum Dibayar
+	function toggleProcessSection() {
+		if (currentTab === 'belum_dibayar') {
+			$('#process_section').show();
+			$('#check_all').show();
+		} else {
+			$('#process_section').hide();
+			$('#check_all').hide();
+		}
+	}
+
+	function exportExcel() {
+		var filters = getFilters();
+		if (!validateFilters(filters)) {
+			return;
+		}
+
+		var params = [];
+		if (filters.date_from) params.push('date_from=' + encodeURIComponent(filters.date_from));
+		if (filters.date_to) params.push('date_to=' + encodeURIComponent(filters.date_to));
+		if (filters.kategori) params.push('kategori=' + encodeURIComponent(filters.kategori));
+
+		var url = '<?= site_url("request_payment/download_excel_request_payment"); ?>';
+		if (params.length > 0) {
+			url += '?' + params.join('&');
+		}
+		window.location = url;
+	}
+
+	// Reset pilihan (kosongkan tr_added_req_payment)
+	function resetChecked() {
+		$.ajax({
+			type: 'post',
+			url: '<?= site_url("request_payment/reset_choosed_req_payment"); ?>',
+			cache: false,
+			success: function(result) {
+				$('#check_all').prop('checked', false);
+				DataTables();
+			}
+		});
+	}
+
+	function reject_req_payment() {
+		var reject_reason = $('#reject_reason').val();
+
+		if (reject_reason == '') {
+			swal({
+				type: 'warning',
+				title: 'Warning !',
+				text: 'Reject Reason masih kosong !',
+				showCancelButton: false,
+				timer: 3000
+			});
+			return false;
+		}
+
+		if ($('#table_req_payment tbody input.pilih_data:checked').length === 0) {
+			swal({
+				type: 'warning',
+				title: 'Warning !',
+				text: 'Pilih Minimal satu data !'
+			});
+			return false;
+		}
+
+		swal({
+			type: 'warning',
+			title: 'Are you sure ?',
+			text: 'Selected data will be rejected !',
+			showCancelButton: true
+		}, function(next) {
+			if (next) {
+				$.ajax({
+					type: 'post',
+					url: '<?= site_url("request_payment/reject_req_payment"); ?>',
+					cache: false,
+					data: {
+						'reject_reason': reject_reason
+					},
+					dataType: 'json',
+					success: function(result) {
+						if (result.status == '1') {
+							swal({
+								type: 'success',
+								title: 'Success !',
+								text: result.msg,
+								timer: 3000,
+								showConfirmButton: false
+							}, function(lanjut) {
+								swal.close();
+								$('#reject_reason').val('');
+								DataTables();
+								loadSummaryCards(getFilters());
+							});
+						} else {
+							swal({
+								type: 'warning',
+								title: 'Failed !',
+								text: result.msg,
+								timer: 3000,
+								showConfirmButton: false
+							});
+						}
+					},
+					error: function(result) {
+						swal({
+							type: 'error',
+							title: 'Error !',
+							text: 'Please try again later !',
+							timer: 3000,
+							showConfirmButton: false
+						});
+					}
+				});
+			}
+		});
+	}
+
+	// Simpan status pilih ke tr_added_req_payment
+	function pilih_data(el) {
+		var $el = $(el);
+		var val_pilih = $el.val();
+		var kategori = $el.data('kategori');
+		var isChecked = $el.is(':checked');
+		var inputTanggal = $('input[name="tanggal_pembayaran_' + val_pilih + '"]');
+
+		if (!isChecked) {
+			inputTanggal.prop('required', false);
+			inputTanggal.val('');
+		} else {
+			inputTanggal.prop('required', true);
+		}
+
+		return $.ajax({
+			type: 'post',
+			url: '<?= site_url("request_payment/added_pilih_data"); ?>',
+			data: {
+				'id': val_pilih,
+				'kategori': kategori,
+				'wdo': isChecked ? 1 : 0
+			},
+			cache: false,
+			error: function() {
+				$el.prop('checked', !isChecked);
+				swal({
+					type: 'error',
+					title: 'Error !',
+					text: 'Please try again later !'
+				});
+			}
+		});
+	}
+
+	$(document).on('click', '.pilih_data', function() {
+		pilih_data(this);
 	});
+
+	$(document).on('change', '#check_all', function() {
+		var isChecked = $(this).is(':checked');
+		$('#table_req_payment tbody input.pilih_data').each(function() {
+			if ($(this).is(':checked') !== isChecked) {
+				$(this).prop('checked', isChecked);
+				pilih_data(this);
+			}
+		});
+	});
+
+	//Save
+	$('#frm_data').on('submit', function(e) {
+		e.preventDefault();
+
+		if ($('#table_req_payment tbody input.pilih_data:checked').length === 0) {
+			swal({
+				type: 'warning',
+				title: 'Warning !',
+				text: 'Pilih Minimal satu data !'
+			});
+			return false;
+		}
+
+		swal({
+			type: 'warning',
+			title: 'Are you sure ?',
+			text: 'The data you choose will be processed !',
+			showCancelButton: true,
+			confirmButtonColor: "#DD6B55",
+			confirmButtonText: "Yes, process it!",
+			closeOnConfirm: false
+		}, function(next) {
+			if (next) {
+				var formdata = $('#table_req_payment tbody input').serialize();
+				$.ajax({
+					type: 'post',
+					url: '<?= site_url("request_payment/save_request_payment"); ?>',
+					data: formdata,
+					dataType: 'json',
+					cache: false,
+					success: function(result) {
+						if (result.status == '1') {
+							swal({
+								type: 'success',
+								title: 'Success !',
+								text: result.msg
+							}, function() {
+								DataTables();
+								loadSummaryCards(getFilters());
+							});
+						} else {
+							swal({
+								type: 'warning',
+								title: 'Failed !',
+								text: result.msg
+							});
+						}
+					},
+					error: function() {
+						swal({
+							type: 'error',
+							title: 'Error !',
+							text: 'Please try again later !'
+						});
+					}
+				});
+			}
+		});
+	});
+
+	function DataTables() {
+		if (dataTable) {
+			dataTable.destroy();
+			dataTable = null;
+		}
+
+		dataTable = $('#table_req_payment').DataTable({
+			serverSide: true,
+			processing: true,
+			paging: true,
+			destroy: true,
+			ordering: false,
+			ajax: {
+				type: 'post',
+				url: '<?= site_url("request_payment/get_data_req_payment"); ?>',
+				dataType: 'json',
+				data: function(d) {
+					var filters = getFilters();
+					d.date_from = filters.date_from;
+					d.date_to = filters.date_to;
+					d.kategori = filters.kategori;
+					d.tab = currentTab;
+				}
+			},
+			columns: [{
+					data: 'no',
+					className: 'text-center'
+				},
+				{
+					data: 'no_dokumen'
+				},
+				{
+					data: 'diminta_oleh'
+				},
+				{
+					data: 'tanggal'
+				},
+				{
+					data: 'tanggal_approval'
+				},
+				{
+					data: 'keperluan'
+				},
+				{
+					data: 'kategori'
+				},
+				{
+					data: 'nilai',
+					className: 'col-nilai'
+				},
+				{
+					data: 'tgl_pembayaran'
+				},
+				{
+					data: 'checkbox',
+					className: 'text-center'
+				}
+			],
+			drawCallback: function(settings) {
+				var json = this.api().ajax.json();
+				if (json) {
+					setTabBadge(currentTab, json.recordsTotal);
+				}
+				loadOtherTabCount();
+
+				$('#table_req_payment .datepicker').datepicker({
+					format: 'dd/mm/yyyy',
+					autoclose: true,
+					todayHighlight: true,
+					orientation: 'bottom auto'
+				});
+
+				// Baris yang sudah dipilih sebelumnya wajib isi tanggal pembayaran
+				$('#table_req_payment tbody input.pilih_data:checked').each(function() {
+					$('input[name="tanggal_pembayaran_' + $(this).val() + '"]').prop('required', true);
+				});
+			}
+		});
+	}
 </script>

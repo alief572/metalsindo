@@ -41,91 +41,149 @@ endforeach;
 <link rel="stylesheet" href="https://cdn.datatables.net/2.0.7/css/dataTables.dataTables.min.css">
 <div id="alert_edit" class="alert alert-success alert-dismissable" style="padding: 15px; display: none;"></div>
 <?= form_open($this->uri->uri_string(), array('id' => 'frm_data', 'name' => 'frm_data', 'role' => 'form', 'class' => 'form-horizontal')); ?>
-<div class="box">
-    <div class="container">
-        <div class="row">
-            <div class="col-md-4" style="margin-top: 2vh;">
-                <div class="panel panel-default">
-                    <div class="panel-heading bg-green">Transportasi</div>
-                    <div class="panel-body">
-                        <h2><?= $count_transport ?></h2>
+<div class="box box-primary">
+    <div class="box-body">
+        <div id="metric-grid" class="row">
+            <div class="col-md-12">
+                <div class="col-md-2 col-sm-6" style="margin-top:2vh;">
+                    <div class="panel panel-metric">
+                        <div class="panel-heading bg-green">
+                            <div class="heading-wrap">
+                                <i class="fa fa-bus heading-icon"></i>
+                                <span>Transportasi</span>
+                            </div>
+                        </div>
+                        <div class="panel-body">
+                            <div class="metric-value"><?= $count_transport ?></div>
+                        </div>
+                        <div class="panel-footer">
+                            <button type="button" class="btn btn-sm btn-primary btn_view_req" data-val="transportasi">
+                                <i class="fa fa-eye"></i> View
+                            </button>
+                        </div>
                     </div>
-                    <div class="panel-footer w-100">
-                        <button type="button" class="btn btn-sm btn-primary btn_view_req" style="width: 100%;" data-val="transportasi"><i class="fa fa-eye"></i> View</button>
+                </div>
+
+                <div class="col-md-2 col-sm-6" style="margin-top:2vh;">
+                    <div class="panel panel-metric">
+                        <div class="panel-heading bg-yellow">
+                            <div class="heading-wrap">
+                                <i class="fa fa-credit-card heading-icon"></i>
+                                <span>Kasbon</span>
+                            </div>
+                        </div>
+                        <div class="panel-body">
+                            <div class="metric-value"><?= $count_kasbon ?></div>
+                        </div>
+                        <div class="panel-footer">
+                            <button type="button" class="btn btn-sm btn-primary btn_view_req" data-val="kasbon">
+                                <i class="fa fa-eye"></i> View
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-2 col-sm-6" style="margin-top:2vh;">
+                    <div class="panel panel-metric">
+                        <div class="panel-heading bg-blue">
+                            <div class="heading-wrap">
+                                <i class="fa fa-file-text-o heading-icon"></i>
+                                <span>Expense</span>
+                            </div>
+                        </div>
+                        <div class="panel-body">
+                            <div class="metric-value"><?= $count_expense ?></div>
+                        </div>
+                        <div class="panel-footer">
+                            <button type="button" class="btn btn-sm btn-primary btn_view_req" data-val="expense">
+                                <i class="fa fa-eye"></i> View
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-2 col-sm-6" style="margin-top:2vh;">
+                    <div class="panel panel-metric">
+                        <div class="panel-heading bg-red">
+                            <div class="heading-wrap">
+                                <i class="fa fa-calendar-check-o heading-icon"></i>
+                                <span>Periodik</span>
+                            </div>
+                        </div>
+                        <div class="panel-body">
+                            <div class="metric-value"><?= $count_periodik ?></div>
+                        </div>
+                        <div class="panel-footer">
+                            <button type="button" class="btn btn-sm btn-primary btn_view_req" data-val="periodik">
+                                <i class="fa fa-eye"></i> View
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- kotak Pembayaran PO disembunyikan: yang dipakai Pembayaran Invoice PO -->
+                <div class="col-md-2 col-sm-6" style="margin-top:2vh; display: none;">
+                    <div class="panel panel-metric">
+                        <div class="panel-heading bg-light-blue">
+                            <div class="heading-wrap">
+                                <i class="fa fa-shopping-bag heading-icon"></i>
+                                <span>Pembayaran PO</span>
+                            </div>
+                        </div>
+                        <div class="panel-body">
+                            <div class="metric-value"><?= $count_pembayaran_po ?></div>
+                        </div>
+                        <div class="panel-footer">
+                            <button type="button" class="btn btn-sm btn-primary btn_view_req" data-val="pembayaran_po">
+                                <i class="fa fa-eye"></i> View
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-2 col-sm-6" style="margin-top:2vh;">
+                    <div class="panel panel-metric">
+                        <div class="panel-heading bg-teal">
+                            <div class="heading-wrap">
+                                <i class="fa fa-money heading-icon"></i>
+                                <span>Direct Payment</span>
+                            </div>
+                        </div>
+                        <div class="panel-body">
+                            <div class="metric-value"><?= $count_direct_payment ?></div>
+                        </div>
+                        <div class="panel-footer">
+                            <button type="button" class="btn btn-sm btn-primary btn_view_req" data-val="direct_payment">
+                                <i class="fa fa-eye"></i> View
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-2 col-sm-6" style="margin-top:2vh;">
+                    <div class="panel panel-metric">
+                        <div class="panel-heading bg-purple">
+                            <div class="heading-wrap">
+                                <i class="fa fa-file-text heading-icon"></i>
+                                <span>Pembayaran Invoice PO</span>
+                            </div>
+                        </div>
+                        <div class="panel-body">
+                            <div class="metric-value"><?= $count_invoice_po ?></div>
+                        </div>
+                        <div class="panel-footer">
+                            <button type="button" class="btn btn-sm btn-primary btn_view_req" data-val="invoice_po">
+                                <i class="fa fa-eye"></i> View
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
-            <div class="col-md-4" style="margin-top: 2vh;">
-                <div class="panel panel-default">
-                    <div class="panel-heading bg-yellow">Kasbon</div>
-                    <div class="panel-body">
-                        <h2><?= $count_kasbon ?></h2>
-                    </div>
-                    <div class="panel-footer w-100">
-                        <button type="button" class="btn btn-sm btn-primary btn_view_req" style="width: 100%;" data-val="kasbon"><i class="fa fa-eye"></i> View</button>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4" style="margin-top: 2vh;">
-                <div class="panel panel-default">
-                    <div class="panel-heading bg-blue">Expense</div>
-                    <div class="panel-body">
-                        <h2><?= $count_expense ?></h2>
-                    </div>
-                    <div class="panel-footer w-100">
-                        <button type="button" class="btn btn-sm btn-primary btn_view_req" style="width: 100%;" data-val="expense"><i class="fa fa-eye"></i> View</button>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4" style="margin-top: 2vh;">
-                <div class="panel panel-default">
-                    <div class="panel-heading bg-red">Periodik</div>
-                    <div class="panel-body">
-                        <h2><?= $count_periodik ?></h2>
-                    </div>
-                    <div class="panel-footer w-100">
-                        <button type="button" class="btn btn-sm btn-primary btn_view_req" style="width: 100%;" data-val="periodik"><i class="fa fa-eye"></i> View</button>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4" style="margin-top: 2vh; display: none;"><!-- kotak Pembayaran PO disembunyikan: yang dipakai Pembayaran Invoice PO -->
-                <div class="panel panel-default">
-                    <div class="panel-heading bg-light-blue">Pembayaran PO</div>
-                    <div class="panel-body">
-                        <h2><?= $count_pembayaran_po ?></h2>
-                    </div>
-                    <div class="panel-footer w-100">
-                        <button type="button" class="btn btn-sm btn-primary btn_view_req" style="width: 100%;" data-val="pembayaran_po"><i class="fa fa-eye"></i> View</button>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4" style="margin-top: 2vh;">
-                <div class="panel panel-default">
-                    <div class="panel-heading bg-grey">Direct Payment</div>
-                    <div class="panel-body">
-                        <h2><?= $count_direct_payment ?></h2>
-                    </div>
-                    <div class="panel-footer w-100">
-                        <button type="button" class="btn btn-sm btn-primary btn_view_req" style="width: 100%;" data-val="direct_payment"><i class="fa fa-eye"></i> View</button>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4" style="margin-top: 2vh;">
-    <div class="panel panel-default">
-        <div class="panel-heading bg-purple">Pembayaran Invoice PO</div>
-        <div class="panel-body">
-            <h2><?= $count_invoice_po ?></h2>
-        </div>
-        <div class="panel-footer w-100">
-            <button type="button" class="btn btn-sm btn-primary btn_view_req" style="width: 100%;" data-val="invoice_po"><i class="fa fa-eye"></i> View</button>
-        </div>
-    </div>
-</div>
         </div>
         <div class="row">
             <div class="col-md-12 list_transportasi" style="display: none;">
-                <h2>Transportasi</h2>
-                <table class="table table-bordered">
+                <h3>Transportasi</h3>
+                <table class="table table-bordered" id="table_transportasi" width="100%">
                     <thead>
                         <tr>
                             <th class="text-center">No Dokument</th>
@@ -182,8 +240,8 @@ endforeach;
                 </table>
             </div>
             <div class="col-md-12 list_kasbon" style="display: none;">
-                <h2>Kasbon</h2>
-                <table class="table table-bordered">
+                <h3>Kasbon</h3>
+                <table class="table table-bordered" id="table_kasbon" width="100%">
                     <thead>
                         <tr>
                             <th class="text-center">No Dokument</th>
@@ -263,8 +321,8 @@ endforeach;
                 </table>
             </div>
             <div class="col-md-12 list_expense" style="display: none;">
-                <h2>Expense</h2>
-                <table class="table table-bordered">
+                <h3>Expense</h3>
+                <table class="table table-bordered" id="table_expense" width="100%">
                     <thead>
                         <tr>
                             <th class="text-center">No Dokument</th>
@@ -342,8 +400,8 @@ endforeach;
                 </table>
             </div>
             <div class="col-md-12 list_periodik" style="display: none;">
-                <h2>Periodik</h2>
-                <table class="table table-bordered">
+                <h3>Periodik</h3>
+                <table class="table table-bordered" id="table_periodik" width="100%">
                     <thead>
                         <tr>
                             <th class="text-center">No Dokument</th>
@@ -400,8 +458,8 @@ endforeach;
                 </table>
             </div>
             <div class="col-md-12 list_pembayaran_po" style="display: none;">
-                <h2>Pembayaran PO</h2>
-                <table class="table table-bordered">
+                <h3>Pembayaran PO</h3>
+                <table class="table table-bordered" id="table_pembayaran_po" width="100%">
                     <thead>
                         <tr>
                             <th class="text-center">No Dokumen</th>
@@ -491,9 +549,9 @@ endforeach;
                 </table>
             </div>
             <div class="col-md-12 list_invoice_po" style="display: none;">
-    <h2>Pembayaran Invoice PO</h2>
+    <h3>Pembayaran Invoice PO</h3>
     <p class="text-muted">Request Payment dari modul Receive Invoice yang sudah disetujui Checker.</p>
-    <table class="table table-bordered">
+    <table class="table table-bordered" id="table_invoice_po" width="100%">
         <thead>
             <tr>
                 <th class="text-center">No Dokumen</th>
@@ -534,8 +592,8 @@ endforeach;
     </table>
 </div>
             <div class="col-md-12 list_direct_payment" style="display: none;">
-                <h2>Direct Payment</h2>
-                <table class="table table-bordered">
+                <h3>Direct Payment</h3>
+                <table class="table table-bordered" id="table_direct_payment" width="100%">
                     <thead>
                         <tr>
                             <th class="text-center">No Dokument</th>
@@ -628,6 +686,16 @@ endforeach;
     }
     var url_save = siteurl + 'request_payment/save_approval/';
     //Save
+
+    $(document).ready(function() {
+        $('#table_transportasi').dataTable();
+        $('#table_kasbon').dataTable();
+        $('#table_expense').dataTable();
+        $('#table_periodik').dataTable();
+        $('#table_pembayaran_po').dataTable();
+        $('#table_invoice_po').dataTable();
+        $('#table_direct_payment').dataTable();
+    })
 
     $(document).on("click", ".btn_view_req", function() {
         var val = $(this).data('val');
@@ -788,3 +856,105 @@ endforeach;
         });
     });
 </script>
+
+<style>
+    /* Card metric */
+    .panel-metric {
+        border: 0;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, .06);
+        transition: transform .15s ease, box-shadow .15s ease;
+    }
+
+    .panel-metric:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 28px rgba(0, 0, 0, .10);
+    }
+
+    .panel-metric .panel-heading {
+        color: #fff;
+        font-weight: 600;
+        letter-spacing: .2px;
+        padding: 12px 18px;
+    }
+
+    .panel-metric .heading-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .panel-metric .heading-icon {
+        opacity: .9;
+        font-size: 18px;
+    }
+
+    .panel-metric .panel-body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 90px;
+        padding: 22px 18px;
+        background: linear-gradient(180deg, #fff, #fafafa);
+    }
+
+    .panel-metric .metric-value {
+        font-size: 46px;
+        font-weight: 700;
+        line-height: 1;
+        color: #2b2b2b;
+    }
+
+    .panel-metric .panel-footer {
+        background: #fff;
+        border-top: 0;
+        padding: 14px 16px;
+    }
+
+    .panel-metric .btn {
+        width: 100%;
+        border-radius: 10px;
+        font-weight: 600;
+    }
+
+    /* Gradien warna header */
+    .bg-green {
+        background: linear-gradient(135deg, #0bb07b, #0aa36d);
+    }
+
+    .bg-yellow {
+        background: linear-gradient(135deg, #f9a10a, #f08c00);
+    }
+
+    .bg-blue {
+        background: linear-gradient(135deg, #1e74d6, #125db5);
+    }
+
+    .bg-red {
+        background: linear-gradient(135deg, #e25555, #d13d3d);
+    }
+
+    .bg-light-blue {
+        background: linear-gradient(135deg, #3aa3c8, #2a8fb2);
+    }
+
+    .bg-grey {
+        background: linear-gradient(135deg, #bfc7d1, #aab3bf);
+    }
+
+    .panel-metric .bg-teal {
+        background: linear-gradient(135deg, #39cccc, #2bb3b3);
+    }
+
+    .panel-metric .bg-purple {
+        background: linear-gradient(135deg, #9b59b6, #8e44ad);
+    }
+
+    /* Responsive kecil */
+    @media (max-width:992px) {
+        .panel-metric .metric-value {
+            font-size: 40px;
+        }
+    }
+</style>

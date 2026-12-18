@@ -363,11 +363,11 @@ class Jurnal_model extends CI_Model
     {
         $accid            = '1104-01-01';
         $Urut            = 1;
-        $Query_Cab        = "SELECT * FROM pastibisa_tb_cabang WHERE nocab='" . $Cabang . "'";
-        $Pros_Cab        = $db2->query($Query_Cab);
+        $Query_Cab        = "SELECT * FROM acc_pastibisa_tb_cabang WHERE nocab='" . $Cabang . "'";
+        $Pros_Cab        = $this->db->query($Query_Cab);
         $det_Cabang        = $Pros_Cab->result_array();
-        if ($det_Cabang) {
-            $accid        = $det_Cabang[0]['coa_piutang_ho'];
+        if ($det_Cabang && !empty($det_Cabang[0]['coa_piutang_ho'])) {
+            $accid = $det_Cabang[0]['coa_piutang_ho'];
         }
         return $accid;
     }
@@ -554,7 +554,7 @@ class Jurnal_model extends CI_Model
         $kode_cabang = $this->session->userdata('kode_cabang');
         $query     = "SELECT jurnaltras.*, jurnaltras.no_perkiraan, coa_master.nama
 		FROM jurnaltras
-		left JOIN " . "acc_master_coa ON coa_master.no_perkiraan=jurnaltras.no_perkiraan
+		left JOIN acc_master_coa coa_master ON coa_master.no_perkiraan=jurnaltras.no_perkiraan
 		WHERE jurnaltras.no_reff = '$filter_noreff'
 		AND jurnaltras.tipe = '$tipe'
 		AND jurnaltras.jenis_jurnal = '$jenis'

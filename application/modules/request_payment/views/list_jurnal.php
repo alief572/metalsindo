@@ -1,122 +1,168 @@
 <?php
-    $ENABLE_ADD     = has_permission('Payment_Jurnal.Add');
-    $ENABLE_MANAGE  = has_permission('Payment_Jurnal.Manage');
-    $ENABLE_VIEW    = has_permission('Payment_Jurnal.View');
-    $ENABLE_DELETE  = has_permission('Payment_Jurnal.Delete');
+$ENABLE_ADD     = has_permission('Payment_Jurnal.Add');
+$ENABLE_MANAGE  = has_permission('Payment_Jurnal.Manage');
+$ENABLE_VIEW    = has_permission('Payment_Jurnal.View');
+$ENABLE_DELETE  = has_permission('Payment_Jurnal.Delete');
 ?>
+<link rel="stylesheet" href="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.css') ?>">
+
 <div class="box box-primary">
-	<div class="box-body">
-		<table class="table table-bordered table-striped" id="my-grid" width='100%'>
-			<thead>
-				<tr class='bg-blue'>
-					<th class="text-center">#</th>
-					<th class="text-center">Nomor</th>
-					<th class="text-center">No Transaksi</th>
-					<th class="text-center">Tgl Jurnal</th>
-					<th class="text-center">Jumlah</th>
-					<th class="text-center">Status</th>
-					<th class="text-center">Option</th>
-				</tr>
-			</thead>
-			<tbody>
-			<?php
-			if(!empty($results)){
-				$numb=0; foreach($results AS $record){ $numb++; ?>
-			<tr>
-				<td><?= $numb; ?></td>
-				<td><?= $record->no_reff ?></td>
-				<td><?= $record->nomor ?></td>
-				<td><?= $record->tanggal ?></td>
-				<td><?= number_format($record->total,2) ?></td>
-				<td><?= $record->stspos ?></td>
-				<td>
-				<?php
-					echo "
-					  <a class='btn btn-sm btn-default viewed' href='javascript:void(0)' title='View Jurnal' data-id='" . $record->nomor . "'><i class='fa fa-search'></i>
-					  </a> ";
-				if($record->stspos!=1){
-					echo "<a class='btn btn-warning btn-sm edited' href='javascript:void(0)' title='Edit Jurnal' data-id='" . $record->nomor . "'><i class='fa fa-check'></i>
-					  </a>
-					  ";
-				}
-				?>
-				</td>
-			</tr>
-			<?php
-				}
-			}  ?>			
-			</tbody>
-		</table>
-	</div>
-	<!-- /.box-body -->
- </div>
-  <!-- /.box -->
-  <script>
+    <div class="box-header">
+        <form method="GET" action="<?= base_url('request_payment/payment_jurnal_list') ?>" id="filter-form">
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-inline">
+                        <div class="form-group">
+                            <label>Pilih Tanggal Jurnal</label>
+                        </div>
+                        <div class="form-group" style="margin-left:10px;">
+                            <input type="date" name="tgl_from" class="form-control" value="<?= isset($tgl_from) ? $tgl_from : '' ?>" placeholder="dd/mm/yyyy">
+                        </div>
+                        <div class="form-group" style="margin-left:5px;">
+                            <span>&rarr;</span>
+                        </div>
+                        <div class="form-group" style="margin-left:5px;">
+                            <input type="date" name="tgl_to" class="form-control" value="<?= isset($tgl_to) ? $tgl_to : '' ?>" placeholder="dd/mm/yyyy">
+                        </div>
+                        <div class="form-group" style="margin-left:10px;">
+                            <button type="submit" class="btn btn-sm btn-primary"><i class="fa fa-filter"></i> Filter</button>
+                            <a href="<?= base_url('request_payment/payment_jurnal_list') ?>" class="btn btn-sm btn-default">Reset</a>
+                            <a href="<?= base_url('request_payment/excel_jurnal_list') ?>?tgl_from=<?= isset($tgl_from) ? $tgl_from : '' ?>&tgl_to=<?= isset($tgl_to) ? $tgl_to : '' ?>" class="btn btn-sm btn-success"><i class="fa fa-file-excel-o"></i> Export Excel</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+    <div class="box-body">
+        <div class="table-responsive">
+            <table id="my-grid" class="table table-bordered table-striped" width='100%'>
+                <thead>
+                    <tr class='bg-blue'>
+                        <th class="text-center">#</th>
+                        <th class="text-center">Nomor</th>
+                        <th class="text-center">No Transaksi</th>
+                        <th class="text-center">Tgl Jurnal</th>
+                        <th class="text-center">Jumlah</th>
+                        <th class="text-center">Status</th>
+                        <th class="text-center">Option</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php
+                    if (!empty($results)) {
+                        $numb = 0;
+                        foreach ($results as $record) {
+                            $numb++; ?>
+                            <tr>
+                                <td class="text-center"><?= $numb; ?></td>
+                                <td><?= $record->no_reff ?></td>
+                                <td><?= $record->nomor ?></td>
+                                <td class="text-center"><?= $record->tanggal ?></td>
+                                <td class="text-right"><?= number_format($record->total, 2) ?></td>
+                                <td class="text-center">
+                                    <?php if ($record->stspos == 1) {
+                                        echo "<span class='badge badge-pill bg-blue'>Sudah Jurnal</span>";
+                                    } else {
+                                        echo "<span class='badge badge-pill bg-yellow'>Belum Jurnal</span>";
+                                    } ?></td>
+                                <td class="text-center">
+                                    <?php
+                                    echo "
+                                        <a class='btn btn-sm btn-default viewed' href='javascript:void(0)' title='View Jurnal' data-id='" . $record->nomor . "'><i class='fa fa-search'></i>
+                                        </a> ";
+                                    if ($record->stspos != 1) {
+                                        echo "<a class='btn btn-warning btn-sm edited' href='javascript:void(0)' title='Edit Jurnal' data-id='" . $record->nomor . "'><i class='fa fa-check'></i>
+                                            </a>
+                                            ";
+                                    }
+                                    ?>
+                                </td>
+                            </tr>
+                    <?php
+                        }
+                    }  ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <!-- /.box-body -->
+</div>
+<!-- /.box -->
+<!-- DataTables -->
+<script src="<?= base_url('assets/plugins/datatables/jquery.dataTables.min.js') ?>"></script>
+<script src="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.min.js') ?>"></script>
+<script>
+    $(document).on('click', '.viewed', function(e) {
+        window.location.href = base_url + active_controller + '/view_jurnal/' + $(this).data('id');
+    });
 
+    $(document).on('click', '.edited', function(e) {
+        window.location.href = base_url + active_controller + '/edit_jurnal/' + $(this).data('id');
+    });
 
-$(document).on('click', '.viewed', function(e) {
-    window.location.href = base_url + active_controller + '/view_jurnal/' + $(this).data('id');
-});
+    $(document).on('click', '.updated', function() {
+        var id = $(this).data('id');
 
-$(document).on('click', '.edited', function(e) {
-    window.location.href = base_url + active_controller + '/edit_jurnal/' + $(this).data('id');
-});
-
-$(document).on('click', '.updated', function() {
-    var id = $(this).data('id');
-
-    swal({
-            title: "Are you sure?",
-            text: "Update this data ?",
-            type: "warning",
-            showCancelButton: true,
-            confirmButtonClass: "btn-danger",
-            confirmButtonText: "Yes, Process it!",
-            cancelButtonText: "No, cancel process!",
-            closeOnConfirm: true,
-            closeOnCancel: false
-        },
-        function(isConfirm) {
-            if (isConfirm) {
-                loading_spinner();
-                $.ajax({
-                    url: base_url + active_controller + '/update_jurnal/' + id,
-                    type: "POST",
-                    cache: false,
-                    dataType: 'json',
-                    processData: false,
-                    contentType: false,
-                    success: function(data) {
-                        if (data.status == 1) {
+        swal({
+                title: "Are you sure?",
+                text: "Update this data ?",
+                type: "warning",
+                showCancelButton: true,
+                confirmButtonClass: "btn-danger",
+                confirmButtonText: "Yes, Process it!",
+                cancelButtonText: "No, cancel process!",
+                closeOnConfirm: true,
+                closeOnCancel: false
+            },
+            function(isConfirm) {
+                if (isConfirm) {
+                    loading_spinner();
+                    $.ajax({
+                        url: base_url + active_controller + '/update_jurnal/' + id,
+                        type: "POST",
+                        cache: false,
+                        dataType: 'json',
+                        processData: false,
+                        contentType: false,
+                        success: function(data) {
+                            if (data.status == 1) {
+                                swal({
+                                    title: "Update Success!",
+                                    text: data.pesan,
+                                    type: "success",
+                                    timer: 5000
+                                });
+                                window.location.href = base_url + 'ros/index_jurnal_incoming';
+                            } else if (data.status == 0) {
+                                swal({
+                                    title: "Update Failed!",
+                                    text: data.pesan,
+                                    type: "warning",
+                                    timer: 5000
+                                });
+                            }
+                        },
+                        error: function() {
                             swal({
-                                title: "Update Success!",
-                                text: data.pesan,
-                                type: "success",
-                                timer: 5000
-                            });
-                            window.location.href = base_url + 'ros/index_jurnal_incoming';
-                        } else if (data.status == 0) {
-                            swal({
-                                title: "Update Failed!",
-                                text: data.pesan,
+                                title: "Error Message !",
+                                text: 'An Error Occured During Process. Please try again..',
                                 type: "warning",
                                 timer: 5000
                             });
                         }
-                    },
-                    error: function() {
-                        swal({
-                            title: "Error Message !",
-                            text: 'An Error Occured During Process. Please try again..',
-                            type: "warning",
-                            timer: 5000
-                        });
-                    }
-                });
-            } else {
-                swal("Cancelled", "Data can be process again :)", "error");
-                return false;
-            }
+                    });
+                } else {
+                    swal("Cancelled", "Data can be process again :)", "error");
+                    return false;
+                }
+            });
+    });
+
+    $(function() {
+        var table = $('#my-grid').DataTable({
+            orderCellsTop: true,
+            fixedHeader: true
         });
-});
+    });
 </script>

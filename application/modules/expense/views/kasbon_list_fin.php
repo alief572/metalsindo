@@ -4,29 +4,49 @@ $ENABLE_MANAGE  = has_permission('Kasbon_Approval.Manage');
 $ENABLE_VIEW    = has_permission('Kasbon_Approval.View');
 $ENABLE_DELETE  = has_permission('Kasbon_Approval.Delete');
 ?>
-<link rel="stylesheet" href="https://cdn.datatables.net/2.3.4/css/dataTables.dataTables.min.css">
+<link rel="stylesheet" href="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.css') ?>">
+
+<style>
+	#mytabledata_kasbon_fin thead th {
+		background-color: #3c8dbc;
+		color: #ffffff;
+		text-align: center;
+		vertical-align: middle;
+		border: 1px solid #367fa9;
+	}
+	#mytabledata_kasbon_fin tbody td {
+		vertical-align: middle;
+	}
+	.badge {
+		font-size: 11px;
+		padding: 4px 8px;
+		font-weight: 600;
+	}
+</style>
+
 <div id="alert_edit" class="alert alert-success alert-dismissable" style="padding: 15px; display: none;"></div>
-<div class="box">
-	<div class="box-header">
+
+<div class="box box-primary">
+	<div class="box-header with-border">
+		<h3 class="box-title"><i class="fa fa-check-square-o"></i> Approval Kasbon (Finance)</h3>
 	</div>
 	<!-- /.box-header -->
 	<div class="box-body">
 		<div class="table-responsive">
-			<table id="mytabledata" class="table table-bordered table-striped">
+			<table id="mytabledata_kasbon_fin" class="table table-bordered table-striped table-hover" width="100%">
 				<thead>
 					<tr>
-						<th width="5">#</th>
-						<th>No Kasbon</th>
-						<th>Tanggal</th>
-						<th>Nama</th>
-						<th>Keperluan</th>
-						<th>Keterangan</th>
-						<th>Status</th>
-						<th width="120">Action</th>
+						<th width="4%">#</th>
+						<th width="14%">No Kasbon</th>
+						<th width="10%">Tanggal</th>
+						<th width="16%">Nama</th>
+						<th width="18%">Keperluan</th>
+						<th width="16%">Keterangan</th>
+						<th width="10%">Status</th>
+						<th width="12%">Action</th>
 					</tr>
 				</thead>
 				<tbody>
-
 				</tbody>
 			</table>
 		</div>
@@ -35,19 +55,29 @@ $ENABLE_DELETE  = has_permission('Kasbon_Approval.Delete');
 </div>
 <div id="form-data"></div>
 
-<script src="https://cdn.datatables.net/2.3.4/js/dataTables.min.js"></script>
-<script>
+<script src="<?= base_url('assets/plugins/datatables/jquery.dataTables.min.js') ?>"></script>
+<script src="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.min.js') ?>"></script>
+
+<script type="text/javascript">
 	$(document).ready(function() {
 		datatables();
-	})
+	});
 
 	function datatables() {
-		var datatables = $('#mytabledata').dataTable({
-			serverSide: true,
-			processing: true,
-			destroy: true,
-			paging: true,
-			ajax: {
+		$('#mytabledata_kasbon_fin').DataTable({
+			"processing": true,
+			"serverSide": true,
+			"destroy": true,
+			"responsive": true,
+			"order": [[1, "desc"]],
+			"columnDefs": [
+				{
+					"targets": [0, 6, 7],
+					"orderable": false,
+					"searchable": false
+				}
+			],
+			"ajax": {
 				type: 'post',
 				url: siteurl + active_controller + 'get_dat_app_kasbon',
 				cache: false,
@@ -56,30 +86,15 @@ $ENABLE_DELETE  = has_permission('Kasbon_Approval.Delete');
 					console.error("Error: " + error);
 				}
 			},
-			columns: [{
-					data: 'no'
-				},
-				{
-					data: 'no_kasbon'
-				},
-				{
-					data: 'tanggal'
-				},
-				{
-					data: 'nama'
-				},
-				{
-					data: 'keperluan'
-				},
-				{
-					data: 'keterangan'
-				},
-				{
-					data: 'status'
-				},
-				{
-					data: 'action'
-				}
+			"columns": [
+				{ "data": "no", "className": "text-center" },
+				{ "data": "no_kasbon", "className": "text-center" },
+				{ "data": "tanggal", "className": "text-center" },
+				{ "data": "nama" },
+				{ "data": "keperluan" },
+				{ "data": "keterangan" },
+				{ "data": "status", "className": "text-center" },
+				{ "data": "action", "className": "text-center" }
 			]
 		});
 	}

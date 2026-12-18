@@ -16,10 +16,11 @@ $waktu = array();
 class Budget_periodik extends Admin_Controller
 {
 	//Permission
-	protected $viewPermission 	= 'Pembayaran_Periodik.View';
-	protected $addPermission  	= 'Pembayaran_Periodik.Add';
-	protected $managePermission = 'Pembayaran_Periodik.Manage';
-	protected $deletePermission = 'Pembayaran_Periodik.Delete';
+	// Nama permission mengikuti menu metalsindo (Budget Pembayaran Periodik)
+	protected $viewPermission 	= 'Budget_Pembayaran_Periodik.View';
+	protected $addPermission  	= 'Budget_Pembayaran_Periodik.Add';
+	protected $managePermission = 'Budget_Pembayaran_Periodik.Manage';
+	protected $deletePermission = 'Budget_Pembayaran_Periodik.Delete';
 	public function __construct()
 	{
 		parent::__construct();
@@ -33,10 +34,8 @@ class Budget_periodik extends Admin_Controller
 	public function index()
 	{
 		$this->auth->restrict($this->viewPermission);
-
 		$data = $this->Budget_periodik_model->GetBudgetRutinGroup();
 		$datdept  = $this->All_model->GetDeptCombo();
-
 		$this->template->set('datdept', $datdept);
 		$this->template->set('results', $data);
 		$this->template->title('Master Pembayaran Periodik');
@@ -51,6 +50,7 @@ class Budget_periodik extends Admin_Controller
 		//		$datcoa	= $this->All_model->GetBudgetComboCategory('PEMBAYARAN PERIODIK',date("Y"),$key);
 		$datcoa	= $this->All_model->GetCoaCombo();
 		$data	= $this->Budget_periodik_model->GetBudgetRutin($key);
+		$this->template->set('usage', $this->Budget_periodik_model->GetBudgetUsage($key));
 		$callcoa = $this->All_model->GetComboBudget();
 		$this->template->set('callcoa', $callcoa);
 		$this->template->set('data_detail', $data);
@@ -68,6 +68,7 @@ class Budget_periodik extends Admin_Controller
 		//		$datcoa	= $this->All_model->GetBudgetComboCategory('PEMBAYARAN PERIODIK',date("Y"),$key);
 		$datcoa	= $this->All_model->GetCoaCombo();
 		$data	= $this->Budget_periodik_model->GetBudgetRutin($key);
+		$this->template->set('usage', $this->Budget_periodik_model->GetBudgetUsage($key));
 		$callcoa = $this->All_model->GetComboBudget();
 		$this->template->set('callcoa', $callcoa);
 		$this->template->set('data_detail', $data);
@@ -80,7 +81,7 @@ class Budget_periodik extends Admin_Controller
 	public function save_data()
 	{
 
-		$detail_id		= $this->input->post("detail_id");
+		$detail_id		= $this->input->post("detail_id") ?? array();
 		$coa       		= $this->input->post("coa");
 		$nama           = $this->input->post("nama");
 		$tipe  			= $this->input->post("tipe");
@@ -90,6 +91,25 @@ class Budget_periodik extends Admin_Controller
 		$keterangan		= $this->input->post("keterangan");
 		$departement	= $this->input->post("departement");
 		$kode_id	= $this->input->post("kode_id");
+		$masa_berlaku	= $this->input->post("masa_berlaku") ?? array();
+		$masa_awal	= $this->input->post("masa_awal") ?? array();
+		$aktif		= $this->input->post("aktif") ?? array();
+
+		// Masa berlaku tidak boleh lebih kecil dari pembayaran yang sudah jalan, kalau tidak item
+		// langsung dianggap habis masa dan hilang dari form pengajuan.
+		$usage = $this->Budget_periodik_model->GetBudgetUsage($departement);
+		for ($x = 0; $x < count($detail_id); $x++) {
+			$masa = max(0, (int) ($masa_berlaku[$x] ?? 0));
+			$terpakai = ($detail_id[$x] != '' && isset($usage[$detail_id[$x]])) ? (int) $usage[$detail_id[$x]]['total'] : 0;
+			if ($masa > 0 && $masa < $terpakai) {
+				simpan_aktifitas($this->addPermission, 'NewData', 'GAGAL, masa berlaku budget ' . $nama[$x] . ' lebih kecil dari pemakaian', 0, '', 0);
+				echo json_encode(array(
+					'save' => false,
+					'msg'  => 'Masa berlaku "' . $nama[$x] . '" tidak boleh kurang dari ' . $terpakai . ' kali, karena sudah terpakai sebanyak itu.'
+				));
+				return;
+			}
+		}
 
 		$this->db->trans_begin();
 
@@ -103,6 +123,8 @@ class Budget_periodik extends Admin_Controller
 				$tanggal = $thn[$x];
 			}
 			if ($detail_id[$x] != '') {
+				// masa_awal tidak diikutkan saat update: nilainya menggeser hitungan "pembayaran ke-x"
+				// untuk item yang sudah jalan, jadi hanya bisa disetel saat item dibuat.
 				$data = array(
 					array(
 						'id' => $detail_id[$x],
@@ -114,6 +136,8 @@ class Budget_periodik extends Admin_Controller
 						'keterangan' => $keterangan[$x],
 						'kode_id' => $kode_id[$x],
 						'departement' => $departement,
+						'masa_berlaku' => max(0, (int) ($masa_berlaku[$x] ?? 0)),
+						'aktif' => empty($aktif[$x]) ? 0 : 1,
 					)
 				);
 				$this->Budget_periodik_model->update_batch($data, 'id');
@@ -127,6 +151,9 @@ class Budget_periodik extends Admin_Controller
 					'keterangan' => $keterangan[$x],
 					'kode_id' => $kode_id[$x],
 					'departement' => $departement,
+					'masa_berlaku' => max(0, (int) ($masa_berlaku[$x] ?? 0)),
+					'masa_awal' => max(0, (int) ($masa_awal[$x] ?? 0)),
+					'aktif' => empty($aktif[$x]) ? 0 : 1,
 				);
 				$this->Budget_periodik_model->insert($data);
 			}
@@ -134,22 +161,20 @@ class Budget_periodik extends Admin_Controller
 
 		//alokasi
 		$detail_alokasi	= $this->input->post("detail_alokasi");
-		$kode_detail	= $this->input->post("kode_detail");
+		$kode_detail	= $this->input->post("kode_detail") ?? array();
 		$coa_alokasi	= $this->input->post("coa_alokasi");
 		$nilai_alokasi	= $this->input->post("nilai_alokasi");
 		$this->All_model->dataDelete('ms_budget_rutin_alokasi', array('departement' => $departement));
-		if (isset($kode_detail)) {
-			for ($x = 0; $x < count($kode_detail); $x++) {
-				$dataalokasi =  array(
-					'kode' => $kode_detail[$x],
-					'coa' => $coa_alokasi[$x],
-					'nilai' => $nilai_alokasi[$x],
-					'departement' => $departement,
-					'created_by' => $this->auth->user_id(),
-					'created_on' => date('Y-m-d H:i:s')
-				);
-				$this->All_model->dataSave('ms_budget_rutin_alokasi', $dataalokasi);
-			}
+		for ($x = 0; $x < count($kode_detail); $x++) {
+			$dataalokasi =  array(
+				'kode' => $kode_detail[$x],
+				'coa' => $coa_alokasi[$x],
+				'nilai' => $nilai_alokasi[$x],
+				'departement' => $departement,
+				'created_by' => $this->auth->user_id(),
+				'created_on' => date('Y-m-d H:i:s')
+			);
+			$this->All_model->dataSave('ms_budget_rutin_alokasi', $dataalokasi);
 		}
 
 		if ($this->db->trans_status()) {

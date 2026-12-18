@@ -27,11 +27,12 @@ $ENABLE_DELETE  = has_permission('Payment_Jurnal.Delete');
 			<input type="hidden" name="jenis_jurnal" id="jenis_jurnal" value="" />
 			<input type="hidden" name="nocust" id="nocust" value="" />
 			<div class="box-body">
-				<table class="table">
+				<div class="table-responsive">
+				<table class="table table-striped">
 					<thead>
 						<tr>
 							<th>COA</th>
-							<th>Keterangan</th>
+							<th style="min-width: 300px;">Keterangan</th>
 							<th>Debet</th>
 							<th>Kredit</th>
 						</tr>
@@ -46,6 +47,8 @@ $ENABLE_DELETE  = has_permission('Payment_Jurnal.Delete');
 						$jenis_jurnal = "";
 						$nocust = "";
 						$numb = 0;
+						$ttl_debet = 0;
+						$ttl_kredit = 0;
 						foreach ($data as $record) {
 							$tanggal = $record->tanggal;
 							$no_reff = $record->no_reff;
@@ -62,18 +65,31 @@ $ENABLE_DELETE  = has_permission('Payment_Jurnal.Delete');
 									echo form_dropdown('no_perkiraan[]', $datacoa, $record->no_perkiraan, array('id' => 'no_perkiraan' . $numb, 'class' => 'form-control select2', 'required' => 'required', 'style' => 'width:100%'));
 									?>
 								</td>
-								<td><input type="text" class="form-control" id="keterangan<?= $numb ?>" name="keterangan[]" value="<?= $record->keterangan; ?>"></td>
-								<td><input type="text" class="form-control divide" id="debet<?= $numb ?>" name="debet[]" value="<?= $record->debet; ?>" required></td>
-								<td><input type="text" class="form-control divide" id="kredit<?= $numb ?>" name="kredit[]" value="<?= $record->kredit; ?>" required></td>
+								<td>
+									<textarea name="keterangan[]" class="form-control" id="keterangan<?= $numb ?>"><?= $record->keterangan; ?></textarea>
+								</td>
+								<td><input type="text" class="form-control divide text-right" id="debet<?= $numb ?>" name="debet[]" value="<?= $record->debet; ?>" required></td>
+								<td><input type="text" class="form-control divide text-right" id="kredit<?= $numb ?>" name="kredit[]" value="<?= $record->kredit; ?>" required></td>
 							</tr>
-						<?php }
+						<?php
+							$ttl_debet += (float) $record->debet;
+							$ttl_kredit += (float) $record->kredit;
+						}
 						?>
 					</tbody>
+					<tfoot>
+						<tr class="bg-gray">
+							<td class="text-right" colspan="2"><b>Total</b></td>
+							<td class="text-right"><?= number_format($ttl_debet) ?></td>
+							<td class="text-right"><?= number_format($ttl_kredit) ?></td>
+						</tr>
+					</tfoot>
 				</table>
+				</div>
 			</div>
 			<div class="box-footer">
 				<div class="form-group">
-					<div class="col-sm-offset-2 col-sm-10">
+					<div class="text-center">
 						<button type="submit" name="simpan-com" class="btn btn-success btn-sm stsview" id="simpan-com"><i class="fa fa-save">&nbsp;</i>Submit</button>
 						<a href="<?= base_url("request_payment/payment_jurnal_list") ?>" class="btn btn-warning btn-sm"><i class="fa fa-reply">&nbsp;</i>Kembali</a>
 					</div>

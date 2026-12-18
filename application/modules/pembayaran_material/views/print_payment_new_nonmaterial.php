@@ -124,7 +124,7 @@ $coa	=  $this->db->query("SELECT * FROM "."acc_master_coa WHERE no_perkiraan = '
 $supplier	=  $this->db->query("SELECT * FROM supplier WHERE id_supplier= '$headers->id_supplier' ")->row();
 ?>
 <table width=800>
-<tr><td rowspan=2 width="100"><img src="<?=base_url("assets/images/ori_logo.jpg")?>" width="80"></td><td colspan=2><h1>PT. ORI POLITEC COMPOSITES</h1></td></tr>
+<tr><td rowspan=2 width="100"><img src="<?=base_url("assets/images/logo_metalsindo.jpeg")?>" width="80"></td><td colspan=2><h1>PT. METALSINDO PACIFIC</h1></td></tr>
 <tr><td><center><div style="font-size:18px;"><u>BUKTI PENGELUARAN BANK/KAS</u></div><?=$coa->nama?></center></td></tr>
 <tr><td rowspan=2 valign=top>Supplier</td><td rowspan=2 valign=top>: <?=$supplier->nm_supplier?></td><td valign=top width="100">Nomor</td><td valign=top nowrap>: <?=$kodebayar?></td></tr>
 <tr><td valign=top>Tanggal</td><td valign=top nowrap>: <?=date("d M Y",strtotime($headers->payment_date))?></td></tr>

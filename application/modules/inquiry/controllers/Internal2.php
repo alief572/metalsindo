@@ -44,7 +44,7 @@ class Internal extends Admin_Controller {
 
     		$session 			= $this->session->userdata('app_session');
     		$Cabang_User		= $session['kdcab'];
-    		$det_Cabang			= $this->db->get('pastibisa_tb_cabang')->result();
+    		$det_Cabang			= $this->db->get('acc_pastibisa_tb_cabang')->result();
     		$Arr_Cabang			= array();
     		if($det_Cabang){
     			foreach($det_Cabang as $key=>$vals){
@@ -67,7 +67,7 @@ class Internal extends Admin_Controller {
         $no_mutasi = $this->uri->segment(3);
         $header = $this->Internalpo_model->find_data('trans_internalpo_header',$no_mutasi,'no_mutasi');
 		
-		    $det_Cabang			= $this->db->get('pastibisa_tb_cabang')->result();
+		    $det_Cabang			= $this->db->get('acc_pastibisa_tb_cabang')->result();
     		$Arr_Cabang			= array();
     		if($det_Cabang){
     			foreach($det_Cabang as $key=>$vals){
@@ -230,7 +230,7 @@ class Internal extends Admin_Controller {
     {
   		$session 			= $this->session->userdata('app_session');
   		$Cabang_User		= $session['kdcab'];
-  		$det_Cabang			= $this->db->get_where('pastibisa_tb_cabang',array('nocab !='=>'100'))->result();
+  		$det_Cabang			= $this->db->get_where('acc_pastibisa_tb_cabang',array('nocab !='=>'100'))->result();
   		$Arr_Cabang			= array();
   		if($det_Cabang){
   			foreach($det_Cabang as $key=>$vals){
@@ -1316,7 +1316,7 @@ class Internal extends Admin_Controller {
 			
 			
 			
-			$det_Cabang		= $this->db->get_where('pastibisa_tb_cabang',array('nocab'=>$Cabang_Bayar))->result();
+			$det_Cabang		= $this->db->get_where('acc_pastibisa_tb_cabang',array('nocab'=>$Cabang_Bayar))->result();
 
 			$Header_Payment	= array(
 				'jurnalid'		=> $Nomor_BUK,

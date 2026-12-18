@@ -91,7 +91,7 @@ class Internalpo_model extends BF_Model
 		  $Tahun_Lalu	= $Tahun_Now - 1;
 		}
 		$Kode_Cab		= 'A';
-		$Query_Cabang	= $this->db->get_where('pastibisa_tb_cabang',array('nocab'=>$Cabang))->result();
+		$Query_Cabang	= $this->db->get_where('acc_pastibisa_tb_cabang',array('nocab'=>$Cabang))->result();
 		if($Query_Cabang){
 		  $Kode_Cab	= $Query_Cabang[0]->subcab;
 		}

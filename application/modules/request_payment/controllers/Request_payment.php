@@ -1493,11 +1493,31 @@ class Request_payment extends Admin_Controller
 
 	public function payment_jurnal_list()
 	{
-		$results = $this->Request_payment_model->GetListDataJurnal();
+		$tgl_from = $this->input->get('tgl_from') ? $this->input->get('tgl_from') : '';
+		$tgl_to = $this->input->get('tgl_to') ? $this->input->get('tgl_to') : '';
+
+		$results = $this->Request_payment_model->GetListDataJurnal($tgl_from, $tgl_to);
 		$this->template->set('results', $results);
+		$this->template->set('tgl_from', $tgl_from);
+		$this->template->set('tgl_to', $tgl_to);
 		$this->template->title('Payment Jurnal');
 		$this->template->render('list_jurnal');
 	}
+	public function excel_jurnal_list()
+	{
+		$tgl_from = $this->input->get('tgl_from') ? $this->input->get('tgl_from') : '';
+		$tgl_to = $this->input->get('tgl_to') ? $this->input->get('tgl_to') : '';
+
+		$results = $this->Request_payment_model->GetListDataJurnal($tgl_from, $tgl_to);
+
+		$data = array(
+			'results' => $results,
+			'tgl_from' => $tgl_from,
+			'tgl_to' => $tgl_to
+		);
+		$this->load->view('excel_jurnal_list', $data);
+	}
+
 	public function view_jurnal($id)
 	{
 		$data = $this->db->query("select * from jurnal where nomor='" . $id . "' order by kredit,debet,no_perkiraan")->result();
@@ -1608,15 +1628,10 @@ class Request_payment extends Admin_Controller
 		// 	$this->session->set_flashdata("alert_data", "<div class=\"alert alert-warning\" id=\"flash-message\">You Don't Have Right To Access This Page, Please Contact Your Administrator....</div>");
 		// 	redirect(site_url('dashboard'));
 		// }
-		$get_Data			= $this->db->query("SELECT a.id as ids,a.no_doc,a.created_by,c.nm_lengkap as nama,a.tgl_doc,a.informasi as keperluan, 'expense' as tipe,a.jumlah,null as tanggal,a.no_doc as id, bank_id, accnumber, accname FROM tr_expense a left join " . "acc_master_coa as b on a.coa=b.no_perkiraan
-		left join users c on a.nama=c.nm_lengkap WHERE a.status=1 and a.jumlah <> 0 AND a.exp_pib IS NULL AND a.exp_inv_po IS NULL AND (a.tipe_penggantian = '2' OR a.tipe_penggantian IS NULL) AND (a.tipe_pengembalian = '2' OR a.tipe_pengembalian IS NULL)")->result();
-		// $menu_akses			= $this->master_model->getMenu();
+		// Data dimuat server-side lewat get_data_list_return (Request_payment_model::get_data_list_return),
+		// kriteria dokumen sama dengan query list_return sebelumnya.
 		$data = array(
-			'title'			=> 'Pengembalian Expense',
-			// 'action'		=> 'index',
-			'row'			=> $get_Data
-			// 'data_menu'		=> $menu_akses
-			// 'akses_menu'	=> $Arr_Akses
+			'title'			=> 'Pengembalian Expense'
 		);
 		// history('View Pengembalian Expense');
 		// $this->load->view('Request_payment/list_return', $data);
@@ -1626,9 +1641,28 @@ class Request_payment extends Admin_Controller
 		$this->template->render('list_return');
 	}
 
+	public function get_data_list_return()
+	{
+		$this->Request_payment_model->get_data_list_return();
+	}
+
 	public function list_return_approval()
 	{
-		$data_pengembalian_expense = $this->db->query('SELECT * FROM tr_pengembalian_expense WHERE status IS null OR status = 2')->result();
+		$data_pengembalian_expense = $this->db->query('SELECT * FROM tr_pengembalian_expense WHERE status IS null OR status = 0 OR status = 2 ORDER BY id DESC')->result();
+
+		// Nama bank tujuan transfer (dicari terpisah, collation acc_master_coa berbeda)
+		$coa_bank = array_filter(array_unique(array_map(function ($row) {
+			return $row->transfer_coa_bank;
+		}, $data_pengembalian_expense)));
+		$nama_bank = [];
+		if (!empty($coa_bank)) {
+			foreach ($this->db->select('no_perkiraan, nama')->where_in('no_perkiraan', array_values($coa_bank))->get('acc_master_coa')->result() as $coa) {
+				$nama_bank[$coa->no_perkiraan] = $coa->nama;
+			}
+		}
+		foreach ($data_pengembalian_expense as $row) {
+			$row->nama_bank = isset($nama_bank[$row->transfer_coa_bank]) ? $nama_bank[$row->transfer_coa_bank] : null;
+		}
 
 		$this->template->set('data_pengembalian', $data_pengembalian_expense);
 		$this->template->title('Approval Pengembalian Expense');
@@ -1636,6 +1670,63 @@ class Request_payment extends Admin_Controller
 	}
 
 
+
+	// Halaman review pengembalian expense (data transfer + rekap kasbon/realisasi sebelum approve / reject)
+	public function view_return_approval($id = '')
+	{
+		$return = $this->db->get_where('tr_pengembalian_expense', ['id' => $id])->row();
+		if (empty($return)) {
+			show_404();
+		}
+
+		// Nama bank tujuan transfer (dicari terpisah, collation acc_master_coa berbeda)
+		$return->nama_bank = null;
+		if (!empty($return->transfer_coa_bank)) {
+			$get_bank = $this->db->select('nama')->get_where('acc_master_coa', ['no_perkiraan' => $return->transfer_coa_bank])->row();
+			$return->nama_bank = !empty($get_bank) ? $get_bank->nama : null;
+		}
+
+		$expense = $this->db->get_where('tr_expense', ['no_doc' => $return->no_doc])->row();
+		$details = !empty($expense) ? $this->db->get_where('tr_expense_detail', ['no_doc' => $expense->no_doc])->result() : [];
+
+		$total_kasbon = 0;
+		$total_expense = 0;
+		foreach ($details as $detail) {
+			$total_kasbon += (float) $detail->kasbon;
+			$total_expense += (float) $detail->expense;
+		}
+		$lebih = round($total_kasbon - $total_expense, 2);
+		if ($lebih <= 0 && !empty($expense) && (float) $expense->lebih_bayar > 0) {
+			$lebih = (float) $expense->lebih_bayar;
+		}
+		$lebih = max($lebih, 0);
+
+		$nama_pelapor = '-';
+		$dept_name = '-';
+		if (!empty($expense)) {
+			$user = $this->db->get_where('users', ['username' => $expense->nama])->row();
+			$nama_pelapor = !empty($user) && !empty($user->nm_lengkap) ? $user->nm_lengkap : $expense->nama;
+			$dept = $this->db->get_where('ms_department', ['id' => $expense->departement])->row();
+			$dept_name = !empty($dept) ? strtoupper($dept->nama) : (string) $expense->departement;
+		}
+
+		// Informasi jurnal pengembalian kasbon (library Expense_jurnal, dibentuk dari tr_jurnal + GL) belum ada di metalsindo,
+		// jadi halaman review hanya menampilkan data pengembalian.
+		$this->template->set([
+			'return' => $return,
+			'expense' => $expense,
+			'total_kasbon' => $total_kasbon,
+			'total_expense' => $total_expense,
+			'lebih' => $lebih,
+			'nama_pelapor' => $nama_pelapor,
+			'dept_name' => $dept_name,
+			'jurnal_applicable' => false,
+			'jurnal_lines' => [],
+			'jurnal_error' => ''
+		]);
+		$this->template->title('Review Pengembalian Expense');
+		$this->template->render('detail_return_approval');
+	}
 
 	private function _reject_invoice_po($post)
 	{
@@ -2365,9 +2456,22 @@ class Request_payment extends Admin_Controller
 
 	public function excel_payment_list()
 	{
-		$tgl_from = $this->uri->segment(3);
-		$tgl_to = $this->uri->segment(4);
-		$bank = $this->uri->segment(5);
+		$tgl_from = urldecode((string) $this->uri->segment(3));
+		$tgl_to = urldecode((string) $this->uri->segment(4));
+		$bank = urldecode((string) $this->uri->segment(5));
+		// normalisasi default dari JS (all / undefined / null)
+		foreach (['tgl_from', 'tgl_to', 'bank'] as $var) {
+			if (in_array($$var, ['all', 'undefined', 'null'], true)) {
+				$$var = '';
+			}
+		}
+		// validasi sederhana format tanggal YYYY-MM-DD
+		if ($tgl_from !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $tgl_from)) {
+			$tgl_from = '';
+		}
+		if ($tgl_to !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $tgl_to)) {
+			$tgl_to = '';
+		}
 
 		$this->Request_payment_model->excel_payment_list($tgl_from, $tgl_to, $bank);
 	}
@@ -2469,6 +2573,79 @@ class Request_payment extends Admin_Controller
 
 	// 	echo json_encode($param);
 	// }
+
+	/**
+	 * Checker menyetujui request payment dari consultant (expense / kasbon proyek).
+	 * Tabel proyek consultant ada di database terpisah (konstanta DBCNL). Bila DBCNL tidak didefinisikan
+	 * di konfigurasi metalsindo, dokumen diperlakukan sebagai expense biasa.
+	 */
+	public function save_approval_checker_consultant()
+	{
+		$post = $this->input->post();
+
+		$this->db->trans_begin();
+
+		$this->db->update('request_payment', [
+			'app_checker' => 1,
+			'app_checker_by' => $this->auth->user_id(),
+			'app_checker_date' => date('Y-m-d H:i:s')
+		], [
+			'no_doc' => $post['id'],
+			'app_checker' => null
+		]);
+
+		$has_cnl = defined('DBCNL');
+		$check_kasbon = 0;
+		if ($has_cnl) {
+			$check_kasbon = $this->db->get_where(DBCNL . '.kons_tr_kasbon_project_header', array('id' => $post['id']))->num_rows();
+		}
+
+		if ($check_kasbon > 0) {
+			$tipe = 'kasbon';
+		} else {
+			$tipe = 'expense';
+		}
+
+		if ($tipe == "expense") {
+			$this->db->update('tr_expense', ['sts_reject' => 0, 'sts_reject_manage' => 0], ['no_doc' => $post['id']]);
+			// (harapan juga mengubah tr_expense_detail.req_payment dengan kondisi id = no dokumen, yang tidak pernah cocok; tidak dibawa)
+			if (!empty($post['id_expense'])) {
+				$this->db->update('request_payment', [
+					'app_checker' => 1,
+					'app_checker_by' => $this->auth->user_id(),
+					'app_checker_date' => date('Y-m-d H:i:s')
+				], [
+					'no_doc' => $post['id_expense']
+				]);
+			}
+		}
+		if ($tipe == "kasbon") {
+			$this->db->update(DBCNL . '.kons_tr_kasbon_project_header', array('sts_reject' => null, 'sts_reject_manage' => null, 'reject_reason' => null), array('id' => $post['id']));
+
+			$this->db->update('request_payment', [
+				'app_checker' => 1,
+				'app_checker_by' => $this->auth->user_id(),
+				'app_checker_date' => date('Y-m-d H:i:s')
+			], [
+				'no_doc' => $post['id_kasbon']
+			]);
+
+			$this->db->update('tr_kasbon', ['sts_reject' => 0, 'sts_reject_manage' => 0], ['no_doc' => $post['id_kasbon']]);
+		}
+
+		if ($this->db->trans_status() === FALSE) {
+			$this->db->trans_rollback();
+			$result = false;
+		} else {
+			$this->db->trans_commit();
+			$result = true;
+		}
+		$param = array(
+			'save' => $result
+		);
+
+		echo json_encode($param);
+	}
 
 	public function save_approval_consultant()
 	{

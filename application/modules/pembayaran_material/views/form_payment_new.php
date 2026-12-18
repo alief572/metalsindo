@@ -120,7 +120,7 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 							<option value="">- Bank -</option>
 							<?php
 							foreach ($results['list_bank'] as $item_bank) {
-								echo '<option value="' . $item_bank->no_perkiraan . '">' . $item_bank->nama . ' - ' . $item_bank->no_perkiraan . '</option>';
+								echo '<option value="' . $item_bank->no_perkiraan . '">(' . $item_bank->no_perkiraan . ') - ' . $item_bank->nama . '</option>';
 							}
 							?>
 						</select>
@@ -363,7 +363,7 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 						echo '<td>';
 						echo '<input type="hidden" class="nilai_utuh_' . $item->id . '" value="' . $nilai_utuh . '">';
 						echo '<input type="hidden" class="persen_progress_' . $item->id . '" value="' . $persen_progress . '">';
-						echo '<input type="text" class="form-control form-control-sm auto_num nilai_pph change_nilai_pph" name="dt[' . $no . '][nilai_pph]" data-id="' . $item->id . '" value="'.$nilai_pph.'">';
+						echo '<input type="text" class="form-control form-control-sm text-right auto_num nilai_pph nilai_pph_' . $item->id . ' change_nilai_pph" name="dt[' . $no . '][nilai_pph]" data-id="' . $item->id . '" value="' . $nilai_pph . '">';
 						echo '</td>';
 						echo '<td class="text-right"><input type="hidden" name="dt[' . $no . '][nilai_ppn]" class="nilai_ppn_' . $item->id . '" value="' . $nilai_ppn . '">' . number_format($nilai_ppn, 2) . '</td>';
 						echo '<td class="text-right payment_col_' . $item->id . '">' . number_format($item->jumlah - $nilai_ppn, 2) . '</td>';
@@ -390,7 +390,7 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 							<?= number_format($total_payment, 2) ?>
 						</td>
 					</tr>
-					<tr>
+					<tr style="display:none;">
 						<td colspan="5"></td>
 						<td>Selisih</td>
 						<td class="text-right selisih_col"><?= number_format($total_payment - 0, 2) ?></td>
@@ -430,6 +430,49 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 			<div class="col-md-4">
 				<div class="form-group">
 					<input type="file" class="form-control form-control-sm" name="upload_doc" id="" style="margin-top: 15px;">
+				</div>
+			</div>
+
+			<br><br>
+
+			<div class="col-md-12">
+				<h4>Informasi Jurnal</h4>
+				<div class="table-responsive">
+					<table class="table table-bordered table-hover">
+						<thead bgcolor='#9acfea'>
+							<tr>
+								<th>
+									<center>Tanggal</center>
+								</th>
+								<th>
+									<center>Tipe </center>
+								</th>
+								<th>
+									<center>No. COA</center>
+								</th>
+								<th>
+									<center>Nama. COA</center>
+								</th>
+								<th>
+									<center>Keterangan</center>
+								</th>
+								<th>
+									<center>Debit</center>
+								</th>
+								<th>
+									<center>Kredit</center>
+								</th>
+							</tr>
+						</thead>
+						<tbody class="tbody_jurnal"></tbody>
+						<tfoot bgcolor='#9acfea'>
+							<tr>
+								<th colspan="5" class="text-right">TOTAL</th>
+								<th class="text-right th_ttl_debit_jurnal">0</th>
+								<th class="text-right th_ttl_kredit_jurnal">0</th>
+							</tr>
+						</tfoot>
+					</table>
 				</div>
 			</div>
 		</div>
@@ -474,7 +517,7 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 	</div> -->
 		<div class="box-footer">
 			<div class="form-group">
-				<div class="col-sm-offset-2 col-sm-10">
+				<div class="text-center">
 					<button type="submit" name="simpan-com" class="btn btn-success btn-sm stsview" id="simpan-com"><i class="fa fa-save">&nbsp;</i>Submit</button>
 					<a href="<?= base_url() ?>pembayaran_material/payment_list" class="btn btn-warning btn-sm"><i class="fa fa-reply">&nbsp;</i>Kembali</a>
 				</div>
@@ -504,6 +547,35 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 
 			}
 		});
+
+		set_jurnal();
+	});
+
+	// Preview jurnal (controller set_jurnal, tidak menyimpan). Seluruh isian form dikirim (file tidak ikut).
+	function set_jurnal() {
+		$.ajax({
+			type: 'post',
+			url: siteurl + active_controller + 'set_jurnal',
+			data: $('#frm-data').serialize(),
+			cache: false,
+			dataType: 'json',
+			success: function(result) {
+				$('.tbody_jurnal').html(result.hasil_jurnal);
+				$('.th_ttl_debit_jurnal').html(number_format(result.ttl_debit));
+				$('.th_ttl_kredit_jurnal').html(number_format(result.ttl_kredit));
+				if (result.error) {
+					swal({
+						title: 'Peringatan',
+						text: result.error,
+						type: 'warning'
+					});
+				}
+			}
+		});
+	}
+
+	$(document).on('change', '.bank, .mata_uang, .tgl_bayar, input[name="kurs_payment"], select[name$="[tipe_pph]"]', function() {
+		set_jurnal();
 	});
 
 	function number_format(number, decimals, dec_point, thousands_sep) {
@@ -595,6 +667,7 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 		$('.payment_col_' + id).html(number_format(nilai_payment, 2));
 
 		hitung_kontrol();
+		set_jurnal();
 	});
 
 	$(document).on('change', '.input_payment_bank', function() {
@@ -613,10 +686,12 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 		$('.selisih_col').html(number_format(selisih, 2));
 
 		hitung_kontrol();
+		set_jurnal();
 	});
 
 	$(document).on('change', '.bank_charge', function() {
 		hitung_kontrol();
+		set_jurnal();
 	});
 
 	$(document).on('submit', '#frm-data', function(e) {
@@ -636,6 +711,10 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 		} else {
 			payment_bank = 0;
 		}
+		var mata_uang = $('select[name="mata_uang"]').val();
+		var bank = $('select[name="bank"]').val();
+		var kurs_payment = $('input[name="kurs_payment"]').val();
+
 		if (kontrol > 0 || kontrol < 0) {
 			swal({
 				title: 'Warning !',
@@ -646,6 +725,24 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 			swal({
 				title: 'Warning !',
 				text: 'Maaf, Payment bank harus diisi dan tidak boleh 0!',
+				type: 'warning'
+			});
+		} else if (bank == '') {
+			swal({
+				title: 'Warning !',
+				text: 'Maaf, Bank wajib diisi!',
+				type: 'warning'
+			});
+		} else if (mata_uang == '') {
+			swal({
+				title: 'Warning !',
+				text: 'Maaf, Mata Uang tidak boleh kosong!',
+				type: 'warning'
+			});
+		} else if (kurs_payment == '') {
+			swal({
+				title: 'Warning !',
+				text: 'Maaf, Kurs payment tidak bisa kosong!',
 				type: 'warning'
 			});
 		} else {
@@ -663,13 +760,17 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 				function(isConfirm) {
 					if (isConfirm) {
 
-						var formData = $('#frm-data').serialize();
-						var baseurl = siteurl + active_controller + '/save_payment';
+						// FormData supaya upload_doc ikut terkirim (controller membaca $_FILES['upload_doc']).
+						// Respons save_payment metalsindo tetap teks 1/0, bukan JSON.
+						var formData = new FormData($('#frm-data')[0]);
+						var baseurl = siteurl + active_controller + 'save_payment';
 						$.ajax({
 							url: baseurl,
 							type: "POST",
 							data: formData,
 							cache: false,
+							processData: false,
+							contentType: false,
 							success: function(result) {
 								if (result == 1) {
 									swal({

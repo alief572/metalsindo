@@ -489,8 +489,13 @@ if ($type == 'expense') {
 									</td>
 									<td class="text-center">
 										<?php
-										if (file_exists('./assets/bayar_rutin/' . $dtl->doc_file) && $dtl->doc_file !== '') {
-											echo '<a href="' . base_url('./assets/bayar_rutin/') . $dtl->doc_file . '" target="_blank"><i class="fa fa-download"></i></a>';
+										// Lampiran periodik lewat Pengajuan_rutin::download_doc (cek login + permission, folder uploads/periodik lalu assets/bayar_rutin).
+										// Nama file lama yang tidak sesuai pola download_doc tetap memakai link langsung ke assets/bayar_rutin.
+										$doc_periodik = (string) $dtl->doc_file;
+										if ($doc_periodik !== '' && preg_match('/^[a-f0-9]{32}\.(pdf|jpe?g|png)$/', $doc_periodik) && (is_file('./uploads/periodik/' . $doc_periodik) || is_file('./assets/bayar_rutin/' . $doc_periodik))) {
+											echo '<a href="' . site_url('pengajuan_rutin/download_doc/' . rawurlencode($doc_periodik)) . '" target="_blank"><i class="fa fa-download"></i></a>';
+										} elseif ($doc_periodik !== '' && file_exists('./assets/bayar_rutin/' . $doc_periodik)) {
+											echo '<a href="' . base_url('./assets/bayar_rutin/') . $doc_periodik . '" target="_blank"><i class="fa fa-download"></i></a>';
 										}
 										?>
 									</td>
