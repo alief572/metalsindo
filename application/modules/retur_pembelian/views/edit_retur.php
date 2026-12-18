@@ -961,6 +961,31 @@
                 // Bersihkan input file_ba bawaan form dan append dari selectedFiles
                 formdata.delete('file_ba[]');
                 formdata.delete('file_ba');
+
+                // Ringkas input detail (dt_*) jadi 1 field JSON agar tidak kena batas max_input_vars PHP.
+                // Hanya baris yang dicentang yang dikirim.
+                var dtRows = {};
+                Array.from(formdata.keys()).forEach(function(k) {
+                    var m = k.match(/^(dt_.+)\[([^\]]+)\]\[([^\]]+)\]$/);
+                    if (m) {
+                        dtRows[m[1]] = dtRows[m[1]] || {};
+                        dtRows[m[1]][m[2]] = dtRows[m[1]][m[2]] || {};
+                        dtRows[m[1]][m[2]][m[3]] = formdata.get(k);
+                    }
+                });
+                Array.from(formdata.keys()).filter(function(k) {
+                    return /^dt_/.test(k);
+                }).forEach(function(k) {
+                    formdata.delete(k);
+                });
+                Object.keys(dtRows).forEach(function(po) {
+                    Object.keys(dtRows[po]).forEach(function(idx) {
+                        if (!dtRows[po][idx].check) {
+                            delete dtRows[po][idx];
+                        }
+                    });
+                });
+                formdata.append('dt_json', JSON.stringify(dtRows));
                 for (var i = 0; i < selectedFiles.length; i++) {
                     formdata.append('file_ba[]', selectedFiles[i]);
                 }

@@ -533,6 +533,29 @@ class Retur_pembelian extends Admin_Controller
 	 * Memastikan direktori upload ada dan berstatus writable.
 	 * Jika direktori belum ada, fungsi akan membuatnya secara rekursif dan langsung memberi hak akses 0777.
 	 */
+	/**
+	 * Detail item dikirim browser sebagai satu field JSON 'dt_json' supaya tidak
+	 * terkena batas PHP max_input_vars. Fungsi ini mengembalikannya ke format
+	 * $_POST['dt_{no_po}'][idx][field] yang dipakai kode penyimpanan.
+	 */
+	protected function _restore_dt_json()
+	{
+		$raw = isset($_POST['dt_json']) ? $_POST['dt_json'] : '';
+		if ($raw === '') {
+			return;
+		}
+		$decoded = json_decode($raw, true);
+		if (!is_array($decoded)) {
+			return;
+		}
+		foreach ($decoded as $key => $rows) {
+			if (is_string($key) && strpos($key, 'dt_') === 0 && is_array($rows)) {
+				$_POST[$key] = $rows;
+			}
+		}
+		unset($_POST['dt_json']);
+	}
+
 	protected function _ensure_upload_dir($target_dir)
 	{
 		if (!file_exists($target_dir)) {
@@ -619,6 +642,7 @@ class Retur_pembelian extends Admin_Controller
 
 	public function save_retur_pembelian()
 	{
+		$this->_restore_dt_json();
 		$no_surat = $this->Retur_pembelian_model->BuatNomor();
 
 		$this->db->trans_begin();
@@ -634,6 +658,7 @@ class Retur_pembelian extends Admin_Controller
 
 			$uploaded_files = $this->_handle_upload_files('file_ba', $target_dir);
 			if (empty($uploaded_files)) {
+				log_message('error', 'Retur NCR kosong. FILES=' . json_encode($_FILES) . ' CONTENT_LENGTH=' . (isset($_SERVER['CONTENT_LENGTH']) ? $_SERVER['CONTENT_LENGTH'] : '-') . ' post_max_size=' . ini_get('post_max_size') . ' upload_max_filesize=' . ini_get('upload_max_filesize') . ' max_input_vars=' . ini_get('max_input_vars') . ' POST_count=' . count($_POST, COUNT_RECURSIVE));
 				throw new Exception('File NCR / Berita Acara wajib diunggah !');
 			}
 			$file_ba_json = json_encode($uploaded_files);
@@ -829,6 +854,7 @@ class Retur_pembelian extends Admin_Controller
 		$this->db->trans_begin();
 
 		try {
+			$this->_restore_dt_json();
 			$reset_detail = $this->db->delete('dt_retur_pembelian', ['id_header' => $no_surat]);
 
 			$target_dir = './assets/file_ba/';
