@@ -209,21 +209,29 @@ class Ros extends Admin_Controller
             show_error('PO tidak ditemukan atau tidak punya material.', 404);
         }
 
+        $po_t  = $this->ros_model->get_po($no_surat);
+        $lokal = $po_t && $po_t['loi'] === 'Lokal';
         $this->load->library('PHPExcel');
         $xl = new PHPExcel();
         $sh = $xl->getActiveSheet();
         $sh->setTitle('Packing List');
         // Satu nama material (Original Name), tanpa Alias Name (keputusan 14 Des 2026). Qty Sheet = jumlah lembar di DO supplier (Sheet).
-        $head = ['COIL NO.', 'Original Name', "N.W.\n(KGS)", "G.W.\n(KGS)", "LENGTH\n(M)", 'BPM', "Qty\nRoll", 'Pack', "Qty\nSheet"];
-        $lebar = [20, 40, 12, 12, 12, 10, 12, 10, 12];
+        // PO Lokal: tanpa kolom Qty Sheet (diinput saat Incoming). Import: Qty Sheet tetap ada. Kolom Pack bernama Pack/Pallet.
+        $head = ['COIL NO.', 'Original Name', "N.W.\n(KGS)", "G.W.\n(KGS)", "LENGTH\n(M)", 'BPM', "Qty\nRoll", 'Pack/Pallet'];
+        $lebar = [20, 40, 12, 12, 12, 10, 12, 14];
+        if (!$lokal) {
+            $head[]  = "Qty\nSheet";
+            $lebar[] = 12;
+        }
+        $akhir = $lokal ? 'H' : 'I';
         foreach ($head as $i => $h) {
             $kol = PHPExcel_Cell::stringFromColumnIndex($i);
             $sh->setCellValue($kol . '1', $h);
             $sh->getColumnDimension($kol)->setWidth($lebar[$i]);
         }
-        $sh->getStyle('A1:I1')->getFont()->setBold(true);
-        $sh->getStyle('A1:I1')->getAlignment()->setWrapText(true);
-        $sh->getStyle('A1:I1')->getFill()->setFillType(PHPExcel_Style_Fill::FILL_SOLID)->getStartColor()->setRGB('D9E1F2');
+        $sh->getStyle('A1:' . $akhir . '1')->getFont()->setBold(true);
+        $sh->getStyle('A1:' . $akhir . '1')->getAlignment()->setWrapText(true);
+        $sh->getStyle('A1:' . $akhir . '1')->getFill()->setFillType(PHPExcel_Style_Fill::FILL_SOLID)->getStartColor()->setRGB('D9E1F2');
         $sh->getRowDimension(1)->setRowHeight(30);
 
         $baris = 2;
@@ -295,6 +303,11 @@ class Ros extends Admin_Controller
         // Kolom dibaca dari judulnya (template baru tanpa Alias Name; file lama dengan Alias Name tetap terbaca).
         $col   = ['coil' => 0, 'alias' => -1, 'nm' => 1, 'nw' => 2, 'gw' => 3, 'len' => 4, 'bpm' => 5, 'qty' => 6, 'pack' => 7, 'sheet' => 8];
         $judul = ['coil' => 'coil no', 'alias' => 'alias', 'nm' => 'original name', 'nw' => 'n.w', 'gw' => 'g.w', 'len' => 'length', 'bpm' => 'bpm', 'qty' => 'roll', 'pack' => 'pack', 'sheet' => 'sheet'];
+        if ($lokal) {
+            // PO Lokal: Qty Sheet tidak ada di template (diinput saat Incoming)
+            $col['sheet'] = -1;
+            unset($judul['sheet']);
+        }
         $start = 1;
         for ($i = 0; $i < min(count($rows), 10); $i++) {
             $hd = array_map(function ($v) {
@@ -355,11 +368,11 @@ class Ros extends Admin_Controller
             }
             $nw   = $this->_num($sel($x, 'nw'));
             if ($coil === '') {
-                // Lokal: Coil No. boleh kosong, nomor urut otomatis (001, 002, ...); baris tanpa N.W. diabaikan. Import wajib Coil No.
+                // Lokal: Coil No. boleh kosong dan tetap kosong (20 Des 2026, tidak diberi nomor otomatis);
+                // baris tanpa N.W. diabaikan. Import wajib Coil No.
                 if (!$lokal || $nw <= 0) {
                     continue;
                 }
-                $coil = sprintf('%03d', ++$auto);
             }
             $gw   = $this->_num($sel($x, 'gw'));
             $qs   = (int) round($this->_num($sel($x, 'sheet')));
@@ -380,7 +393,7 @@ class Ros extends Admin_Controller
             ];
             if ($qr > 1) {
                 $out[] = $base + ['coil_no' => $coil, 'parent_coil_no' => '', 'is_baby' => 0, 'is_mother' => 1, 'qty_roll' => $qr,
-                    'net_weight' => $nw, 'gross_weight' => $gw, 'internal_code' => $inisial . '-' . $coil . '-' . sprintf('%03d', $counter++)];
+                    'net_weight' => $nw, 'gross_weight' => $gw, 'internal_code' => $inisial . ($coil === '' ? '' : '-' . $coil) . '-' . sprintf('%03d', $counter++)];
                 for ($bc = 1; $bc <= $qr; $bc++) {
                     $bn = $coil . '-' . sprintf('%02d', $bc);
                     $out[] = $base + ['coil_no' => $bn, 'parent_coil_no' => $coil, 'is_baby' => 1, 'is_mother' => 0, 'qty_roll' => 1,
@@ -388,7 +401,7 @@ class Ros extends Admin_Controller
                 }
             } else {
                 $out[] = $base + ['coil_no' => $coil, 'parent_coil_no' => '', 'is_baby' => 0, 'is_mother' => 0, 'qty_roll' => 1,
-                    'net_weight' => $nw, 'gross_weight' => $gw, 'internal_code' => $inisial . '-' . $coil . '-' . sprintf('%03d', $counter++)];
+                    'net_weight' => $nw, 'gross_weight' => $gw, 'internal_code' => $inisial . ($coil === '' ? '' : '-' . $coil) . '-' . sprintf('%03d', $counter++)];
             }
         }
 
@@ -479,6 +492,22 @@ class Ros extends Admin_Controller
             $kg_coil[$id] = ($kg_coil[$id] ?? 0) + (float) ($c['net_weight'] ?? 0);
         }
 
+        // ---------- Surat Jalan Supplier (PO Lokal): wajib minimal satu bila packing list sudah ada; disimpan dipisah koma
+        $sj_list = [];
+        if ($lokal) {
+            foreach ((array) $this->input->post('sj') as $s) {
+                $s = trim(str_replace(',', ' ', (string) $s));
+                if ($s !== '' && !in_array($s, $sj_list, true)) {
+                    $sj_list[] = $s;
+                }
+            }
+            if ($coils && !$sj_list) {
+                $this->_json(['status' => 0, 'msg' => 'Surat Jalan Supplier wajib diisi minimal satu (PO Lokal) setelah packing list diupload.']);
+                return;
+            }
+        }
+        $sj_txt = implode(', ', $sj_list);
+
         // ---------- material: dari data PO di server, Kg & LS dari form
         $mat_in = (array) $this->input->post('mats');
         $mats = [];
@@ -548,6 +577,7 @@ class Ros extends Admin_Controller
         $supplier = $this->db->select('name_suplier')->get_where('master_supplier', ['id_suplier' => $po['id_suplier']])->row();
 
         $header = [
+            'no_sj_supplier' => $sj_txt,
             'no_po'          => $no_surat,
             'tipe_po'        => $lokal ? 'Lokal' : 'Import',
             'id_supplier'    => $po['id_suplier'],
@@ -695,6 +725,10 @@ class Ros extends Admin_Controller
         }
         if (!$hasil['mats']) {
             $err[] = 'ROS belum punya material.';
+        }
+
+        if ($lokal && trim((string) ($ros['no_sj_supplier'] ?? '')) === '') {
+            $err[] = 'Surat Jalan Supplier belum diisi (wajib minimal satu untuk PO Lokal). Edit ROS dan isi Surat Jalan Supplier.';
         }
 
         // Packing list wajib dan total N.W. coil per material = Kg Unit ROS

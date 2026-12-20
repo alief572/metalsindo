@@ -154,7 +154,10 @@
   var topText = function (po) { return po.top.map(function (t) { return t.group + ' ' + t.persen + '%'; }).join(' + '); };
   var bankOf = function (name) { var s = R.supplier.filter(function (x) { return x.nama === name; })[0]; return s ? {bank:s.bank, norek:s.norek} : {bank:'', norek:''}; };
   var pendTerm = function (g) { var n = 0; P.invPos().forEach(function (po) { po.top.forEach(function (t, i) { if (t.group === g && !termInv(po, i)) n++; }); }); return n; };
-  var pendDocs = function () { var out = []; P.invPos().forEach(function (po) { if (pct(po, 'Incoming') > 0) incDocs(po).forEach(function (d) { if (!invOfDoc(d.kode)) out.push(d); }); }); return out; };
+  var hasDp = function (po) { return pct(po, 'DP') > 0; };
+  /* PO ber-DP: invoice DP harus sudah dibuat dan dibayar lunas dulu, baru Incoming boleh di-invoice (Receive Invoice Incoming) */
+  var dpOk = function (po) { return !hasDp(po) || po.top.every(function (t, i) { if (t.group !== 'DP') return true; var v = termInv(po, i); return !!v && P.invBal(v).sisa <= 0; }); };
+  var pendDocs = function (blocked) { var out = []; P.invPos().forEach(function (po) { if (pct(po, 'Incoming') > 0 && !!blocked === !dpOk(po)) incDocs(po).forEach(function (d) { if (!invOfDoc(d.kode)) out.push(d); }); }); return out; };
   P.cnt.purchase_order_payment = function () { return pendTerm('DP') + pendDocs().length + R.invoice.filter(function (v) { return P.invState(v).code === 'rej'; }).length; };
 
   P.retax = function () { /* data lama (sebelum aturan DPP / PPn) dihitung ulang sekali */
@@ -196,6 +199,7 @@
   function mkInvoice(tipe, lines, f, po, rq) {
     var value = sumL(lines, 'inv'), v = {id:P.nextNo('IV' + P.YM, R.invoice, 'id', 3), tipe:tipe, tgl:f.tgl.value, tgl_inv:f.tinv.value, nm_bank:f.nmb.value, no_invoice:f.inv.value, no_faktur:f.fp.value, tgl_faktur:f.tfp.value, sup:po.sup, cur:po.cur, kurs:po.kurs,
       bank:f.bank.value, no_bank:f.nb.value, note:f.note.value, doc:P.fileName(f.doc), requested:'', lines:lines, nilai:round(sumL(lines, 'net'), po.cur), dpp:round(sumL(lines, 'dpp'), po.cur), ppn:round(sumL(lines, 'ppn'), po.cur), taxed:1, value:round(value, po.cur), idr:Math.round(value * po.kurs)};
+    if (f.kurs && M.money.val(f.kurs) > 0) { v.kurs = M.money.val(f.kurs); v.idr = Math.round(value * v.kurs); } /* kurs invoice Incoming (valas) diinput manual */
     R.invoice.push(v); lines.forEach(function (l) { if (l.src === 'nm' && l.kode) { var i = R.incoming.filter(function (x) { return x.kode_trans === l.kode; })[0]; if (i) i.invoiced = v.id; } });
     v.due = f.due.value;
     return v;
@@ -302,45 +306,80 @@
     M.$('#cari').onclick = function () { ap = M.$('#sp').value; t.refresh(); };
   }
 
-  /* ---------- tipe Incoming (berdasarkan penerimaan aktual) ---------- */
-  function incForm(docs, done) {
-    var lines = docs.map(incLine), po0 = docs[0].po, cur = po0.cur, sup = po0.src === 'nm' ? {bank:po0.bank, norek:po0.norek} : bankOf(po0.sup), tot = sumL(lines, 'inv'), pos = {}; docs.forEach(function (d) { pos[d.po.src + ':' + d.po.id] = d.po; });
-    var gross = lines.reduce(function (a, l) { return a + l.gross; }, 0), pot = lines.reduce(function (a, l) { return a + l.pot_dp + l.pot_prog; }, 0);
-    var noDp = Object.keys(pos).filter(function (k) { var po = pos[k]; return pct(po, 'DP') > 0 && !po.top.some(function (t, i) { return t.group === 'DP' && termInv(po, i); }); });
-    var b = M.modal('Receive Invoice Incoming', '<form novalidate><div class="grid2">' + M.fg('Nama Supplier', '<input type="text" readonly value="' + esc(po0.sup) + '">') + M.fg('Nomor Incoming', '<input type="text" readonly value="' + esc(docs.map(function (d) { return d.kode; }).join(', ')) + '">') + COMMON(sup, po0, 'Incoming') +
-      M.fg('Total Incoming sebelum PPN (' + cur + ')', '<input type="text" readonly value="' + fm(gross, cur) + '">') + M.fg('Potongan DP (proporsional)', '<input type="text" readonly value="' + fm(pot, cur) + '">') + M.fg('Nilai (' + cur + ')', '<input type="text" readonly value="' + fm(sumL(lines, 'net'), cur) + '">') + M.fg(po0.src === 'mat' && po0.imp ? 'DPP (Import: tanpa PPN)' : 'DPP (Nilai x 11/12)', '<input type="text" readonly value="' + fm(sumL(lines, 'dpp'), cur) + '">') + M.fg('PPn (12% x DPP)', '<input type="text" readonly value="' + fm(sumL(lines, 'ppn'), cur) + '">') + M.fg('Nilai Invoice (' + cur + ')', '<input type="text" readonly value="' + fm(tot, cur) + '">') + (cur !== 'IDR' ? M.fg('Nilai Rupiah', '<input type="text" readonly value="' + P.num(tot * po0.kurs) + '">') : '') + '</div>' +
-      '<div class="sect">Detail Incoming</div>' + invLines({tipe:'Incoming', cur:cur, lines:lines}) +
-      (noDp.length ? P.alert('warnbox', 'DP untuk ' + esc(noDp.map(function (k) { return pos[k].no; }).join(', ')) + ' belum di-invoice-kan. Potongan tetap dihitung proporsional; pastikan invoice DP dibuat di Receive Invoice DP.') : '') + RQ +
-      '<div class="form-actions"><button class="btn btn-primary" type="submit">💾 Save</button></div></form>', {size:'xl'});
-    var f = b.querySelector('form'); f.onsubmit = function (e) { e.preventDefault(); if (!M.validate(f)) return;
-      var over = lines.filter(function (l) { return overCap(pos[l.src + ':' + l.no_po], l.net); }); if (over.length) { P.warn('Total invoice ' + over[0].no_surat + ' akan melebihi nilai PO.'); return; }
-      M.saveFlow({text:'Invoice incoming akan disimpan.', done:'Receive Invoice berhasil disimpan.', save:function () { mkInvoice('Incoming', lines, f, po0, true); }, after:done}); };
-  }
+  /* ---------- tipe Incoming: form Add mengikuti receive_invoice_ap/add (informasi invoice -> pilih supplier -> Add PO dari beberapa incoming) ---------- */
   function incPanel(pane, done) {
     var sups = []; P.invPos().forEach(function (po) { if (pct(po, 'Incoming') > 0 && sups.indexOf(po.sup) < 0) sups.push(po.sup); });
-    pane.innerHTML = '<b>Receive Invoice by Incoming</b>' + supBar(sups, ' <span class="pull-right"><button type="button" class="btn btn-sm btn-danger" id="clr">Clear Checked Invoice</button> <button type="button" class="btn btn-sm btn-success" id="go">Receive Invoice (<span id="nc">0</span>)</button></span>') + '<div id="tb"></div>';
-    var set = {}, ap = '', nc = function () { M.$('#nc').textContent = Object.keys(set).length; };
-    var rows = function () { return pendDocs().filter(function (d) { return !ap || d.po.sup === ap; }); };
-    var t = P.tbl(M.$('#tb'), rows, [
-      {label:'', html:function (d) { return '<input type="checkbox" style="width:auto" data-ck="' + esc(d.kode) + '"' + (set[d.kode] ? ' checked' : '') + '>'; }, text:function () { return ''; }, width:'40px'},
-      {label:'No', html:function (d) { return rows().map(function (x) { return x.kode; }).indexOf(d.kode) + 1; }, text:function () { return ''; }, width:'45px'},
-      {label:'No. Incoming', html:function (d) { return esc(d.kode); }, text:function (d) { return d.kode; }},
-      {label:'No. PO', html:function (d) { return esc(d.po.no) + '<br>' + srcBadge(d.po.src); }, text:function (d) { return d.po.no; }},
-      {label:'Nominal Incoming (sebelum PPN)', html:function (d) { return numCell(fm(d.gross, d.po.cur)); }, text:function (d) { return d.gross; }},
-      {label:'Potongan DP', html:function (d) { var l = incLine(d); return numCell(fm(l.pot_dp + l.pot_prog, d.po.cur)); }, text:function () { return ''; }},
-      {label:'Nilai Invoice (Nilai + PPn)', html:function (d) { return numCell('<b>' + fm(incLine(d).inv, d.po.cur) + '</b>'); }, text:function (d) { return incLine(d).inv; }},
-      {label:'Tanggal Incoming', html:function (d) { return M.dstr(d.tgl); }, text:function (d) { return d.tgl; }},
-      {label:'Nama Supplier', html:function (d) { return esc(d.po.sup); }, text:function (d) { return d.po.sup; }}], function () {});
-    pane.onchange = function (e) { var c = e.target; if (c.dataset && c.dataset.ck) { if (c.checked) set[c.dataset.ck] = 1; else delete set[c.dataset.ck]; nc(); } };
-    M.$('#cari').onclick = function () { ap = M.$('#sp').value; set = {}; nc(); t.refresh(); }; M.$('#clr').onclick = function () { set = {}; nc(); t.refresh(); };
-    M.$('#go').onclick = function () {
-      var ks = Object.keys(set); if (!ks.length) { P.warn('Pilih minimal satu incoming.'); return; }
-      var docs = pendDocs().filter(function (d) { return set[d.kode]; }), sups2 = docs.map(function (d) { return d.po.sup; }).filter(uniq), curs = docs.map(function (d) { return d.po.cur; }).filter(uniq);
-      if (sups2.length > 1) { P.warn('Incoming yang dipilih harus dari supplier yang sama.'); return; } if (curs.length > 1) { P.warn('Incoming yang dipilih harus memakai mata uang yang sama.'); return; }
-      if (docs.some(function (d) { return d.po.kurs !== docs[0].po.kurs; })) { P.warn('Kurs PO yang dipilih harus sama.'); return; }
-      incForm(docs, done);
-    };
-    nc();
+    function listView() {
+      pane.innerHTML = '<b>Receive Invoice by Incoming</b>' + supBar(sups, ' <span class="pull-right"><button type="button" class="btn btn-sm btn-success" id="add">＋ Add Receive Invoice</button></span>') +
+        '<div class="note" style="margin:0 0 8px">Klik <b>Add</b>: isi informasi invoice, pilih supplier, lalu <b>Add PO</b> dari satu atau beberapa Incoming. Tabel di bawah = Incoming yang belum di-invoice. <b>Aturan:</b> PO ber-DP baru bisa Incoming dan di-invoice setelah DP-nya dibayar lunas; Incoming dari PO berbeda hanya boleh digabung bila tidak ada DP, sedangkan Incoming PO ber-DP hanya boleh dari satu PO yang sama.</div>' + (function () { var bl = pendDocs(true); return bl.length ? P.alert('warnbox', '<b>' + bl.length + ' Incoming belum bisa di-invoice karena DP PO belum lunas:</b> ' + bl.map(function (d) { return esc(d.kode) + ' (' + esc(d.po.no) + ')'; }).join(', ') + '. Buat invoice DP di <i>Receive Invoice DP</i> dan selesaikan pembayarannya terlebih dahulu.') : ''; })() + '<div id="tb"></div>';
+      var ap = '', rows = function () { return pendDocs().filter(function (d) { return !ap || d.po.sup === ap; }); };
+      var t = P.tbl(M.$('#tb'), rows, [
+        {label:'No', html:function (d) { return rows().map(function (x) { return x.kode; }).indexOf(d.kode) + 1; }, text:function () { return ''; }, width:'45px'},
+        {label:'No. Incoming', html:function (d) { return esc(d.kode); }, text:function (d) { return d.kode; }},
+        {label:'No. PO', html:function (d) { return esc(d.po.no) + '<br>' + srcBadge(d.po.src); }, text:function (d) { return d.po.no; }},
+        {label:'No. SJ Supplier', html:function (d) { return esc(d.sj || '-'); }, text:function (d) { return d.sj || ''; }},
+        {label:'Tanggal Incoming', html:function (d) { return M.dstr(d.tgl); }, text:function (d) { return d.tgl; }},
+        {label:'Nama Supplier', html:function (d) { return esc(d.po.sup); }, text:function (d) { return d.po.sup; }},
+        {label:'Nominal Incoming (sebelum PPN)', html:function (d) { return numCell(fm(d.gross, d.po.cur)); }, text:function (d) { return d.gross; }},
+        {label:'Nilai Invoice (Nilai + PPn)', html:function (d) { return numCell('<b>' + fm(incLine(d).inv, d.po.cur) + '</b>'); }, text:function (d) { return incLine(d).inv; }}], function () {});
+      M.$('#cari').onclick = function () { ap = M.$('#sp').value; t.refresh(); };
+      M.$('#add').onclick = formView;
+    }
+    function formView() {
+      var docs = [], supSel = '';
+      pane.innerHTML = '<b>Add Receive Invoice Incoming</b><form novalidate id="rif"><div class="grid2">' +
+        M.fg('Tgl Invoice *', '<input type="text" name="tgl" required value="' + today() + '">', 'Tanggal receive invoice') + M.fg('Nama Supplier *', '<select name="sup" required><option value="">Pilih Supplier</option>' + sups.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('') + '</select>') +
+        M.fg('No. Invoice *', '<input type="text" name="inv" required>') + M.fg('Keterangan Pembayaran', '<textarea name="note" rows="2"></textarea>') +
+        M.fg('No. Faktur Pajak', '<input type="text" name="fp">') + M.fg('Tanggal Faktur Pajak', '<input type="text" name="tfp" placeholder="YYYY-MM-DD">') +
+        M.fg('Invoice Date *', '<input type="text" name="tinv" required placeholder="YYYY-MM-DD" value="' + today() + '">', 'Tanggal pada invoice supplier') + M.fg('Jatuh Tempo *', '<input type="text" name="due" required placeholder="YYYY-MM-DD" value="' + today() + '">', 'Default: hari ini + TOP (terisi saat Add PO)') +
+        M.fg('Upload Invoice', '<input type="file" name="doc">') + '<div id="kursw"></div>' +
+        '<div class="sect" style="grid-column:1/-1">Informasi Bank</div>' + M.fg('Bank', '<input type="text" name="bank">') + M.fg('No. Bank', '<input type="text" name="nb">') + M.fg('Nama (Acc Bank)', '<input type="text" name="nmb">') + '</div>' +
+        '<div class="sect">Detail Incoming <span class="pull-right"><button type="button" class="btn btn-sm btn-primary" id="addpo">＋ Add PO</button></span></div><div id="lines"></div><div id="warn"></div><div id="sum"></div>' + RQ +
+        '<div class="form-actions"><button type="button" class="btn btn-default" id="bk">← Back</button> <button class="btn btn-primary" type="submit">💾 Save</button></div></form>';
+      var f = M.$('#rif'), lines = [];
+      function draw() {
+        lines = docs.map(incLine); var po0 = docs[0] && docs[0].po, cur = po0 ? po0.cur : 'IDR';
+        M.$('#lines').innerHTML = docs.length ? M.stable([
+          {label:'No. Incoming', html:function (d) { return esc(d.kode); }}, {label:'No. PO', html:function (d) { return esc(d.po.no) + '<br>' + srcBadge(d.po.src); }}, {label:'No. SJ Supplier', html:function (d) { return esc(d.sj || '-'); }},
+          {label:'Tgl Incoming', html:function (d) { return M.dstr(d.tgl); }}, {label:'Nama Supplier', html:function (d) { return esc(d.po.sup); }},
+          {label:'Nominal Incoming', cls:'num', html:function (d) { return fm(d.gross, cur); }}, {label:'Potongan DP (proporsional)', cls:'num', html:function (d, i) { return lines[i].pot_dp ? fm(lines[i].pot_dp, cur) : '-'; }},
+          {label:'Nilai', cls:'num', html:function (d, i) { return fm(lines[i].net, cur); }}, {label:'Total (Nilai + PPn)', cls:'num', html:function (d, i) { return '<b>' + fm(lines[i].inv, cur) + '</b>'; }},
+          {label:'Action', html:function (d) { return '<button type="button" class="btn btn-sm btn-danger" data-del="' + esc(d.kode) + '" title="Hapus dari invoice">✖</button>'; }, width:'70px'}], docs) : '<div class="note">Belum ada Incoming. Pilih supplier, lalu klik <b>Add PO</b>.</div>';
+        M.$('#lines').querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { docs = docs.filter(function (d) { return d.kode !== b.dataset.del; }); draw(); }; });
+        var tot = sumL(lines, 'inv'), kw = M.$('#kursw'), kv = f.kurs ? M.money.val(f.kurs) : 0;
+        if (cur !== 'IDR' && po0) { if (!f.kurs) { kw.innerHTML = M.fg('Kurs invoice (IDR per ' + esc(cur) + ') *', '<input type="text" name="kurs" required value="' + M.money.fmt(po0.kurs) + '">', 'Diinput manual; default kurs PO ' + P.num(po0.kurs)); M.money.bind(f.kurs, function () { draw(); }); kv = po0.kurs; } } else kw.innerHTML = '';
+        M.$('#sum').innerHTML = docs.length ? '<div class="sumbox" style="margin-top:10px"><div><small>Grand Total Nilai (' + esc(cur) + ')</small><b>' + fm(sumL(lines, 'net'), cur) + '</b></div><div><small>DPP' + (po0.src === 'mat' && po0.imp ? ' (Import: tanpa PPN)' : ' (Nilai x 11/12)') + '</small><b>' + fm(sumL(lines, 'dpp'), cur) + '</b></div><div><small>PPn (12% x DPP)</small><b>' + fm(sumL(lines, 'ppn'), cur) + '</b></div><div><small>Total Invoice (' + esc(cur) + ')</small><b>' + fm(tot, cur) + '</b></div>' + (cur !== 'IDR' ? '<div><small>Kurs invoice</small><b>' + P.num(kv || po0.kurs) + '</b></div><div><small>Nilai Rupiah</small><b>' + P.num(tot * (kv || po0.kurs)) + '</b></div>' : '') + '</div>' : '';
+        M.$('#warn').innerHTML = docs.length && docs.some(function (d) { return hasDp(d.po); }) ? P.alert('note', 'PO <b>' + esc(docs[0].po.no) + '</b> ber-DP (sudah lunas): potongan DP dihitung proporsional per Incoming. Invoice ini hanya boleh berisi Incoming dari PO yang sama.') : '';
+      }
+      f.sup.onchange = function () { if (docs.length && f.sup.value !== supSel) { docs = []; M.toast('Supplier diganti, daftar Incoming dikosongkan.'); } supSel = f.sup.value; draw(); };
+      M.$('#addpo').onclick = function () {
+        if (!f.sup.value) { P.warn('Pilih supplier terlebih dahulu.'); return; }
+        var ref = docs[0], refDp = docs.some(function (x) { return hasDp(x.po); }), all0 = pendDocs().filter(function (d) { return d.po.sup === f.sup.value && !docs.some(function (x) { return x.kode === d.kode; }) && (!ref || (d.po.cur === ref.po.cur && d.po.kurs === ref.po.kurs)); });
+        /* PO ber-DP: hanya satu PO per invoice; tanpa DP boleh beda PO */
+        var cand = all0.filter(function (d) { return !ref || (refDp ? d.po.id === ref.po.id && d.po.src === ref.po.src : !hasDp(d.po)); }), hid = all0.length - cand.length;
+        var b = M.modal('List Incoming - ' + f.sup.value, (cand.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th width="40"></th><th>No. Incoming</th><th>No. PO</th><th>DP</th><th>No. SJ Supplier</th><th>Tgl Incoming</th><th class="num">Nominal Incoming</th><th class="num">Nilai Invoice (Nilai + PPn)</th></tr></thead><tbody>' + cand.map(function (d, i) { return '<tr><td><input type="checkbox" style="width:auto" data-i="' + i + '"></td><td>' + esc(d.kode) + '</td><td>' + esc(d.po.no) + '</td><td>' + (hasDp(d.po) ? P.pill('DP ' + pct(d.po, 'DP') + '% lunas', 'info') : '-') + '</td><td>' + esc(d.sj || '-') + '</td><td>' + M.dstr(d.tgl) + '</td><td class="num">' + fm(d.gross, d.po.cur) + '</td><td class="num">' + fm(incLine(d).inv, d.po.cur) + '</td></tr>'; }).join('') + '</tbody></table></div>' : P.alert('note', 'Tidak ada Incoming yang belum di-invoice untuk supplier ini' + (ref ? ' dengan mata uang dan kurs yang sama.' : '.'))) +
+          (hid ? '<div class="note">' + hid + ' Incoming lain tidak ditampilkan: ' + (refDp ? 'PO ber-DP hanya boleh satu PO per invoice.' : 'Incoming dari PO ber-DP tidak boleh digabung dengan PO lain.') + '</div>' : '') + '<div class="form-actions"><button type="button" class="btn btn-primary" id="pick"' + (cand.length ? '' : ' disabled') + '>＋ Add Selected</button> <button type="button" class="btn btn-default x">Tutup</button></div>', {size:'xl', footer:false});
+        b.querySelector('.x').onclick = M.close;
+        b.querySelector('#pick').onclick = function () {
+          var sel = [].slice.call(b.querySelectorAll('[data-i]')).filter(function (c) { return c.checked; }).map(function (c) { return cand[+c.dataset.i]; });
+          if (!sel.length) { P.warn('Pilih minimal satu incoming.'); return; }
+          if (sel.some(function (d) { return d.po.cur !== sel[0].po.cur || d.po.kurs !== sel[0].po.kurs; })) { P.warn('Incoming yang dipilih harus memakai mata uang dan kurs yang sama.'); return; }
+          var pk = {}; sel.concat(docs).forEach(function (d) { pk[d.po.src + ':' + d.po.id] = d.po; });
+          if (Object.keys(pk).length > 1 && Object.keys(pk).some(function (k) { return hasDp(pk[k]); })) { P.warn('Incoming dari PO yang memiliki DP hanya boleh dilanjutkan dalam satu PO yang sama. Pilih Incoming dari satu PO saja.'); return; }
+          var first = !docs.length; docs = docs.concat(sel);
+          if (first) { var po0 = docs[0].po, sp = po0.src === 'nm' ? {bank:po0.bank, norek:po0.norek} : bankOf(po0.sup); f.bank.value = sp.bank || ''; f.nb.value = sp.norek || ''; f.nmb.value = po0.sup; f.due.value = addDays(today(), topDays(po0, 'Incoming')); }
+          M.close(); draw();
+        };
+      };
+      M.$('#bk').onclick = listView;
+      f.onsubmit = function (e) { e.preventDefault(); if (!M.validate(f)) return;
+        if (!docs.length) { P.warn('Add PO: pilih minimal satu Incoming.'); return; }
+        var po0 = docs[0].po, pos = {}; docs.forEach(function (d) { pos[d.po.src + ':' + d.po.id] = d.po; });
+        var over = lines.filter(function (l) { return overCap(pos[l.src + ':' + l.no_po], l.net); }); if (over.length) { P.warn('Total invoice ' + over[0].no_surat + ' akan melebihi nilai PO.'); return; }
+        M.saveFlow({text:'Invoice incoming akan disimpan.', done:'Receive Invoice berhasil disimpan.', save:function () { mkInvoice('Incoming', lines, f, po0, true); }, after:done}); };
+      draw();
+    }
+    listView();
   }
 
   /* ---------- Daftar Invoice (edit / hapus / perbaiki yang ditolak) ---------- */

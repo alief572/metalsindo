@@ -390,7 +390,7 @@ class Inventory_4_model extends BF_Model
 				. ' data-width="' . $item->width . '"'
 				. ' data-view="edit"><i class="fa fa-bars"></i></a>',
 
-			'<a class="btn btn-primary btn-sm" href="' . base_url('/purchase_request/add_pr/' . $id) . '" title="Create PR">'
+			'<a class="btn btn-primary btn-sm" href="' . base_url('/purchase_request/add_pr/' . $id . '?m=' . urlencode($mat)) . '" title="Create PR">'
 				. '<i class="fa fa-table"></i></a>',
 
 			'<a class="btn btn-success btn-sm delete" href="javascript:void(0)" title="Approve"'

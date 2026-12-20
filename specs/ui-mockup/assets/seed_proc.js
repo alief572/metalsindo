@@ -133,7 +133,12 @@ Mock.seedR = (function () {
       {id:'IV2611003', tipe:'Incoming', tgl:'2026-11-03', no_invoice:'INV/BAU/2610/0044', no_faktur:'010.000-26.00123499', tgl_faktur:'2026-11-03', sup:'PT. BANGUN ASET UTAMA', cur:'IDR', kurs:1, bank:'Mandiri', no_bank:'1200099887766', note:'UPS ruang server', doc:'', requested:'RP2611008',
         lines:[{src:'nm', no_po:'PO2610001', no_surat:'PO-NM/26/X/0001', top_idx:-1, kode:'TRA2610001', gross:32745000, pot_dp:0, pot_prog:0, net:32745000}], value:32745000, idr:32745000},
       {id:'IV2611004', tipe:'DP', tgl:'2026-11-06', no_invoice:'DP/MICS/2611/003', no_faktur:'', tgl_faktur:'', sup:'PT.MICS STEEL INDONESIA', cur:'IDR', kurs:1, bank:'', no_bank:'', note:'Uang muka PO Material', doc:'', requested:'RP2611011',
-        lines:[{src:'mat', no_po:'P2600997', no_surat:'PO-MP/26/X/0997', top_idx:0, kode:'', gross:60591614, pot_dp:0, pot_prog:0, net:60591614}], value:60591614, idr:60591614}
+        lines:[{src:'mat', no_po:'P2600997', no_surat:'PO-MP/26/X/0997', top_idx:0, kode:'', gross:60591614, pot_dp:0, pot_prog:0, net:60591614}], value:60591614, idr:60591614},
+      /* contoh DP sudah dibayar (syarat Incoming dan Receive Invoice Incoming): PO Import P2601062 (USD) dan PO Lokal P2601004 */
+      {id:'IV2611005', tipe:'DP', tgl:'2026-11-10', no_invoice:'DP/JEIL/2611/001', no_faktur:'', tgl_faktur:'', sup:'JEIL INDUSTRIAL CO.LTD', cur:'USD', kurs:18139, bank:'KEB Hana Bank', no_bank:'3300112233', note:'Uang muka PO Import', doc:'', requested:'RP2611013',
+        lines:[{src:'mat', no_po:'P2601062', no_surat:'PO-MP/26/X/1062', top_idx:0, kode:'', gross:28170, pot_dp:0, pot_prog:0, net:28170, dpp:28170, ppn:0, inv:28170}], nilai:28170, dpp:28170, ppn:0, taxed:1, value:28170, idr:510975630},
+      {id:'IV2611006', tipe:'DP', tgl:'2026-10-20', no_invoice:'DP/MICS/2610/002', no_faktur:'010.000-26.00123888', tgl_faktur:'2026-10-20', sup:'PT.MICS STEEL INDONESIA', cur:'IDR', kurs:1, bank:'BCA', no_bank:'2200334455', note:'Uang muka PO Material 20%', doc:'', requested:'RP2611014',
+        lines:[{src:'mat', no_po:'P2601004', no_surat:'PO-MP/26/X/1004', top_idx:0, kode:'', gross:49200400, pot_dp:0, pot_prog:0, net:49200400, dpp:45100367, ppn:5412044, inv:54612444}], nilai:49200400, dpp:45100367, ppn:5412044, taxed:1, value:54612444, idr:54612444}
     ],
     /* ---- Request Payment (request_payment): app = status Checker / Management ---- */
     reqPay: [
@@ -150,11 +155,15 @@ Mock.seedR = (function () {
         rej:{lvl:1, by:'Hendra Wijaya', date:'2026-11-06 09:00', reason:'Bukti pembayaran belum dilampirkan.'}, pay_id:''},
       {id:'RP2611012', no_doc:'CSH-26-0007', tipe:'cash', ref:'', no_invoice:'', supplier:'', requester:'Andi', tgl:'2026-11-07', keperluan:'PR Cash - PRN26110001 - PR Departemen', jumlah:2400000, tgl_bayar:'2026-11-12', ket_po:'', chk:null, mgm:null, rej:null, pay_id:''},
       {id:'RP2611011', no_doc:'RP2611011', tipe:'po', ref:'IV2611004', no_invoice:'DP/MICS/2611/003', supplier:'PT.MICS STEEL INDONESIA', requester:'Rama', tgl:'2026-11-07', keperluan:'Uang muka PO-MP/26/X/0997 (DP 30%)', jumlah:60591614, tgl_bayar:'2026-11-14', ket_po:'PO-MP/26/X/0997 (DP 30%)', chk:{st:'D', by:'Hendra Wijaya', date:'2026-11-08 09:30', reason:'Faktur pajak uang muka belum dilampirkan.'}, mgm:null,
-        rej:{lvl:1, by:'Hendra Wijaya', date:'2026-11-08 09:30', reason:'Faktur pajak uang muka belum dilampirkan.'}, pay_id:''}
+        rej:{lvl:1, by:'Hendra Wijaya', date:'2026-11-08 09:30', reason:'Faktur pajak uang muka belum dilampirkan.'}, pay_id:''},
+      {id:'RP2611013', no_doc:'RP2611013', tipe:'po', ref:'IV2611005', no_invoice:'DP/JEIL/2611/001', supplier:'JEIL INDUSTRIAL CO.LTD', requester:'Rama', tgl:'2026-11-11', keperluan:'Uang muka PO Import PO-MP/26/X/1062', jumlah:510975630, valas:28170, tgl_bayar:'2026-11-14', ket_po:'PO-MP/26/X/1062 (DP 30%, USD 28,170 @18,139)', chk:A(1, '2026-11-12 09:00'), mgm:A(3, '2026-11-13 10:00'), rej:null, pay_id:'PAYM2611002'},
+      {id:'RP2611014', no_doc:'RP2611014', tipe:'po', ref:'IV2611006', no_invoice:'DP/MICS/2610/002', supplier:'PT.MICS STEEL INDONESIA', requester:'Rama', tgl:'2026-10-21', keperluan:'Uang muka PO Material PO-MP/26/X/1004', jumlah:54612444, tgl_bayar:'2026-10-24', ket_po:'PO-MP/26/X/1004 (DP 20%)', chk:A(1, '2026-10-22 09:00'), mgm:A(3, '2026-10-23 10:00'), rej:null, pay_id:'PAYM2611003'}
     ],
     /* ---- Payment (pembayaran_material) ---- */
     payment: [
-      {id:'PAYM2611001', tgl:'2026-11-04', bank:'1101-02', penerima:'Dewi Lestari', reqs:['RP2611009'], nilai:2100000, admin:0, ket:'Biaya perjalanan dinas Semarang', jenis:'nonpr', matauang:'IDR', kurs:1}
+      {id:'PAYM2611001', tgl:'2026-11-04', bank:'1101-02', penerima:'Dewi Lestari', reqs:['RP2611009'], nilai:2100000, admin:0, ket:'Biaya perjalanan dinas Semarang', jenis:'nonpr', matauang:'IDR', kurs:1},
+      {id:'PAYM2611002', tgl:'2026-11-14', bank:'1101-02', penerima:'JEIL INDUSTRIAL CO.LTD', reqs:['RP2611013'], nilai:510975630, admin:0, ket:'Uang muka PO Import PO-MP/26/X/1062', jenis:'pr', matauang:'USD', kurs:18139, valas:28170},
+      {id:'PAYM2611003', tgl:'2026-10-24', bank:'1101-02', penerima:'PT.MICS STEEL INDONESIA', reqs:['RP2611014'], nilai:54612444, admin:0, ket:'Uang muka PO Material PO-MP/26/X/1004', jenis:'pr', matauang:'IDR', kurs:1}
     ]
   };
   return R;

@@ -57,7 +57,6 @@ $ENABLE_DELETE  = has_permission('Approval Expense Management.Delete');
 
 <script src="<?= base_url('assets/plugins/datatables/jquery.dataTables.min.js') ?>"></script>
 <script src="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.min.js') ?>"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="<?= base_url('assets/js/basic.js') ?>"></script>
 
 <script type="text/javascript">
@@ -91,13 +90,7 @@ $ENABLE_DELETE  = has_permission('Approval Expense Management.Delete');
 				cache: false,
 				dataType: 'json',
 				error: function(xhr, status, error) {
-					Swal.fire({
-						icon: 'error',
-						title: 'Error!',
-						text: error,
-						timer: 3000,
-						showConfirmButton: false
-					});
+					swal({ title: 'Error!', text: String(error), type: 'error', timer: 3000, showConfirmButton: false });
 				}
 			},
 			columns: [

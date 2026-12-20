@@ -83,10 +83,10 @@ class Warehouse_stock_date_model extends Stock_raw_material_model
         if (!$meta['available']) return array();
         list($sql,$bindings) = $this->warehouseRelation($filters,$meta,true,true);
         $direction = $direction === 'desc' ? 'DESC' : 'ASC';
-        $page='SELECT a.id_stock,a.id_category3,a.lotno,a.nama_material,a.width,a.qty,a.sisa_spk,a.no_surat,a.id_gudang,a.totalweight,COALESCE(g.name_customer,a.customer) customer'.$sql
+        $page='SELECT a.id_stock,a.id_category3,a.lotno,a.nama_material,a.width,a.qty,a.sisa_spk,a.no_surat,a.id_gudang,a.totalweight,a.qty_sheet,COALESCE(g.name_customer,a.customer) customer'.$sql
             .' ORDER BY a.id_stock '.$direction.' LIMIT '.max(0,(int)$start).','.max(1,min(1000,(int)$length));
         // LIMIT precedes master enrichment; duplicate legacy master keys cannot multiply stock rows.
-        return $this->db->query('SELECT a.id_stock,a.id_category3,a.lotno,a.nama_material,a.width,a.qty,a.sisa_spk,a.no_surat,a.id_gudang,a.totalweight,
+        return $this->db->query('SELECT a.id_stock,a.id_category3,a.lotno,a.nama_material,a.width,a.qty,a.sisa_spk,a.no_surat,a.id_gudang,a.totalweight,a.qty_sheet,
             c.maker,c.id_bentuk,c.total_weight,b.nm_bentuk,a.customer FROM ('.$page.') a
             LEFT JOIN (SELECT id_category3,MAX(maker) maker,MAX(id_bentuk) id_bentuk,MAX(total_weight) total_weight FROM ms_inventory_category3 GROUP BY id_category3) c ON c.id_category3=a.id_category3
             LEFT JOIN (SELECT id_bentuk,MAX(nm_bentuk) nm_bentuk FROM ms_bentuk GROUP BY id_bentuk) b ON b.id_bentuk=c.id_bentuk
@@ -99,7 +99,8 @@ class Warehouse_stock_date_model extends Stock_raw_material_model
         $names=self::warehouses(); $values[10]=$names[(string)$row['id_gudang']];
         if ((string)$row['id_gudang']==='3') {
             $divisor=!empty($row['total_weight']) ? $row['total_weight'] : 1;
-            $sheets=$row['id_bentuk']==='B2000002' ? ($row['totalweight']===null ? null : round($row['totalweight']/$divisor)) : 0;
+            // 20 Des 2026: pakai Qty Sheet aktual hasil Incoming (stock_material.qty_sheet) bila ada; selain itu hitung dari berat / berat per lembar
+            $sheets=$row['id_bentuk']==='B2000002' ? ((float)($row['qty_sheet'] ?? 0)>0 ? (int)round($row['qty_sheet']) : ($row['totalweight']===null ? null : round($row['totalweight']/$divisor))) : 0;
             array_splice($values,9,0,array($sheets));
         }
         return $values;

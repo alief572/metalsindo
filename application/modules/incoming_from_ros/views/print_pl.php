@@ -29,19 +29,19 @@ $f = function ($x) {
     <?php foreach ($per as $gudang => $cs) :
         $nw = array_sum(array_column($cs, 'net_weight'));
         $gw = array_sum(array_column($cs, 'gross_weight')); ?>
-        <h4><?= $e($gudang) ?> (<?= count(array_unique(array_column($cs, 'pack_no'))) ?> pack, <?= $f($nw) ?> Kg)</h4>
+        <h4><?= $e($gudang) ?> (<?= count(array_unique(array_column($cs, 'pack_no'))) ?> pack/pallet, <?= $f($nw) ?> Kg)</h4>
         <table>
-            <thead><tr><th>No</th><th>Pack</th><th>Nomor Lot</th><th>No. Isi</th><th>Customer</th><th>Material</th><th class="num">N.W. (Kg)</th><th class="num">G.W. (Kg)</th><th class="num">Qty Sheet</th><th>QC</th></tr></thead>
+            <thead><tr><th>No</th><th>Pack/Pallet</th><th>Nomor Lot</th><th>Customer</th><th>Material</th><th class="num">N.W. (Kg)</th><th class="num">G.W. (Kg)</th><th class="num">Qty Sheet</th><th>QC</th></tr></thead>
             <tbody>
                 <?php foreach ($cs as $i => $c) : ?>
                     <tr>
-                        <td><?= $i + 1 ?></td><td><?= $e($c['pack_no'] ?: '-') ?></td><td><?= $e($c['lot_no'] ?: '-') ?></td><td><?= $e($c['coil_no']) ?></td><td><?= $e($c['name_customer'] ?: '-') ?></td>
+                        <td><?= $i + 1 ?></td><td><?= $e($c['pack_no'] ?: '-') ?></td><td><?= $e($c['lot_no'] ?: '-') ?></td><td><?= $e($c['name_customer'] ?: '-') ?></td>
                         <td><?= $e($c['nm_material']) ?></td><td class="num"><?= $f($c['net_weight']) ?></td><td class="num"><?= $f($c['gross_weight']) ?></td>
                         <td class="num"><?= $c['sheet'] && $c['qty_sheet'] ? number_format($c['qty_sheet']) : '-' ?></td><td><?= $e($c['status_qc']) ?></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>
-            <tfoot><tr><th colspan="6">Total</th><th class="num"><?= $f($nw) ?></th><th class="num"><?= $f($gw) ?></th><th></th><th></th></tr></tfoot>
+            <tfoot><tr><th colspan="5">Total</th><th class="num"><?= $f($nw) ?></th><th class="num"><?= $f($gw) ?></th><th></th><th></th></tr></tfoot>
         </table>
     <?php endforeach; ?>
 </body>

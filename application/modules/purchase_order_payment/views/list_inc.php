@@ -17,6 +17,10 @@
         Incoming Asset (<span class="src-badge src-asset">ASSET</span>) dari penerimaan asset.
     </p>
 
+    <div style="margin-bottom:10px">
+        <button type="button" class="btn btn-sm btn-primary add_inc_multi"><i class="fa fa-plus"></i> Add Receive Invoice (banyak Incoming)</button>
+    </div>
+
     <div class="row" style="margin-bottom:12px">
         <div class="col-md-4">
             <label>Supplier</label>

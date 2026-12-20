@@ -105,6 +105,7 @@ foreach ($details as $d) {
                             <dt>Supplier</dt><dd><?= $e($ros['nm_supplier']) ?></dd>
                             <dt>No. PO</dt><dd><?= $e($ros['no_po']) ?></dd>
                             <dt>Tipe PO</dt><dd><?= $lokal ? 'Lokal (hanya Packing List)' : 'Import' ?></dd>
+                            <?php if ($lokal) : ?><dt>Surat Jalan Supplier</dt><dd><?= $ros['no_sj_supplier'] !== null && trim($ros['no_sj_supplier']) !== '' ? nl2br($e(str_replace(', ', "\n", $ros['no_sj_supplier']))) : '-' ?></dd><?php endif; ?>
                             <dt>DP PO</dt><dd><?= $dp['ada_dp'] ? $f($dp['persen'], 2) . '% ' . ($dp['dibayar'] ? '(lunas)' : '<span class="text-red">(belum lunas)</span>') : 'Tanpa DP' ?></dd>
                             <dt>Dibuat</dt><dd><?= $e($ros['created_by']) ?>, <?= $t($ros['created_date']) ?></dd>
                             <?php if (!$draft) :
@@ -242,7 +243,7 @@ foreach ($details as $d) {
                 <?php else : ?>
                     <table class="table table-bordered table-condensed">
                         <thead>
-                            <tr><th>No</th><th>Material</th><th>Coil No.</th><th>Internal Code</th><th class="num">N.W. (Kg)</th><th class="num">G.W. (Kg)</th><th class="num">Length (M)</th><th>BPM</th><th>Pack</th><?= $ada_qs ? '<th class="num">Qty Sheet (DO)</th>' : '' ?><th>Baby</th></tr>
+                            <tr><th>No</th><th>Material</th><th>Coil No.</th><th class="num">N.W. (Kg)</th><th class="num">G.W. (Kg)</th><th class="num">Length (M)</th><th>BPM</th><th>Pack</th><?= $ada_qs ? '<th class="num">Qty Sheet (DO)</th>' : '' ?><th>Baby</th></tr>
                         </thead>
                         <tbody>
                             <?php foreach ($coils as $i => $c) : ?>
@@ -250,7 +251,6 @@ foreach ($details as $d) {
                                     <td><?= $i + 1 ?></td>
                                     <td><?= $e($nama[$c['id_po_detail']] ?? $c['nm_alias']) ?></td>
                                     <td><?= $e($c['coil_no']) ?></td>
-                                    <td><small><?= $e($c['internal_code']) ?></small></td>
                                     <td class="num"><?= $f($c['net_weight'], 2) ?></td>
                                     <td class="num"><?= $f($c['gross_weight'], 2) ?></td>
                                     <td class="num"><?= $f($c['length_m'], 2) ?></td>

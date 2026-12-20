@@ -26,7 +26,7 @@ $e = function ($x) {
         <?php foreach ($coils as $c) : ?>
             <div class="lbl">
                 <?= $c['qr'] ?><br>
-                <b><?= $e(($c['pack_no'] ?: '-') . ' / ' . $c['coil_no']) ?></b><br>
+                <b><?= $e(trim((string) $c['coil_no']) !== '' ? ($c['pack_no'] ?: '-') . ' / ' . $c['coil_no'] : ($c['pack_no'] ?: '-')) ?></b><br>
                 Lot: <b><?= $e($c['lot_no'] ?: '-') ?></b><br>
                 <?= $c['name_customer'] ? 'Customer: ' . $e($c['name_customer']) . '<br>' : '' ?>
                 <?= $e($c['nm_material']) ?><br>

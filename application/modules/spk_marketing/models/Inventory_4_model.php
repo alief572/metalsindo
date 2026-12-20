@@ -70,13 +70,19 @@ class Inventory_4_model extends BF_Model
 
 	function generate_code($kode = '')
 	{
-		$query = $this->db->query("SELECT MAX(id_spkmarketing) as max_id FROM tr_spk_marketing");
+		// Hanya id berpola P + 2 digit tahun + 5 digit urut yang dihitung; id lain (mis. data uji TEST...) diabaikan.
+		// 20 Des 2026: sebelumnya MAX() ikut mengambil id "TEST..." sehingga kode selalu kembali ke P2600001 (kembar).
+		$query = $this->db->query("SELECT MAX(id_spkmarketing) as max_id FROM tr_spk_marketing WHERE id_spkmarketing REGEXP '^P[0-9]{7}$'");
 		$row = $query->row_array();
 		$thn = date('y');
 		$max_id = $row['max_id'];
-		$max_id1 = (int) substr($max_id, 3, 5);
+		$max_id1 = (int) substr((string) $max_id, 3, 5);
 		$counter = $max_id1 + 1;
-		$idcust = "P" . $thn . str_pad($counter, 5, "0", STR_PAD_LEFT);
+		do {
+			$idcust = "P" . $thn . str_pad($counter, 5, "0", STR_PAD_LEFT);
+			$ada = $this->db->where('id_spkmarketing', $idcust)->count_all_results('tr_spk_marketing');
+			$counter++;
+		} while ($ada > 0);
 		return $idcust;
 	}
 	function BuatNomorOld($kode = '')

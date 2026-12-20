@@ -238,5 +238,173 @@ module.exports = [
     "problem": "Halaman expense/list_expense_approval_manage menampilkan Database Error 1054: Unknown column 'a.sts_finance'.",
     "penyebab": "Tabel tr_expense belum punya kolom approval Finance yang dipakai kode (ada di database acuan hfg_dev).",
     "perbaikan": "Migrasi expense/migrations/001_tr_expense_approval_finance.sql (+down) menambah total_kasbon, sts_finance, app_finance_date, reject_reason_finance. Sudah dijalankan di database lokal; server lain perlu dijalankan juga."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Expense: Approval Expense (tombol Approve tidak merespons)",
+    "problem": "Di Approval Expense dan Approval Expense Management, klik Approve pada form detail tidak memunculkan popup dan tidak ada respons.",
+    "penyebab": "index_approval.php dan index_approval_manage.php memuat SweetAlert2 v11 dari CDN, yang menimpa fungsi swal() bawaan aplikasi. Form detail (form.php) memakai cara panggil lama swal({...}, callback) sehingga tidak berjalan.",
+    "perbaikan": "Baris pemuatan sweetalert2@11 dihapus dari kedua view; satu pemanggilan Swal.fire di index_approval_manage.php diganti swal() bawaan. Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Migrasi pengajuan_rutin/001 dan request_payment/001: sintaks MySQL",
+    "problem": "Kedua migrasi memakai ADD COLUMN/KEY IF NOT EXISTS (hanya MariaDB) sehingga error di MySQL 8.",
+    "penyebab": "Migrasi ditulis untuk MariaDB 10.4.",
+    "perbaikan": "Kata IF NOT EXISTS pada ADD COLUMN/KEY dihapus; file kini cocok untuk MySQL dan MariaDB tetapi harus dijalankan sekali (tidak idempotent). Di database lokal sudah terpasang lewat skrip bantu; lima migrasi hasil git pull 20 Des (expense 002, pengajuan_rutin 001, request_mutasi 001, request_payment 001 dan 002) sudah dijalankan di lokal."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Expense: Approval Finance petty cash (form_pc)",
+    "problem": "Pada Approval Expense By Finance untuk expense petty cash (contoh ER-2026-00044), tombol Approve dan Reject tidak bisa diklik.",
+    "penyebab": "form_pc.php memakai $(\"#frm_data :input\").prop(\"disabled\", true) pada mode approval; selector :input ikut mencakup <button>, sehingga tombol Approve/Reject ikut dinonaktifkan (form.php sudah mengecualikan tombol).",
+    "perbaikan": "Selector diubah menjadi .not(\"button\") pada mode view dan approval. Pustaka SweetAlert2 form_pc juga dipindah dari CDN ke assets/plugins/sweetalert2. Sudah diuji user (20 Des 2026): tombol Approve dapat diklik dan berfungsi."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Purchase Request dari Material Planning (purchase_request/add_pr)",
+    "problem": "Tombol Create PR di Material Planning (contoh SPK MKT-SPK/26/XII/0002) membuka form yang tampilan dan kolomnya berbeda dari purchase_request/add (tidak ada Qty Sheet dan Weight / Sheet, urutan kolom Material dulu baru Bentuk).",
+    "penyebab": "Update 15-17 Des 2026 (Bentuk dulu baru Material, Qty Sheet, Weight / Sheet, lebar kolom) hanya diterapkan ke Add.php; Addpr.php (form add_pr) tidak ikut diperbarui.",
+    "perbaikan": "Addpr.php disamakan dengan Add.php. Baris material tetap terisi otomatis dari detail SPK Marketing (Bentuk dipilih, Material dimuat, lalu width/length/supplier terisi lewat CariProperties). Tambahan 20 Des 2026: kebutuhan dari SPK ikut terisi otomatis (Total Weight, Qty Sheet terhitung dari berat per lembar, Width, Length, Tanggal Dibutuhkan) dan tetap bisa diedit; datanya langsung dari dt_spkmarketing (view_material_planning menggandakan baris I2500979 karena tabel tr_spk_marketing punya dua header dengan id_spkmarketing P2600001 yang sama, sehingga form sempat muncul 2 baris). Link Create PR kini membawa ?m=kode material (Inventory_4_model.php) supaya hanya baris yang diklik yang dimuat, karena di data lokal dua baris SPK MKT-SPK/26/XII/0002 memakai id_dt_spkmarketing yang sama (P2600001-1). Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "SPK Marketing: kode SPK kembar (P2600001 dipakai dua SPK)",
+    "problem": "SPK MKT-SPK/26/XII/0002 memakai id_spkmarketing P2600001 yang sama dengan MKT-SPK/26/XII/0001, sehingga detailnya bertumpuk dan Material Planning serta form PR menampilkan baris ganda.",
+    "penyebab": "Inventory_4_model::generate_code() memakai MAX(id_spkmarketing) sebagai teks. Data uji TESTFAT01 / TESTEKV01 lebih besar dari P26..., angka urut terbaca 0 sehingga kode selalu P2600001. Tabel tr_spk_marketing juga tidak punya kunci unik.",
+    "perbaikan": "generate_code() kini hanya menghitung id berpola P + 7 angka dan mengulang naik bila kode sudah ada. Data lokal: SPK 0002 dipindah ke P2600002 (tr_spk_marketing, dt_spkmarketing id 33165 menjadi P2600002-1, dt_spkmarketing_loading id 33109 menjadi P2600002-1). Indeks unik uq_tr_spk_marketing_id ditambahkan (query ada di History Tabel Baru). Di database lain: cek dulu kode kembar sebelum menambah indeks. Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Purchase Order Material: supplier bebas dipilih (purchase_order add, add_sheet, edit, edit_sheet)",
+    "problem": "Pilihan Supplier di PO Material dibatasi supplier bawaan material pada PR; PR dan baris material juga hanya muncul bila supplier PR sama dengan supplier PO.",
+    "penyebab": "Daftar supplier diambil dari dt_trans_pr.suplier; getPR() dan AddMaterial_Direct() memfilter PR / baris menurut supplier itu; po_multi_pr.php melepas PR saat supplier diganti.",
+    "perbaikan": "Daftar supplier kini semua master_supplier yang belum dihapus (urut nama, tetap bisa disaring Lokal / Import lewat pilihan Local-Import). getPR() dan AddMaterial_Direct() tidak lagi memfilter menurut supplier; mengganti supplier tidak lagi melepas PR yang sudah dipilih. Supplier bawaan material di PR tetap tersimpan sebagai informasi. Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "ROS: upload Packing List PO Lokal, Coil No. kosong (ros/parse_packing_list)",
+    "problem": "Bila kolom Coil No. di file packing list PO Lokal dikosongkan, sistem mengisinya otomatis (001, 002, ...).",
+    "penyebab": "parse_packing_list memberi nomor urut otomatis untuk Coil No. kosong pada PO Lokal.",
+    "perbaikan": "Coil No. kosong dibiarkan kosong (baris tetap dibaca selama N.W. terisi). Internal Code untuk baris tanpa Coil No. menjadi inisial-urut (mis. MSI-001). PO Import tetap wajib Coil No. Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "ROS (Lokal dan Import): kolom Internal Code disembunyikan (ros add.php dan view.php)",
+    "problem": "Kolom Internal Code pada Coil Detail ROS PO Lokal tidak diperlukan.",
+    "penyebab": "Kolom tampil untuk semua tipe PO.",
+    "perbaikan": "Kolom Internal Code disembunyikan di tabel review upload, Coil Detail (form) dan tampilan ROS untuk PO Lokal; PO Import juga disembunyikan (permintaan user, 20 Des 2026). Data internal_code tetap tersimpan di database. Teks petunjuk Coil No. diperbarui (tidak lagi otomatis). Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "ROS: popup Review Packing List, kolom Match Material disembunyikan",
+    "problem": "Kolom Match Material (nama material PO yang cocok dengan Original Name) dinilai tidak perlu di popup review upload.",
+    "penyebab": "Kolom ditampilkan sebagai bantuan pencocokan.",
+    "perbaikan": "Kolom dihapus dari tampilan popup; status Matched / Not Match dan validasi pencocokan tetap berjalan. Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Incoming from ROS: label Pack / Coil No. dirapikan (form.php, print_qr.php)",
+    "problem": "Untuk coil tanpa Coil No. (PO Lokal), label tampil \"PK-01 / \" dengan garis miring menggantung.",
+    "penyebab": "Label selalu digabung Pack + \" / \" + Coil No. walau Coil No. kosong.",
+    "perbaikan": "Label hanya menampilkan Pack bila Coil No. kosong (tabel palet, pesan toleransi Qty Sheet, ringkasan alasan, dan cetak QR). Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Incoming from ROS: kolom Internal Code disembunyikan di halaman view",
+    "problem": "Halaman view Incoming from ROS (contoh ROS-12-26000003) masih menampilkan kolom Internal Code.",
+    "penyebab": "Penyembunyian di modul ROS tidak mencakup view.php milik incoming_from_ros.",
+    "perbaikan": "Kolom Internal Code dihapus dari tabel pada incoming_from_ros/views/view.php. Data tetap tersimpan. Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Incoming from ROS (halaman view): label Pack/Pallet, kolom Isi Pack dan No. Isi disembunyikan",
+    "problem": "Halaman view memakai label Pack Code dan Pack, serta menampilkan kolom Isi Pack dan No. Isi yang tidak diperlukan.",
+    "penyebab": "Permintaan penyesuaian tampilan (user 20 Des 2026).",
+    "perbaikan": "Pada incoming_from_ros/views/view.php: Pack Code dan Pack diganti Pack/Pallet; kolom Isi Pack (tabel Pack dan Gudang Tujuan) dan No. Isi (tabel Data ROS per Pack) dihapus. Form Incoming (form.php) dan cetak belum diubah. Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Incoming from ROS (form input): label Pack/Pallet, kolom Isi Pack dan No. Isi disembunyikan",
+    "problem": "Form Incoming masih memakai label Pack Code / Pack / Pack / No. dan menampilkan kolom Isi Pack serta No. Isi.",
+    "penyebab": "Penyesuaian tampilan halaman view (20 Des 2026) belum diterapkan ke form input.",
+    "perbaikan": "incoming_from_ros/views/form.php: Pack Code, Pack, dan Pack / No. diganti Pack/Pallet; kolom Isi Pack (tabel Pack dan Gudang Tujuan, ringkasan konfirmasi) dan No. Isi (popup Detail) dihapus; label Isi Pack QC NG menjadi Pack/Pallet QC NG. Cetak PL (print_pl.php) belum diubah. Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Stock Finish Good: Total sheet mengikuti Qty Sheet aktual dari Incoming (stock_material/GudangFinishGood)",
+    "problem": "Setelah Incoming ROS (Sheet), Total sheet di Stok Finish Good tampil 56 dan 56, padahal Qty Sheet aktual yang diinput di Incoming adalah 57 dan 55.",
+    "penyebab": "Warehouse_stock_date_model::values() menghitung Total sheet dari totalweight dibagi berat per lembar master (dibulatkan) dan mengabaikan stock_material.qty_sheet yang sudah diisi saat Incoming.",
+    "perbaikan": "Kolom qty_sheet kini ikut dibaca; bila lebih dari 0 dipakai sebagai Total sheet, bila kosong tetap dihitung dari berat seperti sebelumnya. Tidak ada perubahan tabel (kolom qty_sheet sudah ada). Berlaku juga untuk Export Excel halaman ini. Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Report Stock Value: judul kolom Roll diganti Pack/Pallet",
+    "problem": "Kolom Roll pada tab Gudang Raw Material dan Finish Good dinilai tidak sesuai istilah yang dipakai.",
+    "penyebab": "Judul kolom mengikuti mockup awal.",
+    "perbaikan": "Judul kolom menjadi Pack/Pallet (report_stock_value/views/index.php). Satuan di tombol (lot / palet / roll) belum diubah. Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Report Stock Value: Download Excel dua sheet (ringkasan + detail Pack/Pallet)",
+    "problem": "Download Excel hanya berisi satu tabel ringkasan; tidak ada rincian per pack/pallet beserta jumlah lembar.",
+    "penyebab": "Ekspor lama dibuat di browser (HTML .xls) dari tabel yang tampil, jadi hanya satu sheet.",
+    "perbaikan": "Ekspor dipindah ke server: endpoint Report_stock_value::export_excel (PHPExcel, .xlsx) untuk tab Gudang Raw Material, Gudang Finish Good dan History Per Days. Sheet 1 'Stock Value' = ringkasan per material (Pack/Pallet, Jumlah Lembar, Qty, Harga Avg, Total Value, Grand Total). Sheet 2 'Detail Pack-Pallet' = satu baris per pack/pallet (tgl masuk, no. transaksi, pack/pallet, lot, coil, jumlah lembar, berat, panjang, value, Grand Total). Model: method detail_semua(). Tab History Periode masih memakai unduhan lama satu sheet. Tidak ada perubahan tabel. Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Report Stock Value: kolom Coil Count diganti Lot (History Per Days)",
+    "problem": "Kolom Coil Count pada tab History Per Days dan popup History Stok dinilai tidak sesuai istilah.",
+    "penyebab": "Judul kolom mengikuti mockup awal.",
+    "perbaikan": "Judul kolom menjadi Lot pada tabel History Per Days dan popup History Stok (report_stock_value/views/index.php). Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Report Stock Value: Download Excel tab History Periode dua sheet",
+    "problem": "Download Excel tab History Periode hanya satu sheet tanpa rincian pack/pallet.",
+    "penyebab": "Ekspor lama dibuat di browser dari tabel yang tampil.",
+    "perbaikan": "Endpoint baru Report_stock_value::export_periode (.xlsx). Sheet 1 Stock Value Periode = Saldo Awal, Masuk, Keluar, Saldo Akhir, Price Avg per material (plus Pack/Pallet dan Jumlah Lembar). Sheet 2 Detail Pack-Pallet = pack/pallet pembentuk Saldo Akhir dengan kolom Posisi (Saldo Awal atau Masuk Periode), lot, coil, jumlah lembar, berat, value. Keluar tetap 0 (belum ada pencatatan keluar). Tidak ada perubahan tabel. Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Report Stock Value: satuan Roll/Coil diganti Pack/Pallet",
+    "problem": "Tombol jumlah dan judul popup masih memakai istilah lot/palet/roll/coil.",
+    "penyebab": "Judul kolom mengikuti mockup awal.",
+    "perbaikan": "Tombol jumlah kini berbunyi N pack/pallet; judul popup menjadi Detail Pack/Pallet dan Detail Pack/Pallet Transaksi (report_stock_value/views/index.php). Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Report Stock Value: kolom Coil / Lot popup mutasi diganti Pack/Pallet",
+    "problem": "Kolom Coil / Lot pada popup mutasi History Periode berisi jumlah, bukan nomor.",
+    "penyebab": "Judul kolom mengikuti mockup awal.",
+    "perbaikan": "Judul kolom menjadi Pack/Pallet (report_stock_value/views/index.php). Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Incoming from ROS: Print Packing List disamakan (Pack/Pallet, No. Isi dihapus)",
+    "problem": "Print Packing List per Gudang masih memakai label Pack dan kolom No. Isi, berbeda dari form dan view Incoming.",
+    "penyebab": "Print_pl belum ikut disamakan pada perubahan sebelumnya.",
+    "perbaikan": "incoming_from_ros/views/print_pl.php: kolom Pack menjadi Pack/Pallet, ringkasan pack menjadi pack/pallet, kolom No. Isi dihapus (colspan total disesuaikan). Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Receive Invoice Incoming: pilih supplier dengan kotak pencarian",
+    "problem": "Daftar supplier di form Add Receive Invoice Incoming panjang dan sulit dicari.",
+    "penyebab": "Dropdown supplier memakai select biasa tanpa pencarian.",
+    "perbaikan": "purchase_order_payment/views/add_inc_multi.php: dropdown supplier memakai Select2 (kotak pencarian di atas daftar, dropdownParent modal). Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Receive Invoice Incoming: supplier terhapus tidak lagi tampil di daftar",
+    "problem": "Daftar supplier di form Add Receive Invoice Incoming menampilkan nama kembar (CV. OHARA TEKNIK MANDIRI, JASA SLITTING, dll).",
+    "penyebab": "Query master_supplier tanpa filter deleted, sehingga supplier yang sudah dihapus (deleted=1) ikut tampil; datanya tidak kembar di master aktif.",
+    "perbaikan": "Purchase_order_payment::add_inc_multi hanya mengambil supplier deleted NULL atau 0. Data master_supplier tidak diubah. Belum diuji di browser."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Receive Invoice Incoming: nilai material sheet memakai berat aktual",
+    "problem": "Jurnal Receive Invoice (101-AJV2600015) mendebet Unbilled 1.001.280.000, padahal Unbilled saat Incoming (101-AJV2600014) 1.000.000.000.",
+    "penyebab": "calc_incoming_material_value() untuk sheet memakai qty lembar x harga x berat teoretis per lembar master (112 x 8,94 = 1.001,28 kg), sedangkan Incoming memakai berat aktual diterima 1.000 kg.",
+    "perbaikan": "Purchase_order_payment_model::calc_incoming_material_value kini harga x width_recive (berat aktual) untuk coil dan sheet. Data IV-202612-00008 dikoreksi di DB lokal: tr_invoice_po (value_dp, total_pembelian, total_invoice, dpp = 1000000000), acc_jurnal 101-AJV2600015 (debet Unbilled dan kredit AP = 1000000000), acc_javh jml = 1000000000. Query: UPDATE tr_invoice_po SET value_dp=1000000000,total_pembelian=1000000000,total_invoice=1000000000,dpp=1000000000 WHERE id='IV-202612-00008'; UPDATE acc_jurnal SET debet=1000000000 WHERE nomor='101-AJV2600015' AND id=977; UPDATE acc_jurnal SET kredit=1000000000 WHERE nomor='101-AJV2600015' AND id=979; UPDATE acc_javh SET jml=1000000000 WHERE nomor='101-AJV2600015';"
   }
 ];

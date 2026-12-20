@@ -337,7 +337,7 @@ foreach($data_budget as $keys=>$val){
 */
 	?>
 	<script src="<?= base_url('assets/js/number-divider.min.js') ?>"></script>
-	<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+	<script src="<?= base_url('assets/plugins/sweetalert2/sweetalert2.all.min.js') ?>"></script>
 	<script type="text/javascript">
 		var combocoa = "<?= $datacombocoa ?>";
 
@@ -478,13 +478,13 @@ foreach($data_budget as $keys=>$val){
 			if ($stsview == 'view') {
 		?>
 				$(".stsview").addClass("hidden");
-				$("#frm_data :input").prop("disabled", true);
+				$("#frm_data :input").not("button").prop("disabled", true);
 			<?php
 			}
 			if ($stsview == 'approval') {
 			?>
 				$(".stsview").addClass("hidden");
-				$("#frm_data :input").prop("disabled", true);
+				$("#frm_data :input").not("button").prop("disabled", true);
 		<?php
 			}
 		} ?>

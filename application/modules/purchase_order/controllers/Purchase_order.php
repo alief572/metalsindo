@@ -66,7 +66,7 @@ class Purchase_order extends Admin_Controller
 		$this->template->page_icon('fa fa-pencil');
 		$aktif = 'active';
 		$deleted = '0';
-		$supplier = $data = $this->db->query("SELECT a.* FROM master_supplier as a JOIN dt_trans_pr as b on b.suplier = a.id_suplier JOIN tr_purchase_request as c on b.no_pr = c.no_pr JOIN ms_inventory_category3 d ON d.id_category3 = b.idmaterial WHERE c.status = '2' AND d.id_bentuk <> 'B2000002' GROUP BY b.suplier ")->result();
+		$supplier = $data = $this->db->query("SELECT a.* FROM master_supplier as a WHERE (a.deleted IS NULL OR a.deleted = 0) ORDER BY a.name_suplier")->result(); // 20 Des 2026: supplier PO bebas (lokal / import), tidak lagi mengikuti supplier bawaan material di PR
 		$comp	= $this->db->query("select a.*, b.nominal as nominal_harga FROM ms_compotition as a inner join child_history_lme as b on b.id_compotition=a.id_compotition where a.deleted='0' and b.status='0' ")->result();
 		$customers = $this->Pr_model->get_data('master_customers', 'deleted', $deleted);
 		$karyawan = $this->Pr_model->get_data('ms_karyawan', 'deleted', $deleted);
@@ -106,7 +106,7 @@ class Purchase_order extends Admin_Controller
 		$this->template->page_icon('fa fa-pencil');
 		$aktif = 'active';
 		$deleted = '0';
-		$supplier = $data = $this->db->query("SELECT a.* FROM master_supplier as a JOIN dt_trans_pr as b on b.suplier = a.id_suplier JOIN tr_purchase_request as c on b.no_pr = c.no_pr JOIN ms_inventory_category3 d ON d.id_category3 = b.idmaterial WHERE c.status = '2' AND d.id_bentuk = 'B2000002' GROUP BY b.suplier ")->result();
+		$supplier = $data = $this->db->query("SELECT a.* FROM master_supplier as a WHERE (a.deleted IS NULL OR a.deleted = 0) ORDER BY a.name_suplier")->result(); // 20 Des 2026: supplier PO bebas (lokal / import), tidak lagi mengikuti supplier bawaan material di PR
 		$comp	= $this->db->query("select a.*, b.nominal as nominal_harga FROM ms_compotition as a inner join child_history_lme as b on b.id_compotition=a.id_compotition where a.deleted='0' and b.status='0' ")->result();
 		$customers = $this->Pr_model->get_data('master_customers', 'deleted', $deleted);
 		$karyawan = $this->Pr_model->get_data('ms_karyawan', 'deleted', $deleted);
@@ -137,7 +137,7 @@ class Purchase_order extends Admin_Controller
 		$head = $this->db->query("SELECT * FROM tr_purchase_order  WHERE no_po = '$id' ")->result();
 		$comp	= $this->db->query("select a.*, b.nominal as nominal_harga FROM ms_compotition as a inner join child_history_lme as b on b.id_compotition=a.id_compotition where a.deleted='0' and b.status='0' ")->result();
 		$detail = $this->db->query("SELECT * FROM dt_trans_po  WHERE no_po = '$id' ")->result_array();
-		$supplier = $data = $this->db->query("SELECT a.* FROM master_supplier as a JOIN dt_trans_pr as b on b.suplier = a.id_suplier JOIN tr_purchase_request as c on b.no_pr = c.no_pr JOIN ms_inventory_category3 d ON d.id_category3 = b.idmaterial WHERE c.status = '2' AND d.id_bentuk <> 'B2000002' GROUP BY b.suplier ")->result();
+		$supplier = $data = $this->db->query("SELECT a.* FROM master_supplier as a WHERE (a.deleted IS NULL OR a.deleted = 0) ORDER BY a.name_suplier")->result(); // 20 Des 2026: supplier PO bebas (lokal / import), tidak lagi mengikuti supplier bawaan material di PR
 		$customers = $this->Pr_model->get_data('master_customers', 'deleted', $deleted);
 		$karyawan = $this->Pr_model->get_data('ms_karyawan', 'deleted', $deleted);
 		$mata_uang = $this->Pr_model->get_data('mata_uang', 'deleted' . $deleted);
@@ -172,7 +172,7 @@ class Purchase_order extends Admin_Controller
 		$head = $this->db->query("SELECT * FROM tr_purchase_order  WHERE no_po = '$id' ")->result();
 		$comp	= $this->db->query("select a.*, b.nominal as nominal_harga FROM ms_compotition as a inner join child_history_lme as b on b.id_compotition=a.id_compotition where a.deleted='0' and b.status='0' ")->result();
 		$detail = $this->db->query("SELECT * FROM dt_trans_po  WHERE no_po = '$id' ")->result_array();
-		$supplier = $data = $this->db->query("SELECT a.* FROM master_supplier as a JOIN dt_trans_pr as b on b.suplier = a.id_suplier JOIN tr_purchase_request as c on b.no_pr = c.no_pr JOIN ms_inventory_category3 d ON d.id_category3 = b.idmaterial WHERE c.status = '2' AND d.id_bentuk = 'B2000002' GROUP BY b.suplier ")->result();
+		$supplier = $data = $this->db->query("SELECT a.* FROM master_supplier as a WHERE (a.deleted IS NULL OR a.deleted = 0) ORDER BY a.name_suplier")->result(); // 20 Des 2026: supplier PO bebas (lokal / import), tidak lagi mengikuti supplier bawaan material di PR
 		$customers = $this->Pr_model->get_data('master_customers', 'deleted', $deleted);
 		$karyawan = $this->Pr_model->get_data('ms_karyawan', 'deleted', $deleted);
 		$mata_uang = $this->Pr_model->get_data('mata_uang', 'deleted' . $deleted);
@@ -222,7 +222,7 @@ class Purchase_order extends Admin_Controller
 			$tipe_sheet = 0;
 		}
 
-		$supplier = $data = $this->db->query("SELECT a.* FROM master_supplier as a INNER JOIN dt_trans_pr as b on b.suplier = a.id_suplier INNER JOIN tr_purchase_request as c on b.no_pr = c.no_pr WHERE c.status = '2' ")->result();
+		$supplier = $data = $this->db->query("SELECT a.* FROM master_supplier as a WHERE (a.deleted IS NULL OR a.deleted = 0) ORDER BY a.name_suplier")->result(); // 20 Des 2026: supplier PO bebas (lokal / import), tidak lagi mengikuti supplier bawaan material di PR
 		$customers = $this->Pr_model->get_data('master_customers', 'deleted', $deleted);
 		$karyawan = $this->Pr_model->get_data('ms_karyawan', 'deleted', $deleted);
 		$mata_uang = $this->Pr_model->get_data('mata_uang', 'deleted' . $deleted);
@@ -561,9 +561,7 @@ class Purchase_order extends Admin_Controller
 		$start      = max(0, (int) $this->input->post('start'));
 		$id_bentuk = (isset($_POST['id_bentuk'])) ? $this->input->post('id_bentuk') : '';
 		$this->db->where('a.no_pr', $no_pr);
-		if ($id_suplier !== '') {
-			$this->db->where('a.suplier', $id_suplier); // hanya material PR untuk supplier PO ini
-		}
+		// 20 Des 2026: supplier PO bebas, semua material PR boleh dimasukkan (tidak difilter menurut supplier bawaan material)
 		$this->db->select('a.*, m.id_bentuk AS bentuk_material, m.total_weight AS berat_master')
 			->from('dt_trans_pr a')
 			->join('ms_inventory_category3 m', 'm.id_category3 = a.idmaterial', 'left');
@@ -2400,7 +2398,6 @@ $this->db->insert('tr_top_po', [
 												JOIN ms_inventory_category3 d ON d.id_category3 = b.idmaterial
 											WHERE 
 												c.status = '2' 
-												AND b.suplier='" . $id_suplier . "' 
 												AND c.no_pr NOT IN " . $dtImplode . "
 												" . $where_bentuk . "
 											GROUP BY 

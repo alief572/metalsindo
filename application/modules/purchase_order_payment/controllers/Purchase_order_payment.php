@@ -525,6 +525,154 @@ class Purchase_order_payment extends Admin_Controller
     }
 
     // ─────────────────────────────────────────────────────────
+    // Receive Invoice Incoming: form Add, banyak Incoming (20 Des 2026)
+    // ─────────────────────────────────────────────────────────
+
+    /** Form Add (modal): pilih supplier + jenis, isi info invoice, Add Incoming dari banyak PO. */
+    public function add_inc_multi()
+    {
+        $this->template->set('list_supplier', $this->db->where('(deleted IS NULL OR deleted = 0)', null, false)->order_by('name_suplier', 'asc')->get('master_supplier')->result());
+        $this->template->set('due_default', date('Y-m-d'));
+        $this->template->render('add_inc_multi');
+    }
+
+    /** JSON: Incoming yang belum di-invoice untuk satu supplier + jenis (mat / nm), lengkap dengan hitungan dan status DP. */
+    public function inc_candidates()
+    {
+        $src  = $this->input->post('src') === 'mat' ? 'mat' : 'nm';
+        $supp = (string) $this->input->post('id_supplier');
+        if ($supp === '') {
+            echo json_encode(['status' => 0, 'pesan' => 'Pilih supplier dulu.']);
+            return;
+        }
+        $m    = $this->Purchase_order_payment_model;
+        $list = $src === 'mat' ? $m->get_incoming_material_pending($supp) : $m->get_incoming_nm_pending($supp);
+        $out  = [];
+        foreach ($list as $r) {
+            $h = $m->inc_hitung($r['id_incoming'], $src);
+            if (!$h) {
+                continue;
+            }
+            $h['top_hari'] = $this->_top_hari_po($h['po_key'], $src);
+            $h['category'] = $r['category'] ?? '';
+            $out[] = $h;
+        }
+        echo json_encode(['status' => 1, 'data' => $out]);
+    }
+
+    private function _top_hari_po($no_surat, $src)
+    {
+        $tbl = $src === 'mat' ? 'tr_purchase_order' : 'tr_purchase_order_non_material';
+        $row = $this->db->query("SELECT t.tipe_top FROM tr_top_po t JOIN $tbl p ON p.no_po = t.no_po
+                                 WHERE (p.no_po = ? OR p.no_surat = ?) AND t.group_top <> '76' ORDER BY t.id LIMIT 1", [$no_surat, $no_surat])->row_array();
+        return $this->Purchase_order_payment_model->top_hari($row['tipe_top'] ?? 0);
+    }
+
+    /** Simpan satu invoice untuk banyak Incoming. Semua nilai dihitung ulang di server. */
+    private function _save_inc_multi($post, $link_doc)
+    {
+        $m   = $this->Purchase_order_payment_model;
+        $src = ($post['src'] ?? '') === 'mat' ? 'mat' : 'nm';
+        $ids = array_values(array_unique(array_filter((array) ($post['ids'] ?? []), 'strlen')));
+        $err = function ($t) { echo json_encode(['status' => 0, 'pesan' => $t]); };
+        if (!$ids) {
+            return $err('Add minimal satu Incoming.');
+        }
+        $jt = (string) ($post['jatuh_tempo'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $jt)) {
+            return $err('Jatuh Tempo wajib diisi.');
+        }
+        $rows = [];
+        foreach ($ids as $id) {
+            $h = $m->inc_hitung($id, $src);
+            if (!$h) {
+                return $err('Incoming ' . $id . ' tidak ditemukan.');
+            }
+            $pending = $src === 'mat'
+                ? $this->db->where('id_incoming', $id)->group_start()->where('rec_ap', 0)->or_where('rec_ap IS NULL', null, false)->group_end()->count_all_results('tr_incoming')
+                : $this->db->query("SELECT COUNT(*) c FROM tr_invoice_po x WHERE x.tipe='Incoming' AND x.src='nm' AND FIND_IN_SET(?, REPLACE(x.no_po,' ',''))", [$id])->row()->c == 0;
+            if (!$pending) {
+                return $err('Incoming ' . $id . ' sudah di-invoice.');
+            }
+            $rows[] = $h;
+        }
+        $f = $rows[0];
+        $ada_dp = false;
+        $po_set = [];
+        foreach ($rows as $h) {
+            if ($h['id_supplier'] !== $f['id_supplier']) {
+                return $err('Semua Incoming dalam satu invoice harus dari supplier yang sama.');
+            }
+            if ($h['cur'] !== $f['cur']) {
+                return $err('Mata uang Incoming harus sama dalam satu invoice.');
+            }
+            if ($h['imp'] !== $f['imp']) {
+                return $err('Incoming Import dan Lokal tidak boleh digabung dalam satu invoice.');
+            }
+            if ($h['ada_dp'] && !$h['dp_lunas']) {
+                return $err('DP untuk PO ' . $h['dp_belum'] . ' belum lunas. Selesaikan payment DP dulu.');
+            }
+            $ada_dp = $ada_dp || $h['ada_dp'];
+            $po_set[$h['po']] = true;
+        }
+        if ($ada_dp && count($po_set) > 1) {
+            return $err('Ada Incoming dari PO ber-DP: invoice hanya boleh untuk Incoming dari satu PO yang sama.');
+        }
+        $cur  = $f['cur'];
+        $kurs = 1;
+        if ($cur !== 'IDR') {
+            $kurs = (float) str_replace(',', '', $post['kurs'] ?? 0);
+            if ($kurs <= 0) {
+                return $err('Kurs invoice wajib diisi.');
+            }
+        }
+        $net = $dpp = $ppn = $tot = 0;
+        foreach ($rows as $h) {
+            $net += $h['net'];
+            $dpp += $h['dpp'];
+            $ppn += $h['ppn'];
+            $tot += $h['inv'];
+        }
+        $sup = $f['nm_supplier'];
+        $invoice = [
+            'id'                   => $m->generate_id_invoice(),
+            'no_po'                => implode(', ', $ids),
+            'curr'                 => $cur,
+            'invoice_date'         => $post['invoice_date'],
+            'invoice_date_real'    => $post['invoice_date_real'] ?? $post['invoice_date'],
+            'invoice_no'           => $post['nomor_invoice'],
+            'no_faktur_pajak'      => $post['nomor_faktur_pajak'] ?? '',
+            'tanggal_faktur_pajak' => ($post['tanggal_faktur_pajak'] ?? '') ?: null,
+            'value_dp'             => round($net, 2),
+            'total_pembelian'      => round($net, 2),
+            'total_invoice'        => round($tot, 2),
+            'nilai_ppn'            => round($ppn, 2),
+            'nilai_disc'           => 0,
+            'dpp'                  => round($dpp, 2),
+            'ppn_amount'           => round($ppn, 2),
+            'persen_dp'            => 0,
+            'id_top'               => null,
+            'bank'                 => $post['bank'] ?? '',
+            'no_bank'              => $post['no_bank'] ?? '',
+            'nm_acc_bank'          => $post['nm_acc_bank'] ?? '',
+            'kurs'                 => $kurs,
+            'link_doc'             => $link_doc,
+            'notes'                => $post['notes'] ?? '',
+            'id_supplier'          => $f['id_supplier'],
+            'nm_supplier'          => $sup,
+            'tipe'                 => 'Incoming',
+            'src'                  => $src,
+            'status'               => 'open',
+            'jatuh_tempo'          => $jt,
+            'id_request_payment'   => null,
+            'created_by'           => $this->auth->user_id(),
+            'created_date'         => date('Y-m-d H:i:s'),
+        ];
+        $result = $m->save_invoice_with_request($invoice);
+        echo json_encode(['status' => $result['status'] ? 1 : 0, 'pesan' => $result['pesan']]);
+    }
+
+    // ─────────────────────────────────────────────────────────
     // AJAX: view detail invoice
     // ─────────────────────────────────────────────────────────
 
@@ -591,6 +739,10 @@ class Purchase_order_payment extends Admin_Controller
         }
 
         $post       = $this->input->post();
+        if (($post['tipe_req'] ?? '') === 'inc' && !empty($post['ids'])) {
+            $this->_save_inc_multi($post, $link_doc);
+            return;
+        }
         $tipe_req   = $post['tipe_req'];       // 'dp', 'pro', 'inc'
         $src        = $post['src'] ?? 'nm';    // 'nm' atau 'mat'
         $no_surat   = $post['nomor_po'];        // no_surat PO atau id_incoming (inc)

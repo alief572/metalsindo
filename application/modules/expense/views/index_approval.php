@@ -57,7 +57,6 @@ $ENABLE_DELETE  = has_permission('Expense_Approval.Delete');
 
 <script src="<?= base_url('assets/plugins/datatables/jquery.dataTables.min.js') ?>"></script>
 <script src="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.min.js') ?>"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="<?= base_url('assets/js/basic.js') ?>"></script>
 
 <script type="text/javascript">

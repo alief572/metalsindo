@@ -76,6 +76,7 @@ foreach ($coils as $c) {
             <div class="ros-step-b">
                 <dl class="ros-dl">
                     <dt>No. PO</dt><dd><?= $e($ros['no_po']) ?></dd>
+                    <?php if ($lokal) : ?><dt>Surat Jalan Supplier</dt><dd><?= trim((string) ($ros['no_sj_supplier'] ?? '')) !== '' ? $e($ros['no_sj_supplier']) : '-' ?></dd><?php endif; ?>
                     <dt>Supplier</dt><dd><?= $e($ros['nm_supplier']) ?></dd>
                     <dt>No. ROS</dt><dd><a href="<?= base_url('ros/view/' . rawurlencode($ros['id'])) ?>" target="_blank"><?= $e($ros['id']) ?></a></dd>
                     <dt>Receipt Date</dt><dd><?= !empty($ros['tgl_incoming']) ? date('d M Y', strtotime($ros['tgl_incoming'])) : '-' ?></dd>
@@ -89,13 +90,13 @@ foreach ($coils as $c) {
             <div class="ros-step-h">Pack dan Gudang Tujuan</div>
             <div class="ros-step-b table-responsive">
                 <table class="table table-bordered table-condensed">
-                    <thead><tr><th>No</th><th>Pack Code</th><th>Materials</th><th>Nomor Lot</th><th class="num">Isi Pack</th><th>Customer</th><th class="num">Total N.W. (Kg)</th><th class="num">Total G.W. (Kg)</th><?= $adaSheet ? '<th class="num">Qty Sheet</th>' : '' ?><th>Status QC</th><th>Dest. Warehouse</th></tr></thead>
+                    <thead><tr><th>No</th><th>Pack/Pallet</th><th>Materials</th><th>Nomor Lot</th><th>Customer</th><th class="num">Total N.W. (Kg)</th><th class="num">Total G.W. (Kg)</th><?= $adaSheet ? '<th class="num">Qty Sheet</th>' : '' ?><th>Status QC</th><th>Dest. Warehouse</th></tr></thead>
                     <tbody>
                         <?php foreach ($packs as $i => $p) : ?>
                             <tr>
                                 <td><?= $i + 1 ?></td><td><b><?= $e($p['pack']) ?></b></td><td><?= implode('<br>', array_map($e, array_keys($p['mats']))) ?></td>
                                 <td><?= $p['lot'] !== '' ? '<b>' . $e($p['lot']) . '</b>' : '<i>belum diisi</i>' ?></td>
-                                <td class="num"><?= count($p['coils']) ?></td><td><?= $e($p['cust'] ?: '-') ?></td><td class="num"><?= $f($p['nw']) ?></td><td class="num"><?= $f($p['gw']) ?></td>
+                                <td><?= $e($p['cust'] ?: '-') ?></td><td class="num"><?= $f($p['nw']) ?></td><td class="num"><?= $f($p['gw']) ?></td>
                                 <?= $adaSheet ? '<td class="num">' . ($p['sheet'] ? number_format($p['sheet']) : '-') . '</td>' : '' ?>
                                 <td><span class="label label-success">OK <?= count($p['coils']) - $p['ng'] ?></span><?= $p['ng'] ? ' <span class="label label-danger">NG ' . $p['ng'] . '</span>' : '' ?></td>
                                 <td><?= implode(', ', array_map(function ($g) use ($e) { return $g === '' ? '<i>belum dipilih</i>' : $e($g); }, array_keys($p['gudang']))) ?></td>
@@ -110,18 +111,17 @@ foreach ($coils as $c) {
             <div class="ros-step-h">Data ROS (Packing List) per Pack</div>
             <div class="ros-step-b table-responsive">
                 <table class="table table-bordered table-condensed">
-                    <thead><tr><th>Product Name</th><th>Nomor Lot</th><th>Pack</th><th>No. Isi</th><th>Internal Code</th><th class="num">Gross Weight</th><th class="num">Net Weight</th><th class="num">Length</th><th>Status QC</th><th>Dest. Warehouse</th>
-                        <?= $adaSheet ? '<th class="num">Qty DO</th><th class="num">Qty Sheet diterima</th><th>Alasan selisih</th>' : '' ?></tr></thead>
+                    <thead><tr><th>Product Name</th><th>Nomor Lot</th><th>Pack/Pallet</th><th class="num">Gross Weight</th><th class="num">Net Weight</th><th class="num">Length</th><th>Status QC</th><th>Dest. Warehouse</th>
+                        <?= $adaSheet ? ($lokal ? '' : '<th class="num">Qty DO</th>') . '<th class="num">Qty Sheet diterima</th><th>Alasan selisih</th>' : '' ?></tr></thead>
                     <tbody>
                         <?php foreach ($coils as $c) : ?>
                             <tr>
-                                <td><?= $e($c['nm_material']) ?></td><td><?= $e($c['lot_no'] ?: '-') ?></td><td><?= $e($c['pack_no'] ?: '-') ?></td><td><?= $e($c['coil_no']) ?><?= $c['is_baby'] ? ' <small>(baby)</small>' : '' ?></td>
-                                <td><small><?= $e($c['internal_code']) ?></small></td>
+                                <td><?= $e($c['nm_material']) ?></td><td><?= $e($c['lot_no'] ?: '-') ?></td><td><?= $e($c['pack_no'] ?: '-') ?></td>
                                 <td class="num"><?= $f($c['gross_weight']) ?></td><td class="num"><?= $f($c['net_weight']) ?></td><td class="num"><?= $f($c['length_m']) ?></td>
                                 <td><span class="label label-<?= $c['status_qc'] === 'NG' ? 'danger' : 'success' ?>"><?= $e($c['status_qc'] ?: 'OK') ?></span></td>
                                 <td><?= $e($c['nama_gudang'] ?: '-') ?></td>
                                 <?php if ($adaSheet) : ?>
-                                    <td class="num"><?= $c['qty_sheet_do'] ? number_format($c['qty_sheet_do']) : '-' ?></td>
+                                    <?= $lokal ? '' : '<td class="num">' . ($c['qty_sheet_do'] ? number_format($c['qty_sheet_do']) : '-') . '</td>' ?>
                                     <td class="num"><?= $c['sheet'] && $c['qty_sheet'] ? '<b>' . number_format($c['qty_sheet']) . '</b>' : '-' ?></td>
                                     <td><?= $e($c['sheet_note'] ?: '-') ?></td>
                                 <?php endif; ?>

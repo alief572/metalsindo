@@ -146,6 +146,18 @@ $(document).on('click', '.req_inc_app', function () {
     });
 });
 
+/* ── Add Receive Invoice Incoming (banyak Incoming) ── */
+$(document).on('click', '.add_inc_multi', function () {
+    $('#modal_title').text('Add Receive Invoice Incoming');
+    $('#ModalView').html('<div style="padding:20px"><i class="fa fa-spinner fa-spin"></i></div>');
+    $('#dialog-popup').modal('show');
+    $('#frm-data').data('mode', 'new').data('tipe_req', 'inc');
+    $('.save_btn_modal').show();
+    $.post(siteurl + active_controller + 'add_inc_multi', {}, function (html) {
+        $('#ModalView').html(html);
+    });
+});
+
 /* ── View invoice ── */
 $(document).on('click', '.view_invoice', function () {
     var id = $(this).data('id');
@@ -229,6 +241,13 @@ $(document).on('submit', '#frm-data', function (e) {
 
     // Validasi wajib
     var required = ['invoice_date', 'invoice_date_real', 'nomor_invoice', 'nomor_faktur_pajak', 'bank', 'no_bank', 'nm_acc_bank', 'jatuh_tempo'];
+    if ($('[name="imp_flag"]').val() === '1') {   // Import: faktur pajak tidak wajib
+        required = required.filter(function (x) { return x !== 'nomor_faktur_pajak'; });
+    }
+    if ($('#mi_tbl').length && !$('input[name="ids[]"]').length) {
+        Swal.fire('Peringatan', 'Add minimal satu Incoming.', 'warning');
+        return;
+    }
     var missing = [];
     required.forEach(function (n) {
         var v = $('[name="' + n + '"]').val();

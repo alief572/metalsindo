@@ -21,7 +21,7 @@ $pr_terpilih = isset($pr_terpilih) && is_array($pr_terpilih) ? $pr_terpilih : ar
 		var $hid = $('<input type="hidden" name="no_pr">').insertAfter($pick);
 		var $chips = $('<div id="po-pr-chips" style="margin-top:6px"></div>');
 		$pick.parent().append($chips);
-		$pick.parent().append('<small class="text-muted">Bisa lebih dari satu PR dari supplier yang sama.</small>');
+		$pick.parent().append('<small class="text-muted">Bisa lebih dari satu PR. Supplier PO bebas dipilih (lokal / import), tidak harus sama dengan supplier bawaan material.</small>');
 
 		// Baris yang sudah ada (Edit): tandai PR asalnya.
 		$('#data_request tr').each(function() {
@@ -77,7 +77,7 @@ $pr_terpilih = isset($pr_terpilih) && is_array($pr_terpilih) ? $pr_terpilih : ar
 				dataType: 'json',
 				success: function(data) {
 					if (!data.list_mat) {
-						swal('Peringatan', 'PR ' + surat + ' tidak punya material untuk supplier dan bentuk PO ini.', 'warning');
+						swal('Peringatan', 'PR ' + surat + ' tidak punya material untuk bentuk PO ini.', 'warning');
 						$pick.val('0').trigger('chosen:updated');
 						return;
 					}
@@ -112,16 +112,7 @@ $pr_terpilih = isset($pr_terpilih) && is_array($pr_terpilih) ? $pr_terpilih : ar
 			hitungUlang();
 		});
 
-		// Ganti supplier: PR dan baris dari supplier lama dilepas.
-		$(document).on('change', '#id_suplier', function() {
-			if (!prs.length) return;
-			prs = [];
-			$('#data_request tr').filter(function() {
-				return $(this).find('[name^="dt["]').length > 0;
-			}).remove();
-			draw();
-			hitungUlang();
-		});
+		// 20 Des 2026: supplier bebas, mengganti supplier tidak lagi melepas PR / baris yang sudah dipilih.
 
 		// ---- PO Sheet: Qty Sheet <-> Total Weight (berat per lembar dari master) ----
 		function angka(v) {

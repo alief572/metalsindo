@@ -459,4 +459,76 @@ module.exports = [
     "dibuat": "Delivery_order_model::PrintDetailSpk dipakai pada PrintHeader, PrintHeader1, PrintHeaderWord, PrintHeaderHtml, PrintHeaderHtml2.",
     "catatan": "Cetak Slitting tidak diubah. Cetak ulang DO lama juga memakai nama SPK. Data contoh TEST-FAT/TEST-EKV diperbaiki (nama material salah salin)."
   },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "ROS PO Lokal sheet dan Incoming: Surat Jalan Supplier, Pack/Pallet, Qty Sheet diinput di Incoming",
+    "status": "Hanya mockup (specs/ui-mockup/assets/ros.js); modul application BELUM diubah, menunggu user menyatakan sudah oke",
+    "kebutuhan": "Inputan client: (1) Surat Jalan Supplier teks bebas, bisa lebih dari satu, di ROS PO Lokal setelah upload packing list; (2) template packing list tanpa Qty Sheet; (3) kolom Pack diganti Pack/Pallet; (4) Qty Sheet diinput di Incoming.",
+    "keputusan": "Surat Jalan Supplier muncul setelah packing list ada, tampil read-only di View ROS, View Incoming dan form Incoming. Kolom Qty DO dihapus; Qty Sheet diterima dimulai kosong, wajib diisi per palet, kolom Hitungan jadi pembanding, toleransi 1 lembar/1% tetap.",
+    "dibuat": "ros.js: PL_HEAD, parsePL, sjList/drawSJ, step Input Qty Sheet per Palet di Incoming.",
+    "catatan": "Saat diterapkan ke aplikasi: kolom DB surat jalan supplier dan template Excel ros/incoming_from_ros perlu disesuaikan."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "ROS dan Incoming: Surat Jalan Supplier wajib, Qty Sheet di Incoming hanya PO Lokal (revisi e14)",
+    "status": "Hanya mockup (specs/ui-mockup/assets/ros.js); modul application BELUM diubah, menunggu user menyatakan sudah oke",
+    "kebutuhan": "Jawaban user: Surat Jalan Supplier wajib diisi minimal satu; perubahan Qty Sheet hanya untuk PO Lokal.",
+    "keputusan": "PO Lokal: Surat Jalan Supplier wajib (dicek saat Save ROS bila packing list ada, dan saat Close ROS); template tanpa Qty Sheet; Qty Sheet diinput manual di Incoming. Import: template tetap punya kolom Qty Sheet (DO) dan Incoming tetap memakai Qty DO. Kolom Pack/Pallet berlaku untuk semua template.",
+    "dibuat": "ros.js: PL_HEAD (Lokal) dan PL_HEAD_IMP (Import), parsePL membaca Qty Sheet hanya untuk Import, validasi Surat Jalan, sheetIsi dan kolom Qty DO hanya untuk Import.",
+    "catatan": ""
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Receive Invoice (tab Incoming): form Add mengikuti receive_invoice_ap",
+    "status": "Hanya mockup (specs/ui-mockup/assets/proc_fin.js); modul application BELUM diubah, menunggu user menyatakan sudah oke",
+    "kebutuhan": "Inputan client: input Receive Invoice Incoming mengikuti cara di modul receive_invoice_ap > Add (isi informasi invoice, pilih supplier, lalu Add PO dari beberapa incoming). Tampilan boleh disesuaikan.",
+    "keputusan": "Tab Incoming: tombol Add membuka form: Tgl Invoice, Supplier, No. Invoice, Keterangan Pembayaran, No. Faktur Pajak (+ Tgl Faktur Pajak, Invoice Date, Jatuh Tempo, Upload, Bank seperti sebelumnya). Tombol Add PO membuka daftar Incoming belum di-invoice milik supplier itu (pilih banyak, mata uang dan kurs harus sama). Tabel detail: No. Incoming, No. PO, No. SJ Supplier, Tgl Incoming, Supplier, Nominal, Potongan DP, Nilai, Total, hapus. Ringkasan Nilai, DPP, PPn, Total Invoice. Aturan PPN dan potongan DP tidak berubah.",
+    "dibuat": "proc_fin.js: incPanel (daftar Incoming belum di-invoice + form Add); incForm lama (modal centang) dihapus.",
+    "catatan": "Di aplikasi, PPn % dan Nilai PPn pada receive_invoice_ap/add masih input manual; mockup memakai aturan PPN yang sudah diputuskan (12% x DPP, Import tanpa PPN). Perlu konfirmasi bila ingin input manual."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Receive Invoice Incoming Import: contoh kasus dan kurs invoice manual (mockup)",
+    "status": "Hanya mockup (ros.js, seed_po.js, proc_fin.js); modul application BELUM diubah",
+    "kebutuhan": "User minta bahan/contoh untuk Receiving Invoice Incoming PO Import; kurs invoice diinput manual di form.",
+    "keputusan": "Contoh: PO Import P2601062 (PO-MP/26/X/1062, JEIL, USD, DP 30%) dengan ROS-2611-0002 dibuat Incoming Closed (INC-2611-000001, 24 Nov 2026, 2 material x 3000 Kg). Di Receive Invoice Incoming muncul sebagai Incoming Import: nominal USD 93,900, potongan DP proporsional 30% USD 28,170, nilai USD 65,730, tanpa PPN (Import). Form Add punya kolom Kurs invoice (IDR per USD), default kurs PO, bisa diubah; nilai Rupiah invoice mengikuti kurs yang diinput.",
+    "dibuat": "ros.js: ROS-2611-0002 Closed + gudang/lot, seed versi 9. seed_po.js: penerimaan (rcv) P2601062. proc_fin.js: kolom Kurs di form Add untuk valas, mkInvoice memakai kurs itu.",
+    "catatan": "Invoice DP P2601062 belum dibuat di contoh, sehingga muncul peringatan DP belum di-invoice. Stok ROS-2611-0002 kini terbentuk di halaman gudang raw material."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Receive Invoice Incoming: syarat DP lunas dan aturan gabung PO (mockup)",
+    "status": "Hanya mockup (proc_fin.js, ros.js, seed_proc.js, seed_po.js); modul application BELUM diubah",
+    "kebutuhan": "User: PO ber-DP harus menyelesaikan payment DP dulu sebelum Incoming dan Receive Invoice Incoming. Receive Invoice Incoming boleh memilih banyak Incoming dari PO berbeda hanya bila tidak ada DP; bila salah satu PO ber-DP, hanya boleh Incoming dari satu PO yang sama.",
+    "keputusan": "Incoming PO ber-DP hanya muncul di Receive Invoice Incoming bila invoice DP sudah dibuat dan Request Payment-nya sudah dibayar lunas; yang belum lunas ditampilkan sebagai peringatan. Di Add PO, Incoming PO ber-DP tidak bisa dicampur PO lain; PO tanpa DP boleh campur. Incoming dari ROS (Submit) juga ditolak bila DP PO belum lunas.",
+    "dibuat": "proc_fin.js: dpOk, pendDocs(blocked), aturan kandidat Add PO + validasi, hapus peringatan lama. ros.js: cek DP di belumLengkap. Data contoh: P2601062 (Import USD DP 30%) dan P2601004 (Lokal DP 20%) DP-nya dibuat lunas (IV2611005, IV2611006, RP2611013-014, PAYM2611002-003); P2601004 punya dua Incoming (RCV-P2601004-A dan B); P2600997 (DP 30%, request DP ditolak) tetap memblokir Incoming-nya.",
+    "catatan": "Contoh kasus: (1) JEIL P2601062 satu Incoming Import ber-DP; (2) MICS 1004 dua Incoming satu PO ber-DP; (3) MICS 1009/1008/1007 dst beda PO tanpa DP boleh digabung; (4) 0997 diblokir karena DP belum lunas."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "ROS dan Incoming from ROS (PO Lokal): Surat Jalan Supplier, Pack/Pallet, Qty Sheet di Incoming (penerapan mockup)",
+    "status": "Kode selesai (php -l lolos); belum diuji di browser. Migrasi 005 sudah dijalankan di DB lokal",
+    "kebutuhan": "Inputan client: Surat Jalan Supplier (teks bebas, bisa lebih dari satu) di ROS PO Lokal; template packing list PO Lokal tanpa Qty Sheet; kolom Pack jadi Pack/Pallet; Coil Count jadi Coil/Pallet Count; Qty Sheet PO Lokal diinput di Incoming. Surat Jalan wajib minimal satu. DP PO harus lunas sebelum Incoming.",
+    "keputusan": "Surat Jalan disimpan di kolom baru tr_ros.no_sj_supplier (teks dipisah koma, pilihan user; tanda koma dalam isian diganti spasi). Import tidak berubah: template tetap punya Qty Sheet, Incoming tetap memakai Qty DO. Query tabel ada di History Tabel Baru.",
+    "dibuat": "ros/migrations/005_ros_surat_jalan_supplier(.down).sql; Ros.php: download_template, parse_packing_list, save_ros (validasi Surat Jalan), _siapkan_close (cek Surat Jalan Lokal); views add.php (blok Surat Jalan, Pack/Pallet, Coil/Pallet Count, kolom Qty Sheet hanya Import) dan view.php; incoming_from_ros: form.php dan view.php (Surat Jalan, tanpa Qty DO untuk Lokal, Qty Sheet mulai kosong), Incoming_from_ros.php (_proses menolak bila DP belum lunas).",
+    "catatan": "ROS Lokal Draft lama yang belum punya Surat Jalan harus diedit dahulu sebelum Close. ROS yang sudah Closed tidak terpengaruh. Tahap 2 (Receive Invoice Incoming) menunggu diskusi tabel."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Receive Invoice Incoming (purchase_order_payment): form Add dengan banyak Incoming (penerapan mockup)",
+    "status": "Kode selesai (php -l lolos); belum diuji di browser. Migrasi 002 sudah dijalankan di DB lokal",
+    "kebutuhan": "Inputan client: Receive Invoice Incoming memakai form Add (supplier, info invoice, lalu Add Incoming dari banyak PO). PO ber-DP: DP harus lunas dulu; gabung beda PO hanya bila tidak ada DP; satu invoice satu jenis (Material atau Non Material); kurs dan mata uang sama; kurs invoice valas diinput manual; PPn 12% x DPP, Import tanpa PPn.",
+    "keputusan": "Opsi A tanpa tabel detail baru: tr_invoice_po.no_po berisi daftar kode Incoming dipisah koma-spasi, kolom diperlebar menjadi VARCHAR(1000). Query ada di History Tabel Baru. Semua nilai dihitung ulang di server dari Incoming (bukan dari input form).",
+    "dibuat": "purchase_order_payment/migrations/002_invoice_po_no_po_panjang(.down).sql; Model: dp_info, inc_hitung, inc_ids, rec_ap per Incoming saat simpan dan hapus invoice, daftar pending Non Material memakai FIND_IN_SET; Controller: add_inc_multi, inc_candidates, _save_inc_multi (cabang di save_invoice bila ids[] ada); views add_inc_multi.php (baru), list_inc.php (tombol Add Receive Invoice), index_incoming.php (handler dan validasi).",
+    "catatan": "Tombol Receive Invoice per baris (satu Incoming) tetap ada. Incoming ber-DP yang DP-nya belum lunas tampil merah dan tidak bisa dipilih. Jurnal JV011/JV008 dihitung dari total invoice sehingga tidak berubah. Migrasi 002 harus dijalankan di database lain."
+  },
+  {
+    "tanggal": "2026-12-20",
+    "modul": "Report Stock Value (modul baru report_stock_value, menu Warehouse Material > Report Stock Value)",
+    "status": "Kode selesai (php -l, uji SQL pada DB lokal lolos); belum diuji di browser. Menu dan permission sudah ditambahkan di DB lokal",
+    "kebutuhan": "Penerapan mockup report_stock_value.html: nilai persediaan per material untuk Gudang Raw Material dan Gudang Finish Good; tab History Per Days (as of date) dan History Periode (Saldo Awal, Masuk, Keluar, Saldo Akhir); kolom Roll, Qty Stock (Kg), Purchase Price (Avg), Total Value, Grand Total; Detail Roll, History Stok (harga rata-rata bergerak), Download Excel.",
+    "keputusan": "Sumber data stock_material (aktif Y, sisa_spk > 0, gudang 1 Raw dan 3 Finish Good). Qty = sisa_spk x qty, nilai = Qty x costbook (Rp per Kg), Purchase Price (Avg) = Total Value / Qty. Tidak ada tabel baru: hanya baris permissions dan menus. Mutasi hanya transaksi masuk (created_on); kolom Keluar disiapkan bernilai 0 seperti mockup karena stock_material tidak mencatat tanggal keluar. Tabel warehouse_history / warehouse_stock milik modul warehouse2 tidak dipakai (hampir kosong).",
+    "dibuat": "report_stock_value/controllers/Report_stock_value.php, models/Report_stock_value_model.php, views/index.php, migrations/001_menu_report_stock_value(.down).sql. Query permission dan menu ada di History Tabel Baru.",
+    "catatan": "Stok yang costbook-nya 0 (mis. stok lama Raw Material) tampil bernilai 0. History Per Days dan Periode memakai stok yang masih aktif saat ini menurut tanggal masuk; stok yang sudah keluar belum ikut karena tidak ada pencatatan tanggal keluar. Hak akses: permission Report_Stock_Value.View; user non-admin perlu diberi permission ini di manajemen group."
+  },
 ];

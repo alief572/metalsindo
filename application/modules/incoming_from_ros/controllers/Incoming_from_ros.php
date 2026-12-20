@@ -208,6 +208,12 @@ class Incoming_from_ros extends Admin_Controller
             return ['status' => 0, 'msg' => $prep['msg']];
         }
         $lokal = ($ros['tipe_po'] ?? 'Import') === 'Lokal';
+        // DP PO harus lunas (payment DP selesai) sebelum Incoming boleh di-submit
+        $this->load->model('ros/ros_model');
+        $dp = $this->ros_model->dp_status($ros['no_po']);
+        if ($dp['ada_dp'] && !$dp['dibayar']) {
+            return ['status' => 0, 'msg' => 'DP PO ' . $ros['no_po'] . ' belum lunas (' . implode(', ', $dp['belum']) . '). Selesaikan pembayaran DP dahulu sebelum Incoming.'];
+        }
         $pj = $this->fin_jurnal->siapkan($prep['per_mat'], $ros['id'], $ros['no_po'], $lokal);
         if (!$pj['ok']) {
             return ['status' => 0, 'msg' => $pj['message']];

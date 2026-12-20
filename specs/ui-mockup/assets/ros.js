@@ -22,6 +22,7 @@
   }
   var FC = [['cost_bm', 'BM'], ['cost_bm_kite', 'BM Kite'], ['cost_bmt', 'BMT'], ['cost_cukai', 'Excise Duty'], ['cost_ppn', 'PPN'], ['cost_ppnbm', 'PPnBM'], ['cost_pph_import', 'PPH Import']];
   function surat(r) { return (r.pos || []).map(function (n) { return (poOf(n) || {}).surat || n; }).join(', '); }
+  function sjList(r) { return (r.sj || []).filter(function (x) { return String(x).trim(); }); }
   function poOf(no) { return PO.filter(function (p) { return p.no === no; })[0]; }
   /* Tautan material ROS -> Level 4 / HS Code. BM % default dari Master HS Code (baris Umum); bila material belum punya HS Code dipakai nilai cadangan. */
   function idmOf(m) { if (m.idm) return m.idm; var x = ((poOf(m.po) || {}).mat || []).filter(function (a) { return a.id === m.mid; })[0]; return x ? x.idm : ''; }
@@ -64,9 +65,10 @@
     return lines.filter(function (l) { return l.d || l.k; });
   }
   function seed() {
-    var s = {v: 7, seq: {ros: 8, inc: 1}, ros: []}, P = M.seedP || {po: []};
+    var s = {v: 9, seq: {ros: 8, inc: 2}, ros: []}, P = M.seedP || {po: []};
     var a = mkRos('ROS-2611-0001', 'P2600991', 0); a.coils = coils('SP', 1, 2, 1000, 'P2600991-1', 'PK-01').concat(coils('SP', 3, 2, 1000, 'P2600991-2', 'PK-02'));
-    var b = mkRos('ROS-2611-0002', 'P2601062', 1, {status_incoming: 'open', status_payment: 'proses_payment', closed_date: '2026-11-18'}); b.coils = coils('JE', 1, 3, 1000, 'P2601062-1', 'PK-01').concat(coils('JE', 4, 3, 1000, 'P2601062-2', 'PK-02'));
+    /* contoh Import untuk Receive Invoice Incoming: PO P2601062 (JEIL, USD, DP 30%), Incoming sudah Closed */
+    var b = mkRos('ROS-2611-0002', 'P2601062', 1, {status_incoming: 'closed', status_payment: 'proses_payment', tgl_incoming: '2026-11-24', closed_date: '2026-11-18', inc: {kode: 'INC-2611-000001', tgl: '2026-11-24', nilai: 0}}); b.coils = coils('JE', 1, 3, 1000, 'P2601062-1', 'PK-01').concat(coils('JE', 4, 3, 1000, 'P2601062-2', 'PK-02')); b.coils.forEach(function (x) { x.gudang = 1; x.lot = 'LOT-2611-002'; x.qc = 'OK'; });
     var c = mkRos('ROS-2611-0003', 'P2600969', 1, {status_incoming: 'saved', status_payment: 'proses_payment', tgl_incoming: '2026-11-20', closed_date: '2026-11-12'});
     c.coils = coils('SQ', 1, 2, 1000, 'P2600969-1', 'PK-01'); c.coils.forEach(function (x, i) { x.gudang = i ? 2 : 1; });
     var d = mkRos('ROS-2611-0004', 'P2600969', 1, {status_incoming: 'saved', status_payment: 'close', tgl_incoming: '2026-11-22', closed_date: '2026-11-05'});
@@ -75,16 +77,16 @@
     e.coils = coils('OK', 1, 1, 1000, 'P2600969-1', 'PK-01'); e.coils.forEach(function (x) { x.gudang = 1; x.lot = 'LOT-2611-001'; });
     /* contoh PO Lokal: f = Draft (packing list sudah diunggah), g = Closed dan menunggu Incoming */
     var f = mkRos('ROS-2611-0006', 'P2601009', 0); f.coils = coils('LK', 1, 2, 858, 'P2601009-1', 'PK-01');
-    var g = mkRos('ROS-2611-0007', 'P2601004', 1, {status_incoming: 'open', closed_date: '2026-11-25'}); g.coils = coils('LT', 1, 1, 3619, 'P2601004-4', 'PK-01');
-    /* contoh Sheet: PO Lokal, 2 palet, DO supplier mencantumkan jumlah lembar */
-    var h = mkRos('ROS-2611-0008', 'P2601000', 1, {status_incoming: 'open', closed_date: '2026-11-26'}); h.coils = coils('001', 1, 2, 90, 'P2601000-1', 'PK-01'); h.coils.forEach(function (x, i) { x.no = '00' + (i + 1); x.pack = 'PK-0' + (i + 1); x.len = 0; x.sheet_do = i ? 297 : 298; });
+    var g = mkRos('ROS-2611-0007', 'P2601004', 1, {status_incoming: 'open', closed_date: '2026-11-25'}); g.coils = coils('LT', 1, 1, 3619, 'P2601004-4', 'PK-01'); g.sj = ['SJ-3321/XI/2026'];
+    /* contoh Sheet: PO Lokal, 2 palet, 2 Surat Jalan Supplier; Qty Sheet baru diinput saat Incoming */
+    var h = mkRos('ROS-2611-0008', 'P2601000', 1, {status_incoming: 'open', closed_date: '2026-11-26'}); h.coils = coils('001', 1, 2, 90, 'P2601000-1', 'PK-01'); h.coils.forEach(function (x, i) { x.no = '00' + (i + 1); x.pack = 'PK-0' + (i + 1); x.len = 0; }); h.sj = ['SJ-0457/XI/2026', 'SJ-0458/XI/2026'];
     [a, b, c, d, e, f, g, h].forEach(function (r) { setKg(r); calc(r); if (r.status === 1) { r.jv = jvRos(r); r.payments = genPayments(r, r.status_payment === 'close' ? 'lunas' : 'belum_diajukan'); } s.ros.push(r); });
     c.payments.forEach(function (p, i) { if (i < 2) p.status = 'diajukan'; });
-    e.inc.nilai = e.calc.total_inv; s.seq.inc = 1;
+    e.inc.nilai = e.calc.total_inv; b.inc.nilai = b.calc.total_inv; s.seq.inc = 2;
     return s;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
-  function load() { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } initPO(); if (!S || S.v !== 7) { S = seed(); save(); } }
+  function load() { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } initPO(); if (!S || S.v !== 9) { S = seed(); save(); } }
   function reset() { try { localStorage.removeItem(KEY); } catch (e) {} initPO(); S = seed(); save(); }
   function byId(id) { return S.ros.filter(function (r) { return r.id === id; })[0]; }
 
@@ -174,25 +176,25 @@
   function sheetHit(r, c) { var s = sheetSpec(r, c.mid); return s ? c.nw / s.kg : null; }
   function sheetTol(h) { return Math.max(1, Math.round(h) * 0.01); } /* toleransi: 1 lembar atau 1%, mana yang lebih besar */
   function sheetLuar(r, c) { var h = sheetHit(r, c); return h != null && c.sheet > 0 && Math.abs(c.sheet - Math.round(h)) > sheetTol(h); }
-  function sheetIsi(r) { r.coils.forEach(function (c) { var h = sheetHit(r, c); if (h != null && c.sheet == null) c.sheet = c.sheet_do || Math.round(h); }); }
+  function sheetIsi(r) { if (lok(r)) return; r.coils.forEach(function (c) { var h = sheetHit(r, c); if (h != null && c.sheet == null) c.sheet = c.sheet_do || Math.round(h); }); } /* Import: Qty Sheet default dari Qty DO / hitungan; PO Lokal diinput manual */
   function adaSheet(r) { return r.coils.some(function (c) { return sheetSpec(r, c.mid); }); }
   function totSheet(list) { return list.reduce(function (a, c) { return a + (+c.sheet || 0); }, 0); }
 
   /* ---------- Packing List Excel (meniru New_ros::download_template dan parse_packing_list) ---------- */
-  var PL_HEAD = ['COIL NO.', 'Original Name', 'N.W.\n(KGS)', 'G.W.\n(KGS)', 'LENGTH\n(M)', 'BPM', 'Qty\nRoll', 'Pack', 'Qty\nSheet'];
+  var PL_HEAD = ['COIL NO.', 'Original Name', 'N.W.\n(KGS)', 'G.W.\n(KGS)', 'LENGTH\n(M)', 'BPM', 'Qty\nRoll', 'Pack/Pallet'], PL_HEAD_IMP = PL_HEAD.concat(['Qty\nSheet']); /* Qty Sheet di template hanya untuk Import; PO Lokal diinput di Incoming */
   function xlsxOk() { if (w.XLSX) return true; M.swal({title: 'Pustaka Excel belum termuat', text: 'File assets/vendor/xlsx.full.min.js tidak ditemukan.', type: 'error'}); return false; }
   function inisial(nm) { return String(nm).split(/[^A-Za-z]+/).filter(function (x) { return x.length > 2 && !/^(ltd|corp|inc)$/i.test(x); }).map(function (x) { return x[0].toUpperCase(); }).join('').slice(0, 5) || 'SUP'; }
   function stamp() { var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); }; return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()); }
   function templateDialog(r) {
     if (!r.mats.length) return M.swal({title: 'Notice', text: 'Please select a PO first to load material data.', type: 'warning'});
     if (!xlsxOk()) return;
-    var h = '<p class="hint">Tentukan jumlah baris coil per material yang disiapkan di template Excel.</p><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Original Name</th><th class="num" width="110">Coil Count</th></tr></thead><tbody>' +
+    var h = '<p class="hint">Tentukan jumlah baris coil/pallet per material yang disiapkan di template Excel.</p><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Original Name</th><th class="num" width="140">Coil/Pallet Count</th></tr></thead><tbody>' +
       r.mats.map(function (m, i) { return '<tr><td>' + esc(m.erp) + '</td><td><input type="number" id="cc' + i + '" value="1" min="1" max="500" style="width:80px;text-align:center"></td></tr>'; }).join('') + '</tbody></table></div>' +
       '<div class="form-actions"><button class="btn btn-success" id="dltpl">⬇ Download</button> <button class="btn btn-default x">Cancel</button></div>';
-    var b = M.modal('Coil Count per Material', h, {size: 'xl', footer: false}); b.querySelector('.x').onclick = M.close;
+    var b = M.modal('Coil/Pallet Count per Material', h, {size: 'xl', footer: false}); b.querySelector('.x').onclick = M.close;
     b.querySelector('#dltpl').onclick = function () {
-      var aoa = [PL_HEAD.slice()];
-      r.mats.forEach(function (m, i) { var n = Math.max(1, parseInt(document.getElementById('cc' + i).value, 10) || 1); for (var c = 0; c < n; c++) aoa.push(['', m.erp, '', '', '', '', '', '', '']); if (i < r.mats.length - 1) aoa.push([]); });
+      var aoa = [(lok(r) ? PL_HEAD : PL_HEAD_IMP).slice()];
+      r.mats.forEach(function (m, i) { var n = Math.max(1, parseInt(document.getElementById('cc' + i).value, 10) || 1); for (var c = 0; c < n; c++) aoa.push(lok(r) ? ['', m.erp, '', '', '', '', '', ''] : ['', m.erp, '', '', '', '', '', '', '']); if (i < r.mats.length - 1) aoa.push([]); });
       var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [20, 40, 40, 12, 12, 12, 10, 12, 10, 12].map(function (x) { return {wch: x}; }); ws['!rows'] = [{hpt: 30}];
       var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Packing List'); XLSX.writeFile(wb, 'Template_Packing_List_' + stamp() + '.xlsx');
       M.close(); M.toast('Template diunduh: Template_Packing_List_' + stamp() + '.xlsx');
@@ -200,8 +202,10 @@
   }
   function parsePL(buf, inis, existing, lokal) { /* mengembalikan baris coil; qty_roll > 1 menghasilkan mother coil + baby coil. lokal: Coil No. boleh kosong, dibuat otomatis berurutan */
     var wb = XLSX.read(buf, {type: 'array'}), sh = wb.Sheets[wb.SheetNames[0]], rows = XLSX.utils.sheet_to_json(sh, {header: 1, raw: true, defval: ''});
-    var col = {coil: 0, alias: -1, nm: 1, nw: 2, gw: 3, len: 4, bpm: 5, qty: 6, pack: 7, sheet: 8}, start = 1;
-    var judul = {coil: 'coil no', alias: 'alias', nm: 'original name', nw: 'n.w', gw: 'g.w', len: 'length', bpm: 'bpm', qty: 'roll', pack: 'pack', sheet: 'sheet'};
+    var col = {coil: 0, alias: -1, nm: 1, nw: 2, gw: 3, len: 4, bpm: 5, qty: 6, pack: 7}, start = 1;
+    if (!lokal) col.sheet = 8;
+    var judul = {coil: 'coil no', alias: 'alias', nm: 'original name', nw: 'n.w', gw: 'g.w', len: 'length', bpm: 'bpm', qty: 'roll', pack: 'pack'};
+    if (!lokal) judul.sheet = 'sheet';
     for (var i = 0; i < Math.min(rows.length, 10); i++) {
       var hd = rows[i].map(function (v) { return String(v == null ? '' : v).toLowerCase(); }), cari = function (t) { for (var j = 0; j < hd.length; j++) if (hd[j].indexOf(t) > -1) return j; return -1; };
       if (cari('coil no') < 0) continue;
@@ -213,7 +217,7 @@
       if (coil.toLowerCase() === 'total' || coil.toLowerCase().indexOf('error') > -1) continue;
       if (!alias && !nm) continue;
       if (!coil) { if (!lokal || !(num(x[col.nw]) > 0)) continue; coil = pad(++auto, 3); } /* Lokal tanpa Coil No.: nomor urut otomatis; baris tanpa N.W. diabaikan */
-      var nw = num(x[col.nw]), gw = num(x[col.gw]), len = num(x[col.len]), bpm = num(x[col.bpm]), sh = Math.round(num(x[col.sheet])), qr = sh > 0 ? 1 : Math.max(1, parseInt(x[col.qty], 10) || 1), pk = txt(x[col.pack]) !== '' ? parseInt(x[col.pack], 10) : null;
+      var nw = num(x[col.nw]), gw = num(x[col.gw]), len = num(x[col.len]), bpm = num(x[col.bpm]), sh = lokal ? 0 : Math.round(num(x[col.sheet])), qr = sh > 0 ? 1 : Math.max(1, parseInt(x[col.qty], 10) || 1), pk = txt(x[col.pack]) !== '' ? parseInt(x[col.pack], 10) : null;
       var base = {alias: alias, nm: nm, len: len, bpm: bpm, pack_no: pk, sheet_do: sh > 0 ? sh : null};
       var mk = function (o) { var c = {}; Object.keys(base).forEach(function (q) { c[q] = base[q]; }); Object.keys(o).forEach(function (q) { c[q] = o[q]; }); return c; };
       if (qr > 1) {
@@ -304,6 +308,7 @@
     }
     function closePreview(r) {
       css(); calc(r); if (!r.coils.length) return M.swal({title: 'Packing list belum diunggah', text: 'Upload packing list (coil) sebelum Close ROS.', type: 'error'});
+      if (lok(r) && !sjList(r).length) return M.swal({title: 'Surat Jalan Supplier belum diisi', text: 'PO Lokal: edit ROS dan isi minimal satu Surat Jalan Supplier sebelum Close ROS.', type: 'error'});
       var jv = jvRos(r), L = lok(r), kgc = r.coils.reduce(function (a, c) { return a + c.nw; }, 0);
       var h = (L ? sumCards([['PO Value (Rp)', fmt(r.calc.pib_rp)], ['Total Inventory Value (Rp)', fmt(r.calc.total_inv), 'g'], ['Jumlah Coil / Net Kg', r.coils.length + ' / ' + fmt(kgc), 'p']])
           : sumCards([['PIB Value (Rp)', fmt(r.calc.pib_rp)], ['F&C Estimation (Rp)', fmt(r.calc.fc)], ['Total Inventory Value (Rp)', fmt(r.calc.total_inv), 'g'], ['Jumlah Coil / Net Kg', r.coils.length + ' / ' + fmt(kgc), 'p']])) +
@@ -321,7 +326,7 @@
         (L ? sumCards([['PO Value (Rp)', fmt(r.calc.pib_rp)], ['Total Inventory Value (Rp)', fmt(r.calc.total_inv), 'g'], ['Coil / Net Kg', r.coils.length + ' / ' + fmt(kgc), 'p']])
           : sumCards([['PIB Value (Rp)', fmt(r.calc.pib_rp)], ['F&C Estimation (Rp)', fmt(r.calc.fc)], ['Total Inventory Value (Rp)', fmt(r.calc.total_inv), 'g'], ['Coil / Net Kg', r.coils.length + ' / ' + fmt(kgc), 'p']])) +
         '<div class="box primary"><div class="box-header"><h3 class="box-title">View ROS - ' + r.id + '</h3></div><div class="box-body">' +
-        '<div class="ros-two"><div class="ros-step" style="margin:0"><div class="ros-step-h">Informasi ROS</div><div class="ros-step-b"><dl class="dl"><dt>Supplier</dt><dd>' + esc(r.nm_supplier) + ' (' + r.loi + ')</dd><dt>No. PO</dt><dd>' + surat(r).split(', ').map(esc).join('<br>') + '</dd><dt>Status ROS</dt><dd>' + stLabel(r) + '</dd><dt>Status Incoming</dt><dd>' + (r.status === 1 ? incLabel(r) : '-') + '</dd><dt>Status Payment</dt><dd>' + payLabel(r) + '</dd></dl></div></div>' +
+        '<div class="ros-two"><div class="ros-step" style="margin:0"><div class="ros-step-h">Informasi ROS</div><div class="ros-step-b"><dl class="dl"><dt>Supplier</dt><dd>' + esc(r.nm_supplier) + ' (' + r.loi + ')</dd><dt>No. PO</dt><dd>' + surat(r).split(', ').map(esc).join('<br>') + '</dd>' + (L ? '<dt>Surat Jalan Supplier</dt><dd>' + (sjList(r).map(esc).join('<br>') || '-') + '</dd>' : '') + '<dt>Status ROS</dt><dd>' + stLabel(r) + '</dd><dt>Status Incoming</dt><dd>' + (r.status === 1 ? incLabel(r) : '-') + '</dd><dt>Status Payment</dt><dd>' + payLabel(r) + '</dd></dl></div></div>' +
         (L ? '<div class="ros-step" style="margin:0"><div class="ros-step-h">PO Lokal</div><div class="ros-step-b"><div class="note" style="margin:0">ROS Lokal hanya untuk <b>Packing List</b>: tanpa PIB, LS, Insurance, Others, jurnal ROS, dan pembayaran PIB. Nilai inventory = Kg × harga PO (Rp); jurnal saat Submit Incoming memakai <b>JV002</b>.</div></div></div></div>' + step('', 'PO Data & Inventory Value Calculation', '', matTable(r)) : '') +
         (L ? '' : '<div class="ros-step" style="margin:0"><div class="ros-step-h">Dokumen PIB</div><div class="ros-step-b"><dl class="dl"><dt>No. Submission</dt><dd>' + esc(r.no_submission) + '</dd><dt>No. Billing</dt><dd>' + esc(r.no_billing) + ' (' + M.dstr(r.tgl_billing) + ')</dd><dt>Doc PIB</dt><dd><a href="#" onclick="return false">' + esc(r.pib_file) + '</a></dd><dt>PIB Exchange Rate</dt><dd>' + fmt(r.kurs) + '</dd><dt>Net / Gross Kg PIB</dt><dd>' + fmt(r.net_pib) + ' / ' + fmt(r.gross_pib) + '</dd></dl></div></div></div>' +
         step('', 'Biaya (F&C, LS, Insurance, Other)', '', '<div class="tbl-wrap"><table class="tbl" style="max-width:620px"><thead><tr><th>Cost Item</th><th class="num">Cost (Rp)</th></tr></thead><tbody>' + FC.map(function (f) { return [f[1], r.cost[f[0]]]; }).concat([['LS Cost (Cost + PPN - PPH)', r.calc.lsTot], ['Insurance', +r.ins], ['Other Costs', r.calc.oth]]).map(function (x) { return '<tr><td>' + x[0] + '</td><td class="num">' + fmt(x[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>') +
@@ -394,10 +399,19 @@
       function drawOth() { $('#otw').innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>No</th><th>No. Ref</th><th>Description</th><th>Amount (Rp)</th><th>Act</th></tr></thead><tbody>' + r.others.map(function (o, i) { return '<tr><td>' + (i + 1) + '</td><td><input data-o="' + i + '" data-k="ref" value="' + esc(o.ref) + '"></td><td><input data-o="' + i + '" data-k="ket" value="' + esc(o.ket) + '"></td><td><input data-o="' + i + '" data-k="nilai" class="r" value="' + fmt(o.nilai) + '"></td><td><button type="button" class="btn btn-sm btn-danger" data-do="' + i + '">✕</button></td></tr>'; }).join('') + '</tbody><tfoot><tr><td colspan="4"></td><td><button type="button" class="btn btn-sm btn-success" id="ao">＋</button></td></tr></tfoot></table></div>';
         $('#otw').onclick = function (e) { if (e.target.id === 'ao') { r.others.push({ref: '', ket: '', nilai: 0}); drawOth(); draw(); } var d = e.target.closest('[data-do]'); if (d) { r.others.splice(+d.dataset.do, 1); drawOth(); draw(); } };
         $('#otw').oninput = function (e) { var i = e.target.dataset.o; if (i != null) { r.others[i][e.target.dataset.k] = e.target.dataset.k === 'nilai' ? num(e.target.value) : e.target.value; draw(); } }; }
+      /* Surat Jalan Supplier (PO Lokal): teks bebas, boleh lebih dari satu; muncul setelah packing list diunggah */
+      function drawSJ() {
+        var w = $('#sjw'); if (!w) return; if (!r.sj || !r.sj.length) r.sj = [''];
+        w.innerHTML = '<h4 style="margin:6px 0">Surat Jalan Supplier <span class="text-danger">*</span></h4>' + r.sj.map(function (v, i) { return '<div class="fc" style="margin-bottom:6px"><input type="text" class="sji" data-i="' + i + '" value="' + esc(v) + '" placeholder="No. Surat Jalan Supplier" style="max-width:320px"> <button type="button" class="btn btn-sm btn-danger sjd" data-i="' + i + '" title="Hapus"' + (r.sj.length < 2 ? ' disabled' : '') + '>✖</button></div>'; }).join('') +
+          '<button type="button" class="btn btn-sm btn-default" id="sja">+ Tambah Surat Jalan</button><div class="hint"><b>Wajib diisi minimal satu.</b> Ketik nomor surat jalan dari supplier (teks bebas). Satu pengiriman bisa memiliki lebih dari satu surat jalan.</div>';
+        w.querySelectorAll('.sji').forEach(function (x) { x.oninput = function () { r.sj[+x.dataset.i] = x.value; }; });
+        w.querySelectorAll('.sjd').forEach(function (x) { x.onclick = function () { r.sj.splice(+x.dataset.i, 1); drawSJ(); }; });
+        $('#sja').onclick = function () { r.sj.push(''); drawSJ(); };
+      }
       function drawPL() {
-        var n = r.coils.length; $('#plw').innerHTML = '<div class="grid2"><div class="fg"><label>Packing List (.xlsx)</label><div class="fc"><input type="file" id="plf" accept=".xlsx,.xls"> <button type="button" class="btn btn-sm btn-primary" id="up">⬆ Upload</button> <button type="button" class="btn btn-sm btn-default" id="tpl2">⬇ Download Template</button><div class="hint">Pilih PO dahulu. Unduh template, isi per coil (COIL NO., N.W., G.W., LENGTH, BPM, Qty Roll, Pack, Qty Sheet), lalu upload. <b>Material Sheet:</b> 1 baris = 1 palet, kosongkan Qty Roll, isi Qty Sheet sesuai DO supplier (boleh kosong, akan dihitung dari berat saat Incoming). Hasil dibaca dan ditampilkan untuk review sebelum disimpan. Qty Roll &gt; 1 dipecah menjadi baby coil.' + (lok(r) ? ' <b>PO Lokal: COIL NO. boleh dikosongkan</b>, nomor dibuat otomatis berurutan; isi minimal N.W. per roll.' : '') + '</div></div></div></div>' +
-          (n ? '<h4 style="margin:6px 0">Coil Detail per Material — ' + n + ' coil</h4>' + M.stable([{label: 'Original Name', html: function (c) { return esc(matName(r, c.mid)); }}, {label: 'Coil No.', key: 'no'}, {label: 'Internal Code', html: function (c) { return esc(c.kode || ('IC-' + c.no)); }}, {label: 'N.W. (Kg)', cls: 'num', html: function (c) { return fmt(c.nw, 2); }}, {label: 'G.W. (Kg)', cls: 'num', html: function (c) { return fmt(c.gw, 2); }}, {label: 'Length (M)', cls: 'num', html: function (c) { return fmt(c.len); }}, {label: 'BPM', key: 'bpm'}, {label: 'Pack', key: 'pack'}, {label: 'Baby', html: function (c) { return c.baby ? 'Y (' + esc(c.parent) + ')' : 'N'; }}], r.coils) : '<div class="note" style="margin:8px 0 0">Belum ada coil. Unduh template, isi, lalu upload packing list (Excel).</div>');
-        $('#tpl2').onclick = function () { templateDialog(r); };
+        var n = r.coils.length; $('#plw').innerHTML = '<div class="grid2"><div class="fg"><label>Packing List (.xlsx)</label><div class="fc"><input type="file" id="plf" accept=".xlsx,.xls"> <button type="button" class="btn btn-sm btn-primary" id="up">⬆ Upload</button> <button type="button" class="btn btn-sm btn-default" id="tpl2">⬇ Download Template</button><div class="hint">Pilih PO dahulu. Unduh template, isi per coil (COIL NO., N.W., G.W., LENGTH, BPM, Qty Roll, Pack/Pallet' + (lok(r) ? '' : ', Qty Sheet') + '), lalu upload. <b>Material Sheet:</b> 1 baris = 1 palet, kosongkan Qty Roll. ' + (lok(r) ? '<b>PO Lokal: Qty Sheet tidak ada di template</b>, baru diinput saat Incoming.' : 'Isi Qty Sheet sesuai DO supplier (boleh kosong, akan dihitung dari berat saat Incoming).') + ' Hasil dibaca dan ditampilkan untuk review sebelum disimpan. Qty Roll &gt; 1 dipecah menjadi baby coil.' + (lok(r) ? ' <b>PO Lokal: COIL NO. boleh dikosongkan</b>, nomor dibuat otomatis berurutan; isi minimal N.W. per roll.' : '') + '</div></div></div></div>' +
+          (n ? '<h4 style="margin:6px 0">Coil Detail per Material — ' + n + ' coil</h4>' + M.stable([{label: 'Original Name', html: function (c) { return esc(matName(r, c.mid)); }}, {label: 'Coil No.', key: 'no'}, {label: 'Internal Code', html: function (c) { return esc(c.kode || ('IC-' + c.no)); }}, {label: 'N.W. (Kg)', cls: 'num', html: function (c) { return fmt(c.nw, 2); }}, {label: 'G.W. (Kg)', cls: 'num', html: function (c) { return fmt(c.gw, 2); }}, {label: 'Length (M)', cls: 'num', html: function (c) { return fmt(c.len); }}, {label: 'BPM', key: 'bpm'}, {label: 'Pack', key: 'pack'}, {label: 'Baby', html: function (c) { return c.baby ? 'Y (' + esc(c.parent) + ')' : 'N'; }}], r.coils) : '<div class="note" style="margin:8px 0 0">Belum ada coil. Unduh template, isi, lalu upload packing list (Excel).</div>') + (lok(r) && n ? '<div id="sjw" style="margin-top:14px"></div>' : '');
+        $('#tpl2').onclick = function () { templateDialog(r); }; drawSJ();
         $('#up').onclick = function () {
           var fi = $('#plf'); if (!fi.files || !fi.files.length) return M.swal({title: 'Notice', text: 'Please select an Excel packing list file.', type: 'warning'});
           if (!r.mats.length) return M.swal({title: 'Notice', text: 'Please select a PO first before uploading the packing list.', type: 'warning'});
@@ -418,7 +432,7 @@
         var h = '<div class="' + (ok ? 'okbox' : 'warnbox') + '"><b>Total Net Weight Excel:</b> ' + fmt(nwTot, 2) + ' Kg &nbsp; <b>Total Kg Unit PO:</b> ' + fmt(poKg, 2) + ' Kg &nbsp; ' + M.pill(ok ? 'Match' : 'Not Match', ok ? 'ok' : 'off') + '</div>' +
           (ok ? '' : '<div class="note">Total Net Weight Excel harus sama dengan total Kg Unit PO. Perbaiki file lalu upload ulang; <b>Confirm &amp; Save</b> dinonaktifkan selama belum cocok.</div>') +
           '<small>File ' + esc(fname) + ': ' + counted + ' coil terbaca, ' + matched + ' cocok dengan material PO, ' + (counted - matched) + ' tidak cocok.</small>' +
-          M.stable([{label: 'Coil No.', key: 'no'}, {label: 'Original Name', html: function (c) { return esc(c.nm || c.alias || '-'); }}, {label: 'Match Material', html: function (c) { return c._m ? esc(c._m.erp) : '<span style="color:#dd4b39">-</span>'; }}, {label: 'Internal Code', html: function (c) { return '<small>' + esc(c.kode) + '</small>'; }}, {label: 'N.W.', cls: 'num', html: function (c) { return fmt(c.nw, 2); }}, {label: 'G.W.', cls: 'num', html: function (c) { return fmt(c.gw, 2); }}, {label: 'Length', cls: 'num', html: function (c) { return fmt(c.len, 2); }}, {label: 'Pack', html: function (c) { return c.pack_no ? M.pill(c.pack_no, 'info') : '-'; }}, {label: 'Qty Sheet (DO)', cls: 'num', html: function (c) { return c.sheet_do ? fmt(c.sheet_do) : '-'; }}, {label: 'Baby', html: function (c) { return c.baby ? M.pill('baby', 'warn') : '-'; }}, {label: 'Status', html: function (c) { return c._m ? M.pill('Matched', 'ok') : M.pill('Not Match', 'off'); }}], shown) +
+          M.stable([{label: 'Coil No.', key: 'no'}, {label: 'Original Name', html: function (c) { return esc(c.nm || c.alias || '-'); }}, {label: 'Match Material', html: function (c) { return c._m ? esc(c._m.erp) : '<span style="color:#dd4b39">-</span>'; }}, {label: 'Internal Code', html: function (c) { return '<small>' + esc(c.kode) + '</small>'; }}, {label: 'N.W.', cls: 'num', html: function (c) { return fmt(c.nw, 2); }}, {label: 'G.W.', cls: 'num', html: function (c) { return fmt(c.gw, 2); }}, {label: 'Length', cls: 'num', html: function (c) { return fmt(c.len, 2); }}, {label: 'Pack', html: function (c) { return c.pack_no ? M.pill(c.pack_no, 'info') : '-'; }}, {label: 'Baby', html: function (c) { return c.baby ? M.pill('baby', 'warn') : '-'; }}, {label: 'Status', html: function (c) { return c._m ? M.pill('Matched', 'ok') : M.pill('Not Match', 'off'); }}].concat(lok(r) ? [] : [{label: 'Qty Sheet (DO)', cls: 'num', html: function (c) { return c.sheet_do ? fmt(c.sheet_do) : '-'; }}]), shown) +
           '<div class="form-actions"><button class="btn btn-success" id="cf"' + (ok ? '' : ' disabled') + '>✔ Confirm &amp; Save</button> <button class="btn btn-default x">Cancel</button></div>';
         var b = M.modal('Review Packing List Data', h, {size: 'xl', footer: false}); b.querySelector('.x').onclick = M.close;
         b.querySelector('#cf').onclick = function () {
@@ -432,7 +446,8 @@
       f.querySelectorAll('.fcc,.lsf,#kurs,#nw,#gw').forEach(function (i) { M.money.bind(i, draw); }); $('#rc').onclick = function () { draw(); M.toast('Recalculated'); }; $('#tpl').onclick = function () { templateDialog(r); };
       $('#bk').onclick = list;
       f.onsubmit = function (e) { e.preventDefault(); if (!M.validate(f)) return; if (!r.pos.length) return M.swal({title: 'PO belum dipilih', text: 'Pilih PO sesuai packing list (PO ber-DP harus sudah dibayar DP-nya).', type: 'warning'});
-        flow({text: 'Data ROS akan disimpan sebagai Draft.', done: 'ROS data saved successfully.', save: function () { draw(); r.net_pib = num($('#nw').value); r.gross_pib = num($('#gw').value); r.id_supplier = $('#sup').value; r.nm_supplier = poOf(r.pos[0]).nm; r.loi = poOf(r.pos[0]).loi; if (lok(r)) { r.kurs = 1; r.no_submission = ''; } r.no_po = r.pos.join(','); if (!lok(r)) r.no_submission = $('#subm').value;
+        if (lok(r) && r.coils.length && !sjList(r).length) return M.swal({title: 'Surat Jalan Supplier wajib diisi', text: 'PO Lokal: isi minimal satu Surat Jalan Supplier setelah packing list diupload.', type: 'warning'});
+        flow({text: 'Data ROS akan disimpan sebagai Draft.', done: 'ROS data saved successfully.', save: function () { draw(); r.net_pib = num($('#nw').value); r.gross_pib = num($('#gw').value); r.id_supplier = $('#sup').value; r.nm_supplier = poOf(r.pos[0]).nm; r.loi = poOf(r.pos[0]).loi; if (lok(r)) { r.kurs = 1; r.no_submission = ''; } r.no_po = r.pos.join(','); r.sj = (r.sj || []).map(function (x) { return String(x).trim(); }).filter(Boolean); if (!lok(r)) r.no_submission = $('#subm').value;
           if (isNew) { S.seq.ros++; r.id = 'ROS-2611-' + String(S.seq.ros).padStart(4, '0'); S.ros.push(r); } else { S.ros[S.ros.indexOf(byId(r.id))] = r; } }, after: function () { tab = 0; list(); }}); };
     }
     list();
@@ -515,9 +530,9 @@
       var closed = r.status_incoming === 'closed';
       page.innerHTML = flowbar(closed ? 4 : 2, LINKS) + sumCards([['Pack', nPack(r.coils)], ['Total N.W. (Kg)', fmt(kgOf(r), 2)], ['Total G.W. (Kg)', fmt(gwOf(r), 2), 'p'], ['Status QC', qcStat(r.coils), 'g']]) +
         '<div class="box primary"><div class="box-header"><h3 class="box-title">View Incoming - ' + r.id + (closed ? ' (' + esc(r.inc.kode) + ')' : '') + '</h3></div><div class="box-body">' +
-        step('', 'Informasi Penerimaan', '', '<dl class="dl"><dt>No PO</dt><dd>' + esc(surat(r)) + '</dd><dt>Supplier</dt><dd>' + esc(r.nm_supplier) + '</dd><dt>Receipt Date</dt><dd>' + M.dstr(closed ? r.inc.tgl : r.tgl_incoming) + '</dd><dt>Dokumen Incoming</dt><dd>' + esc(r.file_inc || '-') + '</dd><dt>Status</dt><dd>' + incLabel(r) + '</dd></dl>') +
+        step('', 'Informasi Penerimaan', '', '<dl class="dl"><dt>No PO</dt><dd>' + esc(surat(r)) + '</dd>' + (lok(r) ? '<dt>Surat Jalan Supplier</dt><dd>' + (sjList(r).map(esc).join('<br>') || '-') + '</dd>' : '') + '<dt>Supplier</dt><dd>' + esc(r.nm_supplier) + '</dd><dt>Receipt Date</dt><dd>' + M.dstr(closed ? r.inc.tgl : r.tgl_incoming) + '</dd><dt>Dokumen Incoming</dt><dd>' + esc(r.file_inc || '-') + '</dd><dt>Status</dt><dd>' + incLabel(r) + '</dd></dl>') +
         step('', 'Pack dan Gudang Tujuan', '', packTable(r, {edit: false})) +
-        step('', 'Data ROS (Packing List) per Pack', '', M.stable([{label: 'Product Name', html: function (c) { return esc(matName(r, c.mid)); }}, {label: 'Nomor Lot', html: function (c) { return esc(c.lot || '-'); }}, {label: 'Pack', key: 'pack'}, {label: 'No. Isi', key: 'no'}, {label: 'Gross Weight', cls: 'num', html: function (c) { return fmt(c.gw, 2); }}, {label: 'Net Weight', cls: 'num', html: function (c) { return fmt(c.nw, 2); }}, {label: 'Length', cls: 'num', html: function (c) { return fmt(c.len); }}, {label: 'Status QC', html: function (c) { return M.pill(c.qc, c.qc === 'OK' ? 'ok' : 'off'); }}, {label: 'Dest. Warehouse', html: function (c) { return c.gudang ? gd(c.gudang).kd : '-'; }}].concat(adaSheet(r) ? [{label: 'Qty DO', cls: 'num', html: function (c) { return c.sheet_do ? fmt(c.sheet_do) : '-'; }}, {label: 'Qty Sheet diterima', cls: 'num', html: function (c) { return c.sheet ? '<b>' + fmt(c.sheet) + '</b>' : '-'; }}, {label: 'Alasan selisih', html: function (c) { return esc(c.sheet_note || '-'); }}] : []), r.coils)) +
+        step('', 'Data ROS (Packing List) per Pack', '', M.stable([{label: 'Product Name', html: function (c) { return esc(matName(r, c.mid)); }}, {label: 'Nomor Lot', html: function (c) { return esc(c.lot || '-'); }}, {label: 'Pack', key: 'pack'}, {label: 'No. Isi', key: 'no'}, {label: 'Gross Weight', cls: 'num', html: function (c) { return fmt(c.gw, 2); }}, {label: 'Net Weight', cls: 'num', html: function (c) { return fmt(c.nw, 2); }}, {label: 'Length', cls: 'num', html: function (c) { return fmt(c.len); }}, {label: 'Status QC', html: function (c) { return M.pill(c.qc, c.qc === 'OK' ? 'ok' : 'off'); }}, {label: 'Dest. Warehouse', html: function (c) { return c.gudang ? gd(c.gudang).kd : '-'; }}].concat(adaSheet(r) ? [{label: 'Qty Sheet diterima', cls: 'num', html: function (c) { return c.sheet ? '<b>' + fmt(c.sheet) + '</b>' : '-'; }}, {label: 'Alasan selisih', html: function (c) { return esc(c.sheet_note || '-'); }}] : []), r.coils)) +
         (closed ? accBlock(r) : '') +
         '<div class="ros-bar"><button class="btn btn-default" id="bk">← Back</button> <button class="btn btn-info" id="qr">Print QR Label</button> <button class="btn btn-info" id="pl">Print PL by Warehouse</button></div></div></div>';
       $('#bk').onclick = list; $('#qr').onclick = function () { qrModal(r); }; $('#pl').onclick = function () { plModal(r); };
@@ -526,6 +541,7 @@
     /* Pemeriksaan wajib sebelum Submit */
     function belumLengkap(r) {
       if (!r.tgl_incoming) return 'Receipt Date wajib diisi.';
+      var dpb = (r.pos || []).filter(function (n) { var p = poOf(n); return p && p.dp > 0 && !dpPaid(n); }); if (dpb.length) return 'DP PO ' + dpb.map(function (n) { return surat({pos: [n]}); }).join(', ') + ' belum lunas. Selesaikan pembayaran DP dahulu sebelum Incoming.';
       if (r.coils.some(function (c) { return !c.gudang; })) return 'Semua pack harus dipilih gudang tujuannya.';
       if (r.coils.some(function (c) { return sheetSpec(r, c.mid) && !(c.sheet > 0); })) return 'Qty Sheet diterima wajib diisi untuk semua palet.';
       var tanpa = r.coils.filter(function (c) { return sheetLuar(r, c) && !(c.sheet_note || '').trim(); });
@@ -569,9 +585,9 @@
       var r = JSON.parse(JSON.stringify(src)), editDraft = r.status_incoming === 'saved'; sheetIsi(r);
       current = function () {}; /* jangan gambar ulang form (isian belum tersimpan) saat hak akses diubah */
       page.innerHTML = flowbar(editDraft ? 2 : 1, LINKS) + '<div class="box primary"><div class="box-header"><h3 class="box-title">' + (editDraft ? 'Edit Draft Incoming' : 'Incoming Based on ROS') + ' - ' + r.id + '</h3></div><div class="box-body"><form id="fi" class="ros-form" novalidate><div class="ros-sum" id="isum"></div>' +
-        step('', 'Informasi ROS', 'packing list otomatis tertarik dari ROS', '<div class="grid2">' + M.fg('Supplier', '<input readonly value="' + esc(r.nm_supplier) + '">') + M.fg('No. PO', '<input readonly value="' + esc(surat(r)) + '">') + M.fg('No. ROS', '<input readonly value="' + esc(r.id) + '">', 'ROS Closed ' + M.dstr(r.closed_date)) + M.fg('Receipt Date <span class="text-danger">*</span>', '<input type="date" id="tgl" required value="' + (r.tgl_incoming || today()) + '">') + M.fg('Upload Document', '<input type="file" id="fl">', r.file_inc ? 'Tersimpan: ' + esc(r.file_inc) : 'Opsional: surat jalan / foto penerimaan') + '</div>') +
+        step('', 'Informasi ROS', 'packing list otomatis tertarik dari ROS', '<div class="grid2">' + M.fg('Supplier', '<input readonly value="' + esc(r.nm_supplier) + '">') + M.fg('No. PO', '<input readonly value="' + esc(surat(r)) + '">') + M.fg('No. ROS', '<input readonly value="' + esc(r.id) + '">', 'ROS Closed ' + M.dstr(r.closed_date)) + (lok(r) ? M.fg('Surat Jalan Supplier', '<input readonly value="' + esc(sjList(r).join(', ') || '-') + '">', 'diisi di ROS') : '') + M.fg('Receipt Date <span class="text-danger">*</span>', '<input type="date" id="tgl" required value="' + (r.tgl_incoming || today()) + '">') + M.fg('Upload Document', '<input type="file" id="fl">', r.file_inc ? 'Tersimpan: ' + esc(r.file_inc) : 'Opsional: surat jalan / foto penerimaan') + '</div>') +
         step(1, 'Gudang Tujuan dan Nomor Lot per Pack', 'keduanya wajib diisi sebelum Submit', '<div id="body"></div>') +
-        (adaSheet(r) ? step(2, 'Konversi Qty Sheet per Palet', 'lembar tertumpuk dalam palet, tidak dihitung fisik', '<div id="sht"></div>') : '') +
+        (adaSheet(r) ? step(2, lok(r) ? 'Input Qty Sheet per Palet' : 'Konversi Qty Sheet per Palet', lok(r) ? 'diisi saat Incoming (tidak ada di template packing list)' : 'lembar tertumpuk dalam palet, tidak dihitung fisik', '<div id="sht"></div>') : '') +
         '<div class="ros-bar"><button class="btn btn-default" type="button" id="bk">← Back</button> <button class="btn btn-primary" type="button" id="sd">💾 Save Draft</button> <button class="btn btn-success" type="button" id="ss">✔ Submit</button></div></form></div></div>';
       function isum() { var g = nPack(r.coils.filter(function (c) { return c.gudang; })), m = perPack(r), l = m.filter(function (x) { return x.lot; }).length, ng = r.coils.filter(function (c) { return c.qc === 'NG'; }).length; $('#isum').innerHTML = [['Pack', m.length, ''], ['Total N.W. (Kg)', fmt(kgOf(r), 2), 'p'], ['Gudang terisi', g + ' / ' + m.length + ' pack', g === m.length ? 'g' : 'y'], ['Nomor Lot terisi', l + ' / ' + m.length + ' pack', l === m.length ? 'g' : 'y'], ['Isi Pack QC NG', ng, ng ? 'y' : '']].concat(adaSheet(r) ? [['Total Lembar (Sheet)', fmt(totSheet(r.coils)), 'g']] : []).map(function (x) { return '<div class="' + x[2] + '"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>'; }).join(''); }
       function dbody() {
@@ -587,12 +603,13 @@
       function sheetTable() {
         var list = r.coils.filter(function (c) { return sheetSpec(r, c.mid); });
         $('#sht').innerHTML = M.stable([{label: 'Pack / No.', html: function (c) { return '<span class="nw">' + esc(c.pack) + ' / ' + esc(c.no) + '</span>'; }}, {label: 'Material', html: function (c) { var p = sheetSpec(r, c.mid); return esc(matName(r, c.mid)) + '<br><small>' + p.th + ' x ' + p.w + ' x ' + p.l + ' mm, density ' + p.dens + '</small>'; }}, {label: 'N.W. (Kg)', cls: 'num', html: function (c) { return fmt(c.nw, 2); }}, {label: 'Kg / lembar', cls: 'num', html: function (c) { return fmt(sheetSpec(r, c.mid).kg, 4); }}, {label: 'Hitungan', cls: 'num', html: function (c) { var h = sheetHit(r, c); return '<b>' + fmt(Math.round(h)) + '</b><br><small>' + fmt(h, 2) + '</small>'; }},
-          {label: 'Qty DO', html: function (c) { return '<input type="number" min="0" step="1" class="shdo" data-i="' + r.coils.indexOf(c) + '" value="' + (c.sheet_do || '') + '" style="width:90px;text-align:right">'; }}, {label: 'Qty Sheet diterima *', html: function (c) { return '<input type="number" min="0" step="1" class="shqt" data-i="' + r.coils.indexOf(c) + '" value="' + (c.sheet || '') + '" style="width:100px;text-align:right">'; }},
-          {label: 'Cek', html: function (c) { return '<span class="shck" data-i="' + r.coils.indexOf(c) + '">' + tanda(c) + '</span><br><input type="text" class="shnt" data-i="' + r.coils.indexOf(c) + '" value="' + esc(c.sheet_note || '') + '" placeholder="Alasan selisih (wajib)" style="width:190px;margin-top:4px' + (sheetLuar(r, c) ? '' : ';display:none') + '">'; }}], list) +
-          '<div class="note" style="margin:10px 0 0"><b>Kg per lembar</b> = tebal x lebar x panjang x density / 1.000.000. Hasil hitung dibulatkan ke bilangan <b>terdekat</b>. Qty diterima mengikuti <b>Qty DO</b> supplier bila ada. Toleransi terhadap hitungan: 1 lembar atau 1% (mana yang lebih besar). Nilai persediaan, jurnal, dan qty PO tetap memakai <b>Kg</b>.</div>';
+          {label: 'Qty DO', dropLok: 1, html: function (c) { return '<input type="number" min="0" step="1" class="shdo" data-i="' + r.coils.indexOf(c) + '" value="' + (c.sheet_do || '') + '" style="width:90px;text-align:right">'; }},
+          {label: 'Qty Sheet diterima *', html: function (c) { return '<input type="number" min="0" step="1" class="shqt" data-i="' + r.coils.indexOf(c) + '" value="' + (c.sheet || '') + '" style="width:100px;text-align:right">'; }},
+          {label: 'Cek', html: function (c) { return '<span class="shck" data-i="' + r.coils.indexOf(c) + '">' + tanda(c) + '</span><br><input type="text" class="shnt" data-i="' + r.coils.indexOf(c) + '" value="' + esc(c.sheet_note || '') + '" placeholder="Alasan selisih (wajib)" style="width:190px;margin-top:4px' + (sheetLuar(r, c) ? '' : ';display:none') + '">'; }}].filter(function (k) { return !(k.dropLok && lok(r)); }), list) +
+          '<div class="note" style="margin:10px 0 0"><b>Kg per lembar</b> = tebal x lebar x panjang x density / 1.000.000. Hasil hitung dibulatkan ke bilangan <b>terdekat</b>. ' + (lok(r) ? '<b>Qty Sheet diisi manual</b> per palet (lihat Surat Jalan Supplier / hitung fisik); kolom Hitungan hanya pembanding.' : 'Qty diterima mengikuti <b>Qty DO</b> supplier bila ada.') + ' Toleransi terhadap hitungan: 1 lembar atau 1% (mana yang lebih besar). Nilai persediaan, jurnal, dan qty PO tetap memakai <b>Kg</b>.</div>';
         function segar(i) { var c = r.coils[i]; $('#sht').querySelector('.shck[data-i="' + i + '"]').innerHTML = tanda(c); $('#sht').querySelector('.shnt[data-i="' + i + '"]').style.display = sheetLuar(r, c) ? '' : 'none'; isum(); }
         function bulat(v) { var n = Math.round(+v); return n > 0 ? n : 0; }
-        $('#sht').querySelectorAll('.shdo').forEach(function (x) { x.oninput = function () { var i = +x.dataset.i, c = r.coils[i]; c.sheet_do = bulat(x.value) || null; c.sheet = c.sheet_do || Math.round(sheetHit(r, c)); $('#sht').querySelector('.shqt[data-i="' + i + '"]').value = c.sheet; segar(i); }; });
+        if (!lok(r)) $('#sht').querySelectorAll('.shdo').forEach(function (x) { x.oninput = function () { var i = +x.dataset.i, c = r.coils[i]; c.sheet_do = bulat(x.value) || null; c.sheet = c.sheet_do || Math.round(sheetHit(r, c)); $('#sht').querySelector('.shqt[data-i="' + i + '"]').value = c.sheet; segar(i); }; });
         $('#sht').querySelectorAll('.shqt').forEach(function (x) { x.oninput = function () { r.coils[+x.dataset.i].sheet = bulat(x.value); segar(+x.dataset.i); }; });
         $('#sht').querySelectorAll('.shnt').forEach(function (x) { x.oninput = function () { r.coils[+x.dataset.i].sheet_note = x.value; }; });
       }

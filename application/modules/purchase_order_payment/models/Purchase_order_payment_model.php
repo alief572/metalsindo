@@ -396,9 +396,10 @@ class Purchase_order_payment_model extends CI_Model
             LEFT JOIN tr_purchase_order_non_material po ON po.no_surat = a.no_ipp
             LEFT JOIN master_supplier b ON b.id_suplier = po.id_suplier
             WHERE a.category IN ('incoming non rutin', 'incoming asset')
-            AND a.kode_trans NOT IN (
-                SELECT no_po FROM tr_invoice_po
-                WHERE tipe = 'Incoming' AND src = 'nm' AND no_po IS NOT NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM tr_invoice_po x
+                WHERE x.tipe = 'Incoming' AND x.src = 'nm' AND x.no_po IS NOT NULL
+                  AND FIND_IN_SET(a.kode_trans, REPLACE(x.no_po, ' ', ''))
             )
             $where_supp
             ORDER BY a.tanggal DESC
@@ -408,18 +409,13 @@ class Purchase_order_payment_model extends CI_Model
 
     /**
      * Hitung nilai incoming material (tr_incoming) untuk satu id_incoming.
-     * Coil: hargasatuan x width_recive. Sheet (id_bentuk=B2000002): qty_sheet x hargasatuan x total_weight.
+     * Coil dan Sheet: hargasatuan x width_recive (berat aktual yang diterima, sama dengan dasar jurnal Incoming).
      */
     public function calc_incoming_material_value($id_incoming)
     {
         $sql = "
             SELECT
-                SUM(
-                    CASE WHEN mic.id_bentuk = 'B2000002'
-                        THEN b.qty_sheet * a.hargasatuan * mic.total_weight
-                        ELSE a.hargasatuan * b.width_recive
-                    END
-                ) AS nilai
+                SUM(a.hargasatuan * b.width_recive) AS nilai
             FROM dt_trans_po a
             JOIN dt_incoming b
                 ON b.id_dt_po = a.id_dt_po AND b.id_material = a.idmaterial
@@ -665,11 +661,13 @@ class Purchase_order_payment_model extends CI_Model
         if (isset($invoice['tipe']) && $invoice['tipe'] === 'Incoming'
             && isset($invoice['src']) && $invoice['src'] === 'mat'
             && !empty($invoice['no_po'])) {
-            // no_po di invoice Incoming Material = id_incoming
-            $this->db->update('tr_incoming', [
-                'rec_ap'             => 1,
-                'no_invoice_rec_ap'  => $invoice['invoice_no'],
-            ], ['id_incoming' => $invoice['no_po']]);
+            // no_po di invoice Incoming Material = id_incoming (boleh banyak, dipisah koma)
+            foreach (self::inc_ids($invoice['no_po']) as $id_inc) {
+                $this->db->update('tr_incoming', [
+                    'rec_ap'             => 1,
+                    'no_invoice_rec_ap'  => $invoice['invoice_no'],
+                ], ['id_incoming' => $id_inc]);
+            }
         }
 
         // 5. Receive Invoice DP: jurnal otomatis JV009 (acc_javh/acc_jurnal MyISAM, ditulis terakhir)
@@ -689,7 +687,8 @@ class Purchase_order_payment_model extends CI_Model
         // 6. Receive Invoice Incoming: jurnal otomatis JV011 (IDR) / JV008 (USD)
         if (isset($invoice['tipe']) && $invoice['tipe'] === 'Incoming') {
             $this->load->model('Purchase_order_payment/Jurnal_model');
-            $kurs_po = $this->get_po_kurs_incoming($invoice['no_po'], $invoice['src'] ?? 'nm')['kurs'];
+            $ids_inc = self::inc_ids($invoice['no_po']);
+            $kurs_po = $this->get_po_kurs_incoming($ids_inc ? $ids_inc[0] : $invoice['no_po'], $invoice['src'] ?? 'nm')['kurs'];
             $jv = $this->Jurnal_model->proses_jv_receive_incoming($invoice, $this->auth->user_name(), $kurs_po);
             if (!$jv['ok']) {
                 $this->db->trans_rollback();
@@ -769,7 +768,9 @@ class Purchase_order_payment_model extends CI_Model
 
         // Kembalikan flag incoming material
         if ($inv['tipe'] === 'Incoming' && $inv['src'] === 'mat' && !empty($inv['no_po'])) {
-            $this->db->update('tr_incoming', ['rec_ap' => 0, 'no_invoice_rec_ap' => null], ['id_incoming' => $inv['no_po']]);
+            foreach (self::inc_ids($inv['no_po']) as $id_inc) {
+                $this->db->update('tr_incoming', ['rec_ap' => 0, 'no_invoice_rec_ap' => null], ['id_incoming' => $id_inc]);
+            }
         }
 
         $this->db->delete('tr_invoice_po', ['id' => $id]);
@@ -798,5 +799,109 @@ class Purchase_order_payment_model extends CI_Model
         $angkaUrut = $this->db->query($srcMtr)->row_array();
         $urutan    = (int) substr($angkaUrut['maxP'], 0, 5) + $nomor;
         return sprintf('%05d', $urutan) . '-AJV-' . int_to_roman(date('m')) . '-' . date('y');
+    }
+
+    // ─────────────────────────────────────────────
+    // RECEIVE INVOICE INCOMING: banyak Incoming dalam satu invoice (penerapan mockup 20 Des 2026)
+    // tr_invoice_po.no_po = daftar kode Incoming dipisah ", " (kebiasaan lama, dibaca juga oleh Request Payment).
+    // ─────────────────────────────────────────────
+
+    /** Status DP satu PO (no_surat): ada term DP, persen DP, dan apakah semua invoice DP sudah lunas (status paid). */
+    public function dp_info($no_surat, $src)
+    {
+        $res = ['ada_dp' => false, 'persen' => 0.0, 'lunas' => true, 'belum' => []];
+        $tbl = $src === 'mat' ? 'tr_purchase_order' : 'tr_purchase_order_non_material';
+        $po  = $this->db->get_where($tbl, ['no_surat' => $no_surat])->row_array();
+        if (!$po) {
+            return $res;
+        }
+        $tops = $this->db->order_by('id', 'asc')->get_where('tr_top_po', ['no_po' => $po['no_po'], 'group_top' => '76'])->result_array();
+        foreach ($tops as $i => $top) {
+            $res['ada_dp']  = true;
+            $res['persen'] += (float) $top['progress'];
+            $inv = $this->db->select('id')->get_where('tr_invoice_po', ['id_top' => $top['id'], 'tipe' => 'DP', 'status' => 'paid'])->row_array();
+            if (!$inv) {
+                $res['lunas'] = false;
+                $res['belum'][] = 'DP ' . ($i + 1) . ' (' . number_format((float) $top['progress'], 2) . '%)';
+            }
+        }
+        return $res;
+    }
+
+    /**
+     * Hitung satu Incoming untuk invoice: nilai, potongan DP proporsional, nilai bersih, DPP, PPn, nilai invoice.
+     * Aturan sama dengan form lama: PPn = 12% x DPP (DPP = nilai x 11/12); PO Import tanpa PPn.
+     * @return array|null null bila Incoming tidak ditemukan
+     */
+    public function inc_hitung($id, $src)
+    {
+        if ($src === 'mat') {
+            $inc = $this->db->get_where('tr_incoming', ['id_incoming' => $id])->row_array();
+            if (!$inc) {
+                return null;
+            }
+            $nilai  = (float) $this->calc_incoming_material_value($id);
+            $surat  = $this->get_no_po_by_incoming($id);
+            $pos    = array_values(array_filter(array_map('trim', explode(',', (string) $surat))));
+            $id_sup = (string) $inc['id_suplier'];
+            $tgl    = $inc['tanggal'];
+            $sj     = (string) ($inc['sj_supplier'] ?? '');
+            $ros    = $this->ros_by_incoming($id);
+            $imp    = $ros || $this->incoming_po_import($id);
+        } else {
+            $inc = $this->db->where('kode_trans', $id)->where_in('category', ['incoming non rutin', 'incoming asset'])
+                ->get('warehouse_adjustment')->row_array();
+            if (!$inc) {
+                return null;
+            }
+            $po     = $this->db->get_where('tr_purchase_order_non_material', ['no_surat' => $inc['no_ipp']])->row_array();
+            $nilai  = (float) ($this->db->query(
+                "SELECT COALESCE(SUM(b.hargasatuan * COALESCE(a.check_qty_oke, a.qty_oke, 0)),0) AS nilai
+                 FROM warehouse_adjustment_detail a LEFT JOIN dt_trans_po_non_material b ON b.id = a.id_po_detail
+                 WHERE a.kode_trans = ?", [$id])->row_array()['nilai'] ?? 0);
+            $pos    = $po ? [$po['no_surat']] : [];
+            $id_sup = (string) ($po['id_suplier'] ?? '');
+            $tgl    = $inc['tanggal'];
+            $sj     = (string) ($inc['no_ipp'] ?? '');
+            $imp    = false;
+        }
+
+        // DP: persen dari term DP PO; "lunas" bila semua invoice DP berstatus paid
+        $ada_dp = false;
+        $persen = 0.0;
+        $lunas  = true;
+        $belum  = [];
+        foreach ($pos as $p) {
+            $d = $this->dp_info($p, $src);
+            if ($d['ada_dp']) {
+                $ada_dp = true;
+                $persen = max($persen, $d['persen']);
+                if (!$d['lunas']) {
+                    $lunas = false;
+                    $belum[] = $p . ': ' . implode(', ', $d['belum']);
+                }
+            }
+        }
+        $pot  = round($nilai * $persen / 100, 2);
+        $net  = round($nilai - $pot, 2);
+        $dpp  = $imp ? $net : round($net * 11 / 12, 2);
+        $ppn  = $imp ? 0.0 : round($dpp * 0.12, 2);
+        $inv  = round($net + $ppn, 2);
+        $k    = $this->get_po_kurs_incoming($id, $src);
+        $sup  = $this->db->select('name_suplier')->get_where('master_supplier', ['id_suplier' => $id_sup])->row_array();
+
+        return [
+            'id' => $id, 'src' => $src, 'tgl' => $tgl, 'sj' => $sj, 'po' => implode(', ', $pos), 'po_key' => $pos ? $pos[0] : '',
+            'id_supplier' => $id_sup, 'nm_supplier' => $sup['name_suplier'] ?? '', 'imp' => (bool) $imp, 'ros' => $src === 'mat' && !empty($ros) ? $ros['id'] : '',
+            'ada_dp' => $ada_dp, 'persen_dp' => $persen, 'dp_lunas' => $lunas, 'dp_belum' => implode('; ', $belum),
+            'nilai' => $nilai, 'pot_dp' => $pot, 'net' => $net, 'dpp' => $dpp, 'ppn' => $ppn, 'inv' => $inv,
+            'cur' => strtoupper($k['curr'] ?: 'IDR'), 'kurs_po' => (float) $k['kurs'],
+        ];
+    }
+
+    /** Kode Incoming di dalam kolom no_po sebuah invoice. */
+    public static function inc_ids($no_po)
+    {
+        return array_values(array_filter(array_map('trim', explode(',', (string) $no_po)), 'strlen'));
     }
 }
