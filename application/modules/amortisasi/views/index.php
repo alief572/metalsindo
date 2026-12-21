@@ -54,6 +54,12 @@ $ENABLE_VIEW   = has_permission('Amortisasi.View');
                 <button type="button" class="btn btn-success btn-sm" id="btn-tambah">
                     <i class="fa fa-plus"></i> Tambah Kontrak
                 </button>
+                <a href="<?= site_url('amortisasi/download_template') ?>" class="btn btn-default btn-sm">
+                    <i class="fa fa-download"></i> Download Template
+                </a>
+                <button type="button" class="btn btn-warning btn-sm" id="btn-upload">
+                    <i class="fa fa-upload"></i> Upload Excel
+                </button>
             <?php endif; ?>
             <?php if ($ENABLE_MANAGE) : ?>
                 <button type="button" class="btn btn-primary btn-sm" id="btn-posting-bulanan">
@@ -147,6 +153,44 @@ $ENABLE_VIEW   = has_permission('Amortisasi.View');
                     <tbody></tbody>
                 </table>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== MODAL UPLOAD EXCEL ===== -->
+<div class="modal fade" id="ModalUpload" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="form-upload" enctype="multipart/form-data" autocomplete="off">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                    <h4 class="modal-title"><i class="fa fa-upload"></i> Upload Bulk Amortisasi</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>File Excel (.xls / .xlsx) <span class="text-red">*</span></label>
+                        <input type="file" name="excel_file" id="excel_file" class="form-control" accept=".xls,.xlsx">
+                    </div>
+                    <div class="alert alert-info" style="margin-bottom:10px;">
+                        <i class="fa fa-info-circle"></i>
+                        Gunakan file dari tombol <b>Download Template</b>. Data mulai baris 5, maks 1.000 baris.
+                        COA diisi No. Perkiraan dari sheet <b>Daftar COA</b>.
+                        Bila ada baris yang salah, tidak ada data yang disimpan.
+                    </div>
+                    <div id="upload_errors" class="alert alert-danger" style="display:none; max-height:250px; overflow-y:auto; margin-bottom:0;"></div>
+                </div>
+                <div class="modal-footer">
+                    <a href="<?= site_url('amortisasi/download_template') ?>" class="btn btn-default pull-left">
+                        <i class="fa fa-download"></i> Download Template
+                    </a>
+                    <button type="button" class="btn btn-default" data-dismiss="modal">
+                        <i class="fa fa-times"></i> Batal
+                    </button>
+                    <button type="submit" class="btn btn-warning" id="btn-proses-upload">
+                        <i class="fa fa-upload"></i> Upload
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -455,6 +499,79 @@ $ENABLE_VIEW   = has_permission('Amortisasi.View');
                         });
                     }
                 });
+            }
+        });
+    });
+
+    // -----------------------------------------------------------------------
+    // Upload bulk Excel
+    // -----------------------------------------------------------------------
+    $('#btn-upload').on('click', function() {
+        $('#form-upload')[0].reset();
+        $('#upload_errors').hide().empty();
+        $('#ModalUpload').modal('show');
+    });
+
+    $('#form-upload').on('submit', function(e) {
+        e.preventDefault();
+        if (!$('#excel_file').val()) {
+            swal({
+                title: 'Perhatian',
+                text: 'Pilih file Excel terlebih dahulu.',
+                type: 'warning'
+            });
+            return;
+        }
+
+        var $btn = $('#btn-proses-upload');
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+        $('#upload_errors').hide().empty();
+
+        $.ajax({
+            url: base_url + active_controller + 'upload_excel',
+            type: 'POST',
+            data: new FormData(this),
+            processData: false,
+            contentType: false,
+            cache: false,
+            dataType: 'json',
+            success: function(res) {
+                if (res.status == 1) {
+                    $('#ModalUpload').modal('hide');
+                    swal({
+                        title: 'Berhasil!',
+                        text: res.pesan,
+                        type: 'success',
+                        timer: 6000
+                    });
+                    initDataTable();
+                } else {
+                    if (res.errors && res.errors.length) {
+                        var $ul = $('<ul style="padding-left:18px; margin:0;"></ul>');
+                        $.each(res.errors, function(i, msg) {
+                            $ul.append($('<li></li>').text(msg));
+                        });
+                        $('#upload_errors').empty()
+                            .append($('<b></b>').text(res.pesan))
+                            .append($ul)
+                            .show();
+                    } else {
+                        swal({
+                            title: 'Gagal!',
+                            text: res.pesan,
+                            type: 'warning'
+                        });
+                    }
+                }
+                $btn.prop('disabled', false).html('<i class="fa fa-upload"></i> Upload');
+            },
+            error: function() {
+                swal({
+                    title: 'Error!',
+                    text: 'Terjadi kesalahan saat upload.',
+                    type: 'error'
+                });
+                $btn.prop('disabled', false).html('<i class="fa fa-upload"></i> Upload');
             }
         });
     });

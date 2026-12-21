@@ -468,6 +468,316 @@ class Amortisasi extends Admin_Controller
     }
 
     // -----------------------------------------------------------------------
+    // DOWNLOAD TEMPLATE – file Excel untuk upload bulk kontrak
+    // Sheet 1 "Template": header baris 4, data mulai baris 5 (kolom A–H).
+    // Sheet 2 "Daftar COA": referensi akun level 5 cabang.
+    // -----------------------------------------------------------------------
+    public function download_template()
+    {
+        $this->auth->restrict($this->addPermission);
+        set_time_limit(0);
+        ini_set('memory_limit', '1024M');
+        // PHPExcel 1.8 memicu deprecation di PHP 8.x; jangan sampai tercetak ke file output
+        error_reporting(error_reporting() & ~E_DEPRECATED & ~E_COMPILE_WARNING);
+        $this->load->library('PHPExcel');
+
+        $objPHPExcel = new PHPExcel();
+        $sheet       = $objPHPExcel->getActiveSheet();
+        $sheet->setTitle('Template');
+
+        $style_header = array(
+            'borders'   => array('allborders' => array('style' => PHPExcel_Style_Border::BORDER_THIN)),
+            'fill'      => array('type' => PHPExcel_Style_Fill::FILL_SOLID, 'color' => array('rgb' => 'E1E0F7')),
+            'font'      => array('bold' => true),
+            'alignment' => array(
+                'horizontal' => PHPExcel_Style_Alignment::HORIZONTAL_CENTER,
+                'vertical'   => PHPExcel_Style_Alignment::VERTICAL_CENTER,
+                'wrap'       => true
+            )
+        );
+        $style_body = array(
+            'borders' => array('allborders' => array('style' => PHPExcel_Style_Border::BORDER_THIN))
+        );
+
+        $sheet->setCellValue('A1', 'TEMPLATE UPLOAD AMORTISASI (BIAYA DIBAYAR DIMUKA)');
+        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13);
+        $sheet->mergeCells('A1:H1');
+        $sheet->setCellValue('A2', 'Isi data mulai baris 5 (hapus/timpa baris contoh). Kolom bertanda * wajib. Tanggal format yyyy-mm-dd. COA = No. Perkiraan dari sheet "Daftar COA".');
+        $sheet->getStyle('A2')->getFont()->setItalic(true);
+        $sheet->mergeCells('A2:H2');
+
+        $headers = array(
+            'A' => array('No', 6),
+            'B' => array('Nama Item / Kontrak *', 40),
+            'C' => array('Total Biaya *', 18),
+            'D' => array('Tgl Mulai * (yyyy-mm-dd)', 16),
+            'E' => array('Tgl Selesai * (yyyy-mm-dd)', 16),
+            'F' => array('COA Biaya / Debit *', 20),
+            'G' => array('COA Biaya Dibayar Dimuka / Kredit *', 24),
+            'H' => array('Keterangan', 40),
+        );
+        foreach ($headers as $col => $h) {
+            $sheet->setCellValue($col . '4', $h[0]);
+            $sheet->getColumnDimension($col)->setWidth($h[1]);
+        }
+        $sheet->getStyle('A4:H4')->applyFromArray($style_header);
+        $sheet->getRowDimension(4)->setRowHeight(32);
+
+        // Kolom tanggal & COA diformat teks agar tidak diubah Excel
+        $sheet->getStyle('D5:G1004')->getNumberFormat()->setFormatCode(PHPExcel_Style_NumberFormat::FORMAT_TEXT);
+        $sheet->getStyle('C5:C1004')->getNumberFormat()->setFormatCode('#,##0');
+
+        // Baris contoh
+        $sheet->setCellValue('A5', 1);
+        $sheet->setCellValueExplicit('B5', 'CONTOH - Sewa Kantor Lantai 2', PHPExcel_Cell_DataType::TYPE_STRING);
+        $sheet->setCellValue('C5', 12000000);
+        $sheet->setCellValueExplicit('D5', date('Y') . '-01-01', PHPExcel_Cell_DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit('E5', date('Y') . '-12-31', PHPExcel_Cell_DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit('F5', '', PHPExcel_Cell_DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit('G5', '', PHPExcel_Cell_DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit('H5', 'Hapus baris contoh ini', PHPExcel_Cell_DataType::TYPE_STRING);
+        $sheet->getStyle('A5:H5')->applyFromArray($style_body);
+        $sheet->getStyle('A5:H5')->getFont()->setItalic(true)->getColor()->setRGB('808080');
+
+        // Sheet referensi COA
+        $coaSheet = $objPHPExcel->createSheet();
+        $coaSheet->setTitle('Daftar COA');
+        $coaSheet->setCellValue('A1', 'No. Perkiraan');
+        $coaSheet->setCellValue('B1', 'Nama COA');
+        $coaSheet->getStyle('A1:B1')->applyFromArray($style_header);
+        $coaSheet->getColumnDimension('A')->setWidth(20);
+        $coaSheet->getColumnDimension('B')->setWidth(55);
+        $r = 2;
+        foreach ($this->Amortisasi_model->getCoaList(acc_kdcab(self::KDCAB)) as $coa) {
+            $coaSheet->setCellValueExplicit('A' . $r, (string)$coa['no_perkiraan'], PHPExcel_Cell_DataType::TYPE_STRING);
+            $coaSheet->setCellValueExplicit('B' . $r, (string)$coa['nama'], PHPExcel_Cell_DataType::TYPE_STRING);
+            $r++;
+        }
+        if ($r > 2) {
+            $coaSheet->getStyle('A1:B' . ($r - 1))->applyFromArray($style_body);
+        }
+
+        $objPHPExcel->setActiveSheetIndex(0);
+        $objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel5');
+
+        if (ob_get_length()) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/vnd.ms-excel');
+        header('Content-Disposition: attachment;filename="Template_Upload_Amortisasi_' . date('YmdHis') . '.xls"');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        header('Pragma: no-cache');
+        $objWriter->save('php://output');
+        exit;
+    }
+
+    // -----------------------------------------------------------------------
+    // UPLOAD EXCEL – simpan banyak kontrak sekaligus + generate jadwal.
+    // Semua baris divalidasi dulu; satu baris salah = tidak ada yang disimpan.
+    // Respon: status 1 sukses, 0 validasi gagal (errors[]), 2 gagal DB, 3 file tidak valid.
+    // -----------------------------------------------------------------------
+    public function upload_excel()
+    {
+        $this->auth->restrict($this->addPermission);
+        set_time_limit(0);
+        ini_set('memory_limit', '1024M');
+
+        $max_rows = 1000;
+        $file     = isset($_FILES['excel_file']) ? $_FILES['excel_file'] : null;
+
+        if (empty($file) || $file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+            echo json_encode(array('status' => 3, 'pesan' => 'File belum dipilih atau gagal diunggah.'));
+            return;
+        }
+        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, array('xls', 'xlsx'), true)) {
+            echo json_encode(array('status' => 3, 'pesan' => 'Format file harus .xls atau .xlsx.'));
+            return;
+        }
+        if ($file['size'] > 5 * 1024 * 1024) {
+            echo json_encode(array('status' => 3, 'pesan' => 'Ukuran file maksimal 5 MB.'));
+            return;
+        }
+
+        $tmp_path = rtrim(sys_get_temp_dir(), '\\/') . DIRECTORY_SEPARATOR . 'amort_' . bin2hex(random_bytes(8)) . '.' . $ext;
+        if (!move_uploaded_file($file['tmp_name'], $tmp_path)) {
+            echo json_encode(array('status' => 3, 'pesan' => 'Gagal memproses file upload.'));
+            return;
+        }
+
+        // PHPExcel 1.8 memicu deprecation di PHP 8.x; jangan sampai merusak respon JSON
+        error_reporting(error_reporting() & ~E_DEPRECATED & ~E_COMPILE_WARNING);
+        $this->load->library('PHPExcel');
+        try {
+            $objReader = PHPExcel_IOFactory::createReader(PHPExcel_IOFactory::identify($tmp_path));
+            $objReader->setReadDataOnly(true);
+            $objPHPExcel = $objReader->load($tmp_path);
+        } catch (Exception $e) {
+            @unlink($tmp_path);
+            echo json_encode(array('status' => 3, 'pesan' => 'File Excel tidak bisa dibaca. Gunakan template dari tombol Download Template.'));
+            return;
+        }
+        @unlink($tmp_path);
+
+        $sheet      = $objPHPExcel->getSheet(0);
+        $highestRow = (int)$sheet->getHighestRow();
+
+        // Peta COA valid (level 5 cabang)
+        $coaMap = array();
+        foreach ($this->Amortisasi_model->getCoaList(acc_kdcab(self::KDCAB)) as $coa) {
+            $coaMap[trim((string)$coa['no_perkiraan'])] = (string)$coa['nama'];
+        }
+
+        $rows   = array();
+        $errors = array();
+
+        for ($r = 5; $r <= $highestRow; $r++) {
+            $v = $sheet->rangeToArray('A' . $r . ':H' . $r, null, true, false);
+            $v = $v[0];
+
+            $nama_item   = trim((string)$v[1]);
+            $total_raw   = $v[2];
+            $tgl_mulai   = $this->_excel_date($v[3]);
+            $tgl_selesai = $this->_excel_date($v[4]);
+            $coa_debit   = $this->_excel_text($v[5]);
+            $coa_kredit  = $this->_excel_text($v[6]);
+            $keterangan  = trim((string)$v[7]);
+
+            // Baris kosong diabaikan
+            if ($nama_item === '' && trim((string)$total_raw) === '' && trim((string)$v[3]) === ''
+                && trim((string)$v[4]) === '' && $coa_debit === '' && $coa_kredit === '') {
+                continue;
+            }
+
+            if (count($rows) + count($errors) >= $max_rows) {
+                $errors[] = 'Jumlah baris melebihi batas ' . $max_rows . ' baris per upload.';
+                break;
+            }
+
+            $total_debit = is_numeric($total_raw)
+                ? (float)$total_raw
+                : (float)str_replace(',', '', trim((string)$total_raw));
+
+            $err = array();
+            if ($nama_item === '') {
+                $err[] = 'Nama Item kosong';
+            } elseif (mb_strlen($nama_item) > 200) {
+                $err[] = 'Nama Item maksimal 200 karakter';
+            }
+            if ($total_debit <= 0) {
+                $err[] = 'Total Biaya harus angka > 0';
+            }
+            if ($tgl_mulai === '') {
+                $err[] = 'Tgl Mulai tidak valid';
+            }
+            if ($tgl_selesai === '') {
+                $err[] = 'Tgl Selesai tidak valid';
+            }
+            if ($tgl_mulai !== '' && $tgl_selesai !== '' && $tgl_selesai <= $tgl_mulai) {
+                $err[] = 'Tgl Selesai harus lebih besar dari Tgl Mulai';
+            }
+            if ($coa_debit === '' || !isset($coaMap[$coa_debit])) {
+                $err[] = 'COA Debit "' . $coa_debit . '" tidak terdaftar';
+            }
+            if ($coa_kredit === '' || !isset($coaMap[$coa_kredit])) {
+                $err[] = 'COA Kredit "' . $coa_kredit . '" tidak terdaftar';
+            }
+
+            if (!empty($err)) {
+                $errors[] = 'Baris ' . $r . ': ' . implode(', ', $err);
+                continue;
+            }
+
+            $rows[] = array(
+                'nama_item'     => $nama_item,
+                'total_debit'   => $total_debit,
+                'tgl_mulai'     => $tgl_mulai,
+                'tgl_selesai'   => $tgl_selesai,
+                'coa_debit'     => $coa_debit,
+                'nm_coa_debit'  => mb_substr($coaMap[$coa_debit], 0, 100),
+                'coa_kredit'    => $coa_kredit,
+                'nm_coa_kredit' => mb_substr($coaMap[$coa_kredit], 0, 100),
+                'keterangan'    => $keterangan
+            );
+        }
+
+        if (!empty($errors)) {
+            echo json_encode(array(
+                'status' => 0,
+                'pesan'  => 'Upload dibatalkan, ' . count($errors) . ' baris tidak valid. Tidak ada data yang disimpan.',
+                'errors' => $errors
+            ));
+            return;
+        }
+        if (empty($rows)) {
+            echo json_encode(array('status' => 3, 'pesan' => 'Tidak ada data di file (data dimulai baris 5).'));
+            return;
+        }
+
+        $user = $this->auth->user_id();
+        $now  = date('Y-m-d H:i:s');
+        $total_bulan = 0;
+
+        $this->db->trans_start();
+        foreach ($rows as $row) {
+            $row['kode']       = $this->Amortisasi_model->generateKode();
+            $row['kdcab']      = self::KDCAB;
+            $row['status']     = 'active';
+            $row['created_by'] = $user;
+            $row['created_on'] = $now;
+
+            $new_id = $this->Amortisasi_model->simpan($row);
+            $total_bulan += $this->Amortisasi_model->generateSchedule(
+                $new_id,
+                $row['nama_item'],
+                $row['total_debit'],
+                $row['tgl_mulai'],
+                $row['tgl_selesai']
+            );
+        }
+        $this->db->trans_complete();
+
+        if ($this->db->trans_status() === FALSE) {
+            echo json_encode(array('status' => 2, 'pesan' => 'Gagal menyimpan data upload. Tidak ada data yang disimpan.'));
+            return;
+        }
+
+        echo json_encode(array(
+            'status' => 1,
+            'pesan'  => count($rows) . ' kontrak amortisasi berhasil diupload. Total ' . $total_bulan . ' jadwal bulanan di-generate.'
+        ));
+    }
+
+    // -----------------------------------------------------------------------
+    // PRIVATE – nilai sel Excel ke tanggal yyyy-mm-dd ('' bila tidak valid).
+    // Terima serial tanggal Excel atau teks yyyy-mm-dd.
+    // -----------------------------------------------------------------------
+    private function _excel_date($val)
+    {
+        if (is_numeric($val) && (float)$val > 0) {
+            $d = new DateTime('1899-12-30');
+            $d->modify('+' . (int)floor((float)$val) . ' days');
+            return $d->format('Y-m-d');
+        }
+        $val = trim((string)$val);
+        if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $val, $m) && checkdate((int)$m[2], (int)$m[3], (int)$m[1])) {
+            return sprintf('%04d-%02d-%02d', $m[1], $m[2], $m[3]);
+        }
+        return '';
+    }
+
+    // -----------------------------------------------------------------------
+    // PRIVATE – nilai sel Excel ke teks (angka 610101.0 -> "610101")
+    // -----------------------------------------------------------------------
+    private function _excel_text($val)
+    {
+        if (is_float($val) && floor($val) == $val) {
+            return (string)(int)$val;
+        }
+        return trim((string)$val);
+    }
+
+    // -----------------------------------------------------------------------
     // LOG JURNAL – halaman riwayat proses
     // -----------------------------------------------------------------------
     public function log_jurnal()
