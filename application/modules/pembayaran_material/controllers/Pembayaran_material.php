@@ -3151,10 +3151,11 @@ class Pembayaran_material extends Admin_Controller
 		$bank_bayar   = $payment_bank - $bank_charge;  // valas, nilai yang dibayar ke supplier
 
 		// Hutang per dokumen: jumlah (DPP + PPN) x kurs invoice
-		$hutang_valas = 0;
-		$hutang_idr   = 0;
+		$hutang_valas  = 0;
+		$hutang_idr    = 0;
+		$debet_per_coa = []; // [coa => ['valas' => x, 'idr' => y]], baris Debet param 1
 		$rows = $this->db
-			->select('id, no_doc, jumlah, total_pph, tipe_pph')
+			->select('id, no_doc, tipe, jumlah, total_pph, tipe_pph')
 			->where_in('id', explode(',', $post['id_payment']))
 			->get('payment_approve')
 			->result();
@@ -3200,10 +3201,29 @@ class Pembayaran_material extends Admin_Controller
 			}
 			$hutang_valas += $row->jumlah;
 			$hutang_idr   += $row->jumlah * $kurs_invoice;
+			// Dokumen expense: debet ke COA yang dipilih di detail expense; lainnya ke COA hutang template
+			$alokasi = ($row->tipe == 'expense') ? $this->_alokasi_coa_expense($row->no_doc, $row->jumlah) : [];
+			if (empty($alokasi)) {
+				$alokasi = [$template[1]->no_perkiraan => (float) $row->jumlah];
+			}
+			foreach ($alokasi as $coa_debet => $nilai_valas) {
+				if (!isset($debet_per_coa[$coa_debet])) {
+					$debet_per_coa[$coa_debet] = ['valas' => 0, 'idr' => 0];
+				}
+				$debet_per_coa[$coa_debet]['valas'] += $nilai_valas;
+				$debet_per_coa[$coa_debet]['idr']   += $nilai_valas * $kurs_invoice;
+			}
 		}
 
-		// Nilai rupiah dibulatkan ke rupiah penuh (acc_jurnal.debet/kredit bertipe bigint)
-		$hutang_idr   = round($hutang_idr);
+		// Nilai rupiah dibulatkan ke rupiah penuh (acc_jurnal.debet/kredit bertipe bigint).
+		// Total debet = jumlah baris per COA yang sudah dibulatkan, supaya jurnal tetap balance.
+		$hutang_idr = 0;
+		foreach ($debet_per_coa as $coa_debet => $nilai) {
+			$debet_per_coa[$coa_debet]['idr'] = round($nilai['idr']);
+			$hutang_idr += $debet_per_coa[$coa_debet]['idr'];
+		}
+		$coa_hutang    = $template[1]->no_perkiraan;
+		$hutang_ap_idr = isset($debet_per_coa[$coa_hutang]) ? $debet_per_coa[$coa_hutang]['idr'] : 0;
 		$charge_idr   = round($bank_charge * $kurs_payment);
 		$pph_idr      = [];
 		foreach ($pph_per_coa as $coa_pph => $nilai_pph) {
@@ -3231,13 +3251,15 @@ class Pembayaran_material extends Admin_Controller
 		$valas        = !$is_idr && $this->_is_bank_valas($bank_coa);
 
 		// [parameter_no, coa, debet, kredit, valas_debet, valas_kredit]
-		$lines = [
-			// Account payable: valas selalu diisi bila mata uang bukan IDR (tidak tergantung bank)
-			[1, $template[1]->no_perkiraan, $hutang_idr, 0, !$is_idr ? $hutang_valas : 0, 0],
-			[2, $template[2]->no_perkiraan, $charge_idr, 0, $valas ? $bank_charge : 0, 0],
-			[3, $bank_coa, 0, $bank_idr, 0, $valas ? $bank_bayar : 0],
-			[4, $bank_coa, 0, $charge_idr, 0, $valas ? $bank_charge : 0],
-		];
+		$lines = [];
+		// Param 1 Debet: account payable (template) dan/atau COA expense per dokumen expense.
+		// Valas selalu diisi bila mata uang bukan IDR (tidak tergantung bank)
+		foreach ($debet_per_coa as $coa_debet => $nilai) {
+			$lines[] = [1, $coa_debet, $nilai['idr'], 0, !$is_idr ? $nilai['valas'] : 0, 0];
+		}
+		$lines[] = [2, $template[2]->no_perkiraan, $charge_idr, 0, $valas ? $bank_charge : 0, 0];
+		$lines[] = [3, $bank_coa, 0, $bank_idr, 0, $valas ? $bank_bayar : 0];
+		$lines[] = [4, $bank_coa, 0, $charge_idr, 0, $valas ? $bank_charge : 0];
 		if (!$is_idr) {
 			$lines[] = [5, $template[5]->no_perkiraan, max($selisih_kurs, 0), max(-$selisih_kurs, 0), 0, 0];
 		}
@@ -3285,8 +3307,50 @@ class Pembayaran_material extends Admin_Controller
 			'nm_supplier'  => $nm_supplier,
 			'keterangan'   => $keterangan,
 			'hutang_idr'   => $hutang_idr,
-			'coa_hutang'   => $template[1]->no_perkiraan,
+			'hutang_ap_idr' => $hutang_ap_idr,
+			'coa_hutang'   => $coa_hutang,
 		];
+	}
+	/**
+	 * Alokasi nilai bayar dokumen expense ke COA yang dipilih di detail expense (tr_expense_detail.coa).
+	 * Nilai dibagi proporsional terhadap nilai expense per baris (fallback total_harga), sisa pembulatan
+	 * masuk ke COA terakhir. Baris tanpa COA dilewati; bila tidak ada COA sama sekali, return [] (pakai COA template).
+	 */
+	private function _alokasi_coa_expense($no_doc, $jumlah)
+	{
+		$details = $this->db
+			->select('coa, expense, total_harga')
+			->get_where('tr_expense_detail', ['no_doc' => $no_doc])
+			->result();
+		$bobot = [];
+		foreach ($details as $d) {
+			$coa = trim((string) $d->coa);
+			if ($coa === '') {
+				continue;
+			}
+			$nilai = ((float) $d->expense != 0) ? (float) $d->expense : (float) $d->total_harga;
+			if (!isset($bobot[$coa])) {
+				$bobot[$coa] = 0;
+			}
+			$bobot[$coa] += $nilai;
+		}
+		$total_bobot = array_sum($bobot);
+		if (empty($bobot) || $total_bobot == 0) {
+			return [];
+		}
+		$jumlah  = (float) $jumlah;
+		$hasil   = [];
+		$sisa    = $jumlah;
+		$coa_akhir = array_keys($bobot)[count($bobot) - 1];
+		foreach ($bobot as $coa => $nilai) {
+			if ($coa === $coa_akhir) {
+				$hasil[$coa] = round($sisa, 2);
+			} else {
+				$hasil[$coa] = round($jumlah * $nilai / $total_bobot, 2);
+				$sisa -= $hasil[$coa];
+			}
+		}
+		return $hasil;
 	}
 
 	/** Insert jurnal pembayaran (jurnaltras, acc_jurnal, acc_japh, tr_kartu_hutang). Lihat _build_jurnal_payment. */
@@ -3344,6 +3408,10 @@ class Pembayaran_material extends Admin_Controller
 		// Simpan nomor jurnal di pembayaran
 		$this->db->where('id', $id_payment_paid)->update('tr_payment_paid', ['no_jurnal' => $Nomor_JV]);
 
+		// Kartu hutang hanya porsi Account Payable; porsi dokumen expense (COA expense) tidak dicatat sebagai hutang
+		if ($build['hutang_ap_idr'] == 0) {
+			return true;
+		}
 		$this->db->insert('tr_kartu_hutang', [
 			'tipe'          => 'BUK',
 			'nomor'         => $Nomor_JV,
@@ -3351,7 +3419,7 @@ class Pembayaran_material extends Admin_Controller
 			'no_perkiraan'  => $build['coa_hutang'],
 			'keterangan'    => $keterangan,
 			'no_reff'       => $id_payment_paid,
-			'debet'         => $hutang_idr,
+			'debet'         => $build['hutang_ap_idr'],
 			'kredit'        => 0,
 			'jenis_jurnal'  => $jenis_jurnal,
 			'id_supplier'   => $post['supplier_input'],
