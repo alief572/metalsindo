@@ -39,6 +39,15 @@ $lang['users_already_deleted'] = 'User has been removed,<br> for more informatio
 $lang['users_permission_edit_success'] = "User's permission saved successfully";
 $lang['users_permission_edit_fail'] = "User's permission saving failed";
 
+$lang['users_password_new']    = 'New Password';
+$lang['users_change_password_title'] = 'Ubah Password';
+$lang['users_password_policy'] = 'Password minimal 8 karakter dan harus kombinasi huruf, angka, dan karakter khusus (contoh: !@#$%).';
+$lang['users_password_rotation_info'] = 'Password wajib diganti setiap 3 bulan.';
+$lang['users_password_last_changed']  = 'Terakhir diganti';
+$lang['users_password_expired']       = 'Password Anda sudah berumur lebih dari 3 bulan atau perlu diganti. Silakan buat password baru untuk melanjutkan.';
+$lang['users_password_change_success'] = 'Password berhasil diubah';
+$lang['users_password_same_as_old']   = 'Password baru tidak boleh sama dengan password saat ini';
+
 $lang['users_login_invalid']   = 'Username atau password salah';
 $lang['users_login_fail'] 	  = 'Login failed, username not found';
 $lang['users_not_active'] 		= 'Your username was not active anymore';

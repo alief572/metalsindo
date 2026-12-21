@@ -404,6 +404,17 @@ class Setting extends Admin_Controller {
             return FALSE;
         }
 
+        // Aturan password: kombinasi huruf, angka, dan karakter khusus
+        if($type == "insert" || !empty($_POST['password']))
+        {
+            $policy_error = $this->auth->password_policy_error($this->input->post('password'));
+            if($policy_error)
+            {
+                $this->template->set_message($policy_error,'error');
+                return FALSE;
+            }
+        }
+
         $username   = $this->input->post('username');
         $password   = $this->input->post('password');
         $email      = $this->input->post('email');
@@ -414,36 +425,14 @@ class Setting extends Admin_Controller {
         $st_aktif   = $this->input->post('st_aktif');
         $kdcab      = $this->input->post('kdcab');
 
-        /**
-         * This code will benchmark your server to determine how high of a cost you can
-         * afford. You want to set the highest cost that you can without slowing down
-         * you server too much. 8-10 is a good baseline, and more is good if your servers
-         * are fast enough. The code below aims for ≤ 50 milliseconds stretching time,
-         * which is a good baseline for systems handling interactive logins.
-         */
-        $timeTarget = 0.05; // 50 milliseconds
-
-        $cost = 8;
-        do {
-            $cost++;
-            $start = microtime(true);
-            password_hash("test", PASSWORD_BCRYPT, ["cost" => $cost]);
-            $end = microtime(true);
-        } while (($end - $start) < $timeTarget);
-        //End finding cost
-
-        $options = [
-            'cost' => $cost,
-            'salt' => mcrypt_create_iv(22, MCRYPT_DEV_URANDOM)
-        ];
-
-        $password = password_hash($password, PASSWORD_BCRYPT, $options);
+$password = $this->auth->hash_password($password);
 
         if($type=='insert')
         {
             $data_insert = array(
                         'username' => $username,
                         'password' => $password,
+                        'password_changed_on' => NULL, // wajib ganti password saat login pertama
                         'email'    => $email,
                         'nm_lengkap' => $nm_lengkap,
                         'alamat'   => $alamat,
@@ -491,9 +480,11 @@ class Setting extends Admin_Controller {
                         'st_aktif' => $st_aktif,
                         'kdcab'     => $kdcab
                         );
-            if(isset($_POST['password']))
+            if(!empty($_POST['password']))
             {
                 $data_insert['password'] = $password;
+                // Password di-reset admin: user wajib menggantinya saat login berikutnya
+                $data_insert['password_changed_on'] = NULL;
             }
 
             $result = $this->users_model->update($id, $data_insert);

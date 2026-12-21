@@ -106,7 +106,59 @@ class Auth
         $ip_address = ($this->ci->input->ip_address()) == "::1" ? "127.0.0.1" : $this->ci->input->ip_address();
         $this->ci->users_model->update($this->user_id(), array('login_terakhir' => date('Y-m-d H:i:s'), 'ip' => $ip_address));
 
+        if ($this->is_password_expired($user->password_changed_on)) {
+            $this->ci->session->set_flashdata('password_notice', lang('users_password_expired'));
+            redirect('users/profile/password');
+        }
+
         redirect("/");
+    }
+
+    /**
+     * Masa berlaku password (bulan).
+     */
+    const PASSWORD_MAX_AGE_MONTHS = 3;
+    const PASSWORD_MIN_LENGTH     = 8;
+
+    /**
+     * Validasi kekuatan password: minimal 8 karakter, wajib mengandung
+     * huruf, angka, dan karakter khusus.
+     *
+     * @return string|null Pesan error, atau NULL jika password valid.
+     */
+    public function password_policy_error($password)
+    {
+        $password = (string) $password;
+
+        if (strlen($password) < self::PASSWORD_MIN_LENGTH
+            || !preg_match('/[A-Za-z]/', $password)
+            || !preg_match('/[0-9]/', $password)
+            || !preg_match('/[^A-Za-z0-9]/', $password)
+        ) {
+            return lang('users_password_policy');
+        }
+
+        return NULL;
+    }
+
+    public function hash_password($password)
+    {
+        return password_hash($password, PASSWORD_DEFAULT);
+    }
+
+    /**
+     * Password wajib diganti jika belum pernah diset (NULL) atau
+     * sudah lebih dari 3 bulan.
+     */
+    public function is_password_expired($password_changed_on)
+    {
+        if (empty($password_changed_on)) {
+            return TRUE;
+        }
+
+        $expired_at = strtotime('+' . self::PASSWORD_MAX_AGE_MONTHS . ' months', strtotime($password_changed_on));
+
+        return time() >= $expired_at;
     }
 
     public function logout()
