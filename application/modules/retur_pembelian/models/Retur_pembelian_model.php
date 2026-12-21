@@ -168,11 +168,16 @@ class Retur_pembelian_model extends BF_Model
 		return $get_data;
 	}
 
-	public function BuatNomor($kode = '')
+	public function BuatNomor($tgl_retur = null)
 	{
-		$bulan = date('m');
-		$thn = date('Y');
-		$tahun = date('y');
+		// Nomor mengikuti tanggal retur (mendukung backdate), bukan tanggal hari ini
+		$ts = !empty($tgl_retur) ? strtotime($tgl_retur) : false;
+		if ($ts === false) {
+			$ts = time();
+		}
+		$bulan = date('m', $ts);
+		$thn = date('Y', $ts);
+		$tahun = date('y', $ts);
 		if ($bulan == '01') {
 			$romawi = 'I';
 		} elseif ($bulan == '02') {
@@ -198,15 +203,13 @@ class Retur_pembelian_model extends BF_Model
 		} elseif ($bulan == '12') {
 			$romawi = 'XII';
 		}
-		$blnthn = date('Y-m');
-		$query = $this->db->query("SELECT MAX(no_surat) as max_id FROM tr_retur_pembelian WHERE Year(tgl_retur)='$thn' AND month(tgl_retur)='$bulan'");
+		// Urutan dihitung dari prefiks nomor, bukan dari tgl_retur, agar tidak bentrok pada backdate
+		$prefix = "RTR-PMB/" . $tahun . "/" . $romawi . "/";
+		$query = $this->db->query("SELECT MAX(no_surat) as max_id FROM tr_retur_pembelian WHERE no_surat LIKE ?", [$prefix . '%']);
 		$row = $query->row_array();
-		// $thn = date('T');
-		$max_id = $row['max_id'];
-		$max_id1 = (int) substr($max_id, -4);
+		$max_id1 = (int) substr((string) $row['max_id'], -4);
 		$counter = $max_id1 + 1;
-		$idcust = "RTR-PMB/" . $tahun . "/" . $romawi . "/" . sprintf("%04s", $counter);
-		return $idcust;
+		return $prefix . sprintf("%04d", $counter);
 	}
 
 	public function get_retur_header($id = null) {
