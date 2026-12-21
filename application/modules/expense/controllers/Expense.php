@@ -2416,8 +2416,15 @@ class Expense extends Admin_Controller
 		echo json_encode($param);
 	}
 
-	public function get_list_req_transport($nama, $departement, $date1, $date2)
+	public function get_list_req_transport($nama = '', $departement = '', $date1 = '', $date2 = '')
 	{
+		// Jika departement kosong, segmen URL "//" dibuang oleh CodeIgniter sehingga
+		// hanya 3 argumen yang diterima: (nama, date1, date2). Geser parameternya.
+		if (func_num_args() == 3) {
+			$date2 = $date1;
+			$date1 = $departement;
+			$departement = '';
+		}
 		$existing_ids = $this->input->post('existing_ids');
 		$no_doc = $this->input->post('no_doc');
 
