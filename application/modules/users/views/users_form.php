@@ -11,7 +11,8 @@
 		  	<div class="form-group <?= form_error('password') ? ' has-error' : ''; ?>">
 			    <label for="password" class="col-md-2 control-label"><?= lang('users_password') ?></label>
 			    <div class="col-md-3">
-			    	<input type="password" class="form-control" id="password" name="password" maxlength="100" value="<?= set_value('password') ?>" />
+			    	<input type="password" class="form-control" id="password" name="password" maxlength="100" value="<?= set_value('password') ?>" autocomplete="new-password" />
+			    	<span class="help-block"><?= lang('users_password_policy') ?> User wajib mengganti password saat login berikutnya.</span>
 			    </div>
 		  	</div>
 		  	<div class="form-group <?= form_error('re-password') ? ' has-error' : ''; ?>">

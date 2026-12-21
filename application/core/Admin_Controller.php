@@ -6,6 +6,12 @@ class Admin_Controller extends Base_Controller
     protected $limit;
     protected $user_data;
 
+    /**
+     * Set TRUE di controller yang harus tetap bisa diakses saat password
+     * kedaluwarsa (halaman ganti password).
+     */
+    protected $skip_password_check = FALSE;
+
     public function __construct()
     {
         $this->autoload['helpers'][]   = 'form';
@@ -25,6 +31,14 @@ class Admin_Controller extends Base_Controller
         $idt         = $this->identitas_model->find(1);
 
         $this->user_data = $this->auth->userdata();
+
+        // Password kedaluwarsa (> 3 bulan) atau belum pernah diset: paksa ganti password.
+        if (!$this->skip_password_check
+            && $this->auth->is_password_expired(isset($this->user_data->password_changed_on) ? $this->user_data->password_changed_on : NULL)
+        ) {
+            $this->session->set_flashdata('password_notice', lang('users_password_expired'));
+            redirect('users/profile/password');
+        }
 
         $this->form_validation->set_error_delimiters('', '');
 

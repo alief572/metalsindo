@@ -163,7 +163,7 @@
                 <!-- Menu Footer-->
                 <li class="user-footer">
                   <div class="pull-left">
-                    <a href="#" class="btn btn-default btn-flat bg-green">Profile</a>
+                    <a href="<?= site_url('users/profile/password'); ?>" class="btn btn-default btn-flat bg-green">Ubah Password</a>
                   </div>
                   <div class="pull-right">
                     <a href="<?= site_url('users/logout'); ?>" class="btn btn-default btn-flat bg-red">Sign out</a>
