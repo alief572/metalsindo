@@ -15,7 +15,7 @@
         <div class="form-group <?= form_error('password') ? ' has-error' : ''; ?>">
             <label for="password" class="col-md-2 control-label"><?= lang('users_password_new') ?></label>
             <div class="col-md-3">
-                <input type="password" class="form-control" id="password" name="password" maxlength="100" autocomplete="new-password" autofocus />
+                <input type="password" class="form-control" id="password" name="password" minlength="8" maxlength="100" autocomplete="new-password" autofocus />
             </div>
         </div>
         <div class="form-group <?= form_error('re-password') ? ' has-error' : ''; ?>">
