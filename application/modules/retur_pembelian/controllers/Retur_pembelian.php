@@ -643,7 +643,7 @@ class Retur_pembelian extends Admin_Controller
 	public function save_retur_pembelian()
 	{
 		$this->_restore_dt_json();
-		$no_surat = $this->Retur_pembelian_model->BuatNomor();
+		$no_surat = $this->Retur_pembelian_model->BuatNomor($this->input->post('tanggal_retur', true));
 
 		$this->db->trans_begin();
 
