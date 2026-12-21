@@ -93,9 +93,9 @@ class Menus extends Admin_Controller {
       $parent_id      = $this->input->post('parent_id');
       $permission_id  = $this->input->post('permission_id');
       if ($type != "edit") {
-        $query_id = $this->db->query("SHOW TABLE STATUS LIKE 'permissions' ");
-        $row_id = $query_id->row();
-        $id_permissions = $row_id->Auto_increment;
+        // Pakai MAX(id)+1, bukan Auto_increment dari SHOW TABLE STATUS (bisa basi/tidak sinkron)
+        $row_id = $this->db->query("SELECT COALESCE(MAX(id_permission),0) AS max_id FROM permissions")->row();
+        $id_permissions = (int) $row_id->max_id + 1;
         $permission_nm = str_replace(" ","_",$title).".View";
 
         $data_perm[0] = array(
