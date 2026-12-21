@@ -3,9 +3,11 @@
     <div class="box-body">
         <div class="form-group">
             <div class="col-md-offset-2 col-md-6">
+                <div class="alert alert-warning" style="margin-bottom:10px;">
+                    <i class="fa fa-warning"></i> <strong>Peringatan:</strong> <?= lang('users_password_rotation_info') ?>
+                </div>
                 <p class="text-muted">
-                    <?= lang('users_password_policy') ?><br>
-                    <?= lang('users_password_rotation_info') ?>
+                    <?= lang('users_password_policy') ?>
                     <?php if (!empty($changed_on)) : ?>
                         <br><?= lang('users_password_last_changed') ?>: <?= date('d-m-Y H:i', strtotime($changed_on)) ?>
                     <?php endif; ?>
