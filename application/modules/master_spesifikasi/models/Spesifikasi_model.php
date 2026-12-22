@@ -141,10 +141,10 @@ class Spesifikasi_model extends BF_Model
 		)->result();
 	}
 
-	/** Pilihan untuk Spesifikasi Ekuivalen: semua spesifikasi (boleh beda Type Alloy) kecuali $self. */
+	/** Pilihan untuk Spesifikasi Ekuivalen: semua spesifikasi kecuali $self. */
 	public function get_pilihan($self = '')
 	{
-		$this->db->select('s.id_spesifikasi, s.nama, s.aktif, c.nama AS nama_alloy')
+		$this->db->select('s.id_spesifikasi, s.id_category2, s.nama, s.aktif, c.nama AS nama_alloy')
 			->from('ms_spesifikasi s')
 			->join('ms_inventory_category2 c', 'c.id_category2 = s.id_category2', 'left')
 			->where('s.deleted', 0);
