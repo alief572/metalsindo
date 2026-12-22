@@ -19,10 +19,11 @@ foreach ($details as $d) {
 		'no'     => (string) $d->no_perkiraan,
 		'nama'   => (string) ($d->nama_perkiraan !== null ? $d->nama_perkiraan : ''),
 		'posisi' => (string) $d->posisi,
+		'ket'    => isset($d->keterangan_coa) ? (string) $d->keterangan_coa : '',
 	);
 }
 if (!$init_rows) {
-	$init_rows[] = array('id' => 0, 'no' => '', 'nama' => '', 'posisi' => 'D');
+	$init_rows[] = array('id' => 0, 'no' => '', 'nama' => '', 'posisi' => 'D', 'ket' => '');
 }
 ?>
 <style>
@@ -108,8 +109,9 @@ if (!$init_rows) {
 			<table class="table table-bordered table-condensed" id="tbl-detail">
 				<thead>
 					<tr class="bg-blue">
-						<th width="35%" class="text-center">No. Perkiraan</th>
-						<th class="text-center">Nama Perkiraan</th>
+						<th width="30%" class="text-center">No. Perkiraan</th>
+						<th width="25%" class="text-center">Nama Perkiraan</th>
+						<th class="text-center">Keterangan COA</th>
 						<th width="140" class="text-center">Posisi</th>
 						<th width="90" class="text-center">Opsi</th>
 					</tr>
@@ -162,6 +164,7 @@ $(function () {
 			'<td><input type="hidden" class="f-id" value="' + (r.id || 0) + '">' +
 			'<select class="form-control input-sm f-no" style="width:100%"' + dis + '>' + coaOptions(r.no || '') + '</select></td>' +
 			'<td><input type="text" class="form-control input-sm f-nama-coa" readonly></td>' +
+			'<td><input type="text" class="form-control input-sm f-ket-coa" maxlength="150" value="' + esc(r.ket || '') + '"' + dis + '></td>' +
 			'<td><select class="form-control input-sm f-posisi"' + dis + '>' +
 				'<option value="D"' + (r.posisi === 'K' ? '' : ' selected') + '>Debet</option>' +
 				'<option value="K"' + (r.posisi === 'K' ? ' selected' : '') + '>Kredit</option></select></td>' +
@@ -193,7 +196,7 @@ $(function () {
 		$('#f-jenis').select2();
 	}
 
-	$('#btn-add-row').on('click', function () { addRow({ id: 0, no: '', posisi: 'D' }); });
+	$('#btn-add-row').on('click', function () { addRow({ id: 0, no: '', posisi: 'D', ket: '' }); });
 	$('#list-detail').on('change', '.f-no', function () { setNama($(this).closest('tr')); });
 	$('#list-detail').on('change', '.f-posisi', recount);
 	$('#list-detail').on('click', '.btn-del', function () {
@@ -231,6 +234,7 @@ $(function () {
 			data.push({ name: 'detail[' + i + '][id]', value: tr.find('.f-id').val() });
 			data.push({ name: 'detail[' + i + '][no_perkiraan]', value: tr.find('.f-no').val() || '' });
 			data.push({ name: 'detail[' + i + '][posisi]', value: tr.find('.f-posisi').val() });
+			data.push({ name: 'detail[' + i + '][keterangan_coa]', value: $.trim(tr.find('.f-ket-coa').val()) });
 		});
 		if (msg) {
 			swal('Gagal', msg, 'error');

@@ -135,7 +135,7 @@ class Acc_master_jurnal_model extends CI_Model
 
 	/*
 	 * $kode = '' tambah, selain itu ubah.
-	 * $in   = array(tipe, nama_jurnal, keterangan_header, jenis_jurnal, detail => array(array(id, no_perkiraan, posisi)))
+	 * $in   = array(tipe, nama_jurnal, keterangan_header, jenis_jurnal, detail => array(array(id, no_perkiraan, posisi, keterangan_coa)))
 	 */
 	public function save($kode, $in, $kdcab)
 	{
@@ -258,6 +258,7 @@ class Acc_master_jurnal_model extends CI_Model
 			$no     = trim((string) (isset($d['no_perkiraan']) ? $d['no_perkiraan'] : ''));
 			$posisi = strtoupper(trim((string) (isset($d['posisi']) ? $d['posisi'] : '')));
 			$id     = isset($d['id']) ? (int) $d['id'] : 0;
+			$ket_coa = $this->clean(isset($d['keterangan_coa']) ? $d['keterangan_coa'] : '');
 
 			if ($no === '') {
 				return $this->fail('Baris ' . $n . ': no. perkiraan belum dipilih.');
@@ -268,6 +269,9 @@ class Acc_master_jurnal_model extends CI_Model
 			}
 			if ($posisi !== 'D' && $posisi !== 'K') {
 				return $this->fail('Baris ' . $n . ': posisi harus Debet atau Kredit.');
+			}
+			if (mb_strlen($ket_coa) > self::MAX_KET) {
+				return $this->fail('Baris ' . $n . ': keterangan COA maksimal ' . self::MAX_KET . ' karakter.');
 			}
 
 			$o = isset($old_rows[$id]) ? $old_rows[$id] : null;
@@ -280,6 +284,7 @@ class Acc_master_jurnal_model extends CI_Model
 				'menu'               => $o ? $o->menu : 'kosong',
 				'no_perkiraan'       => $no,
 				'keterangan'         => $o && $o->no_perkiraan === $no ? $o->keterangan : mb_substr($nama, 0, self::MAX_KET),
+				'keterangan_coa'     => $ket_coa !== '' ? $ket_coa : null,
 				'parameter_no'       => $o ? $o->parameter_no : (string) (++$max_param),
 				'posisi'             => $posisi,
 				'field'              => $o ? $o->field : 'kosong',
