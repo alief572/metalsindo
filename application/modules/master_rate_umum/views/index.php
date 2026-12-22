@@ -13,7 +13,7 @@ foreach ($versi as $v) {
 ?>
 <style>
     .mru .num { text-align: right; white-space: nowrap; }
-    .mru table th { background: #f4f6f9; }
+    .mru table th, #mdlRate table th { background: #f4f6f9; color: #333; }
     #frmRate input[type=number] { text-align: right; width: 140px; }
 </style>
 
