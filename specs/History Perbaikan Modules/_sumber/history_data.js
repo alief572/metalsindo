@@ -406,5 +406,12 @@ module.exports = [
     "problem": "Jurnal Receive Invoice (101-AJV2600015) mendebet Unbilled 1.001.280.000, padahal Unbilled saat Incoming (101-AJV2600014) 1.000.000.000.",
     "penyebab": "calc_incoming_material_value() untuk sheet memakai qty lembar x harga x berat teoretis per lembar master (112 x 8,94 = 1.001,28 kg), sedangkan Incoming memakai berat aktual diterima 1.000 kg.",
     "perbaikan": "Purchase_order_payment_model::calc_incoming_material_value kini harga x width_recive (berat aktual) untuk coil dan sheet. Data IV-202612-00008 dikoreksi di DB lokal: tr_invoice_po (value_dp, total_pembelian, total_invoice, dpp = 1000000000), acc_jurnal 101-AJV2600015 (debet Unbilled dan kredit AP = 1000000000), acc_javh jml = 1000000000. Query: UPDATE tr_invoice_po SET value_dp=1000000000,total_pembelian=1000000000,total_invoice=1000000000,dpp=1000000000 WHERE id='IV-202612-00008'; UPDATE acc_jurnal SET debet=1000000000 WHERE nomor='101-AJV2600015' AND id=977; UPDATE acc_jurnal SET kredit=1000000000 WHERE nomor='101-AJV2600015' AND id=979; UPDATE acc_javh SET jml=1000000000 WHERE nomor='101-AJV2600015';"
+  },
+  {
+    "tanggal": "2026-12-22",
+    "modul": "Users: error kolom password_changed_on tidak ada saat ganti password",
+    "problem": "Halaman users/profile/password error 1054: Unknown column password_changed_on.",
+    "penyebab": "Kode kebijakan masa berlaku password (hasil git pull) memakai kolom users.password_changed_on yang belum ada di DB lokal dan tidak punya file migrasi.",
+    "perbaikan": "Kolom ditambahkan di DB lokal (DATETIME NULL, dibiarkan kosong sehingga semua user wajib ganti password saat login berikutnya). File migrasi users/migrations/001_users_password_changed_on(.down).sql dibuat; query ada di History Tabel Baru. Belum diuji di browser."
   }
 ];
