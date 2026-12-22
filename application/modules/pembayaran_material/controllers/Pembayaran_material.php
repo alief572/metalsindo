@@ -3075,6 +3075,19 @@ class Pembayaran_material extends Admin_Controller
 			->join('tr_invoice_po i', 'i.id = a.no_doc', 'left')
 			->where_in('a.id', array_filter(explode(',', (string) $id_payment)))
 			->get()->result();
+		// Pembayaran Kasbon: semua dokumen tipe kasbon -> BUK013 (Advance Purchase D, Bank K)
+		if ($rows) {
+			$semua_kasbon = true;
+			foreach ($rows as $r) {
+				if ($r->tipe !== 'kasbon') {
+					$semua_kasbon = false;
+					break;
+				}
+			}
+			if ($semua_kasbon) {
+				return 'BUK013';
+			}
+		}
 		if (!$rows || $rows[0]->tipe !== 'po') {
 			return 'BUK007';
 		}
@@ -3409,7 +3422,8 @@ class Pembayaran_material extends Admin_Controller
 		$this->db->where('id', $id_payment_paid)->update('tr_payment_paid', ['no_jurnal' => $Nomor_JV]);
 
 		// Kartu hutang hanya porsi Account Payable; porsi dokumen expense (COA expense) tidak dicatat sebagai hutang
-		if ($build['hutang_ap_idr'] == 0) {
+		// Kasbon (BUK013) adalah uang muka, bukan hutang supplier -> tidak dicatat di kartu hutang
+		if ($build['hutang_ap_idr'] == 0 || $jenis_jurnal === 'BUK013') {
 			return true;
 		}
 		$this->db->insert('tr_kartu_hutang', [
