@@ -364,7 +364,7 @@ class Expense extends Admin_Controller
 					}
 				} else {
 					// $get_detail_pr = $this->db->get_where('material_planning_base_on_produksi_detail', ['no_pr' => $no_pr])->result_array();
-					$this->db->select('a.*, if(c.nama IS NULL, e.stock_name, c.nama) as nm_barang, IFNULL(f.code, 'Pcs') as satuan');
+					$this->db->select('a.*, if(c.nama IS NULL, e.stock_name, c.nama) as nm_barang, IFNULL(f.code, "Pcs") as satuan');
 					$this->db->from('material_planning_base_on_produksi_detail a');
 					$this->db->join('material_planning_base_on_produksi b', 'b.so_number = a.so_number');
 					$this->db->join('ms_inventory_category3 c', 'c.id_category3 = a.id_material', 'left');
@@ -540,7 +540,7 @@ class Expense extends Admin_Controller
 						$this->db->update_batch('tran_pr_header', $arrUpdateDetail, 'id');
 					}
 				} else {
-					$this->db->select('a.*, if(c.nama IS NULL, e.stock_name, c.nama) as nm_barang, IFNULL(f.code, 'Pcs') as satuan');
+					$this->db->select('a.*, if(c.nama IS NULL, e.stock_name, c.nama) as nm_barang, IFNULL(f.code, "Pcs") as satuan');
 					$this->db->from('material_planning_base_on_produksi_detail a');
 					$this->db->join('material_planning_base_on_produksi b', 'b.so_number = a.so_number');
 					$this->db->join('ms_inventory_category3 c', 'c.id_category3 = a.id_material', 'left');
@@ -3103,7 +3103,7 @@ class Expense extends Admin_Controller
 	{
 		$no_pr = $this->input->post('no_pr');
 
-		$this->db->select('if(c.nama IS NULL, e.stock_name, c.nama) as material_name, a.propose_purchase as qty, IFNULL(f.code, 'Pcs') as unit, b.category as tipe_pr, a.id, a.price_ref')
+		$this->db->select('if(c.nama IS NULL, e.stock_name, c.nama) as material_name, a.propose_purchase as qty, IFNULL(f.code, "Pcs") as unit, b.category as tipe_pr, a.id, a.price_ref')
 			->from('material_planning_base_on_produksi_detail a')
 			->join('material_planning_base_on_produksi b', 'b.so_number = a.so_number')
 			->join('ms_inventory_category3 c', 'c.id_category3 = a.id_material', 'left')
