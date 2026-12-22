@@ -1297,6 +1297,7 @@ class Request_payment_model extends BF_Model
         $this->db->group_by('a.id');
 
         $db_filtered    = clone $this->db;
+        $db_filtered->select('a.id'); // hindari kolom duplikat (created_on) pada subquery count
         $count_filtered = $db_filtered->count_all_results();
 
         $this->db->select("a.id as ids, a.no_doc, a.created_by, c.nm_lengkap as nama, a.tgl_doc, a.informasi as keperluan, 'expense' as tipe, a.jumlah", false);
