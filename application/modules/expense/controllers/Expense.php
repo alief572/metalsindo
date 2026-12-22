@@ -77,63 +77,81 @@ class Expense extends Admin_Controller
 	// kasbon create
 	public function kasbon_create()
 	{
-
-		// $list_pr_non_po = [];
-		// $this->db->select('b.no_pr, b.category')
-		// 	->from('material_planning_base_on_produksi_detail a')
-		// 	->join('material_planning_base_on_produksi b', 'b.so_number = a.so_number')
-		// 	->join('ms_inventory_category3 c', 'c.id_category3 = a.id_material', 'left')
-		// 	->join('ms_satuan d', 'd.id = c.id_unit', 'left')
-		// 	->join('accessories e', 'e.id = a.id_material', 'left')
-		// 	->join('ms_satuan f', 'f.id = e.id_unit', 'left')
-		// 	->where('b.metode_pembelian', '2')
-		// 	->where('a.kasbon_created', null)
-		// 	->group_by('b.no_pr');
-		// $get_detail_pr_stok_material = $this->db->get()->result_array();
-		// foreach ($get_detail_pr_stok_material as $item) {
-		// 	$list_pr_non_po[] = [
-		// 		'no_pr' => $item['no_pr'],
-		// 		'keterangan' => strtoupper($item['category'])
-		// 	];
-		// }
-
-		// $this->db->select('b.no_pr, b.project_name')
-		// 	->from('non_rutin_planning_detail a')
-		// 	->join('non_rutin_planning_header b', 'b.no_pr = a.no_pr', 'left')
-		// 	->join('ms_satuan c', 'c.id = a.satuan', 'left')
-		// 	->where('b.metode_pembelian', '2')
-		// 	->where('a.kasbon_created', null)
-		// 	->group_by('b.no_pr');
-		// $get_detail_pr_departemen = $this->db->get()->result_array();
-		// foreach ($get_detail_pr_departemen as $item) {
-		// 	$list_pr_non_po[] = [
-		// 		'no_pr' => $item['no_pr'],
-		// 		'keterangan' => $item['project_name']
-		// 	];
-		// }
-
-		// $this->db->select('b.no_pr, b.nama_asset');
-		// $this->db->from('tran_pr_header a');
-		// $this->db->join('asset_planning b', 'b.no_pr = a.no_pr', 'left');
-		// $this->db->where('a.metode_pembelian', 2);
-		// $this->db->where('a.kasbon_created', null);
-		// $this->db->group_by('b.no_pr');
-		// $get_pr_asset = $this->db->get()->result_array();
-		// foreach ($get_pr_asset as $item) {
-		// 	$list_pr_non_po[] = [
-		// 		'no_pr' => $item['no_pr'],
-		// 		'keterangan' => strtoupper($item['nama_asset'])
-		// 	];
-		// }
-
 		$get_list_coa = $this->Expense_model->GetListCoa('Kasbon');
 
-		// $this->template->set('list_pr_non_po', $list_pr_non_po);
+		$this->template->set('list_pr_non_po', $this->get_list_pr_non_po());
 		$this->template->set('list_coa', $get_list_coa);
 		$this->template->set('list_detail_pr_kasbon', []);
 		$this->template->set('stsview', '');
 		$this->template->set('mod', '');
 		$this->template->render('kasbon_form');
+	}
+
+	// Daftar PR Non PO (metode_pembelian = 2) yang belum dipakai kasbon.
+	// Sama dengan harapan, dipetakan ke tabel metalsindo (rutin_non_planning_*).
+	private function get_list_pr_non_po()
+	{
+		$list_pr_non_po = [];
+
+		// PR stok material (material planning). Unit hanya tersedia dari accessories;
+		// ms_inventory_category3 di metalsindo tidak punya kolom id_unit.
+		$this->db->select('b.no_pr, b.category')
+			->from('material_planning_base_on_produksi_detail a')
+			->join('material_planning_base_on_produksi b', 'b.so_number = a.so_number')
+			->where('b.metode_pembelian', '2')
+			->where('a.kasbon_created', null)
+			->group_by('b.no_pr');
+		$get_detail_pr_stok_material = $this->db->get()->result_array();
+		foreach ($get_detail_pr_stok_material as $item) {
+			$list_pr_non_po[] = [
+				'no_pr' => $item['no_pr'],
+				'keterangan' => strtoupper((string) $item['category'])
+			];
+		}
+
+		// PR departemen
+		$this->db->select('b.no_pr, b.project_name')
+			->from('rutin_non_planning_detail a')
+			->join('rutin_non_planning_header b', 'b.no_pr = a.no_pr', 'left')
+			->join('ms_satuan c', 'c.id = a.satuan', 'left')
+			->where('b.metode_pembelian', '2')
+			->where('a.kasbon_created', null)
+			->group_by('b.no_pr');
+		$get_detail_pr_departemen = $this->db->get()->result_array();
+		foreach ($get_detail_pr_departemen as $item) {
+			$list_pr_non_po[] = [
+				'no_pr' => $item['no_pr'],
+				'keterangan' => $item['project_name']
+			];
+		}
+
+		// PR asset
+		$this->db->select('b.no_pr, b.nama_asset');
+		$this->db->from('tran_pr_header a');
+		$this->db->join('asset_planning b', 'b.no_pr = a.no_pr', 'left');
+		$this->db->where('a.metode_pembelian', 2);
+		$this->db->where('a.kasbon_created', null);
+		$this->db->group_by('b.no_pr');
+		$get_pr_asset = $this->db->get()->result_array();
+		foreach ($get_pr_asset as $item) {
+			$list_pr_non_po[] = [
+				'no_pr' => $item['no_pr'],
+				'keterangan' => strtoupper((string) $item['nama_asset'])
+			];
+		}
+
+		return $list_pr_non_po;
+	}
+
+	// Hitung ulang total detail (qty x harga) dan set sebagai nominal kasbon. Return total.
+	private function sync_kasbon_total($no_doc)
+	{
+		$this->db->query('UPDATE tr_pr_detail_kasbon SET total_harga = qty * harga WHERE id_kasbon = ?', [$no_doc]);
+		$row = $this->db->select('COALESCE(SUM(total_harga), 0) as total')->get_where('tr_pr_detail_kasbon', ['id_kasbon' => $no_doc])->row();
+		$total = (float) $row->total;
+		$this->db->update('tr_kasbon', ['jumlah_kasbon' => $total], ['no_doc' => $no_doc]);
+
+		return $total;
 	}
 
 	// kasbon save
@@ -163,6 +181,19 @@ class Expense extends Admin_Controller
 		$metode_pembayaran	= 1;
 
 		$this->db->trans_begin();
+		// No. PR Non PO wajib dipilih, nominal kasbon dihitung dari detail PR (sama dengan harapan)
+		if (empty($no_pr)) {
+			$this->db->trans_rollback();
+			echo json_encode(['save' => false, 'id' => $id]);
+			return;
+		}
+		// nominal dikirim dalam format "1,234.00"; nilai final di-set ulang oleh sync_kasbon_total()
+		$jumlah_kasbon = (float) str_replace(',', '', (string) $jumlah_kasbon);
+
+		$upload_dir = FCPATH . 'assets/expense/';
+		if (!is_dir($upload_dir)) {
+			mkdir($upload_dir, 0777, true);
+		}
 		$config['upload_path'] = 'assets/expense/';
 		$config['allowed_types'] = '*';
 		$config['remove_spaces'] = TRUE;
@@ -212,8 +243,8 @@ class Expense extends Admin_Controller
 		if (!empty($file_name)) {
 			$filenames = $file_name;
 
-			if (file_exists($doc_pr)) {
-				copy('' . $doc_pr . '', '' . $to_doc_pr . '');
+			if (!empty($doc_pr) && !empty($to_doc_pr) && file_exists(FCPATH . $doc_pr)) {
+				copy(FCPATH . $doc_pr, FCPATH . $to_doc_pr);
 			}
 		}
 
@@ -244,7 +275,7 @@ class Expense extends Admin_Controller
 
 			if (!empty($no_pr)) {
 				if ($tipe_pr == 'pr departemen') {
-					$get_detail_pr = $this->db->get_where('non_rutin_planning_detail', ['no_pr' => $no_pr])->result_array();
+					$get_detail_pr = $this->db->get_where('rutin_non_planning_detail', ['no_pr' => $no_pr])->result_array();
 					$arrInsertDetail = [];
 					$arrUpdateDetail = [];
 					foreach ($get_detail_pr as $detail_pr) :
@@ -267,8 +298,8 @@ class Expense extends Admin_Controller
 								'kasbon_created' => 1
 							];
 
-							$update_non_rutin_planning_detail = $this->db->update('non_rutin_planning_detail', ['kasbon_created' => 1], ['id' => $detail_pr['id']]);
-							if (!$update_non_rutin_planning_detail) {
+							$update_rutin_non_planning_detail = $this->db->update('rutin_non_planning_detail', ['kasbon_created' => 1], ['id' => $detail_pr['id']]);
+							if (!$update_rutin_non_planning_detail) {
 								$this->db->trans_rollback();
 
 								print_r($this->db->last_query());
@@ -333,11 +364,10 @@ class Expense extends Admin_Controller
 					}
 				} else {
 					// $get_detail_pr = $this->db->get_where('material_planning_base_on_produksi_detail', ['no_pr' => $no_pr])->result_array();
-					$this->db->select('a.*, if(c.nama IS NULL, e.stock_name, c.nama) as nm_barang, if(d.code IS NULL, f.code, d.code) as satuan');
+					$this->db->select('a.*, if(c.nama IS NULL, e.stock_name, c.nama) as nm_barang, IFNULL(f.code, 'Pcs') as satuan');
 					$this->db->from('material_planning_base_on_produksi_detail a');
 					$this->db->join('material_planning_base_on_produksi b', 'b.so_number = a.so_number');
 					$this->db->join('ms_inventory_category3 c', 'c.id_category3 = a.id_material', 'left');
-					$this->db->join('ms_satuan d', 'd.id = c.id_unit', 'left');
 					$this->db->join('accessories e', 'e.id = a.id_material', 'left');
 					$this->db->join('ms_satuan f', 'f.id = e.id_unit', 'left');
 					$this->db->where('b.no_pr', $no_pr);
@@ -388,6 +418,11 @@ class Expense extends Admin_Controller
 			}
 
 			$update_kasbon = $this->db->update('tr_kasbon', $data, ['id' => $id]);
+			if ($update_kasbon && $this->sync_kasbon_total($no_doc) <= 0) {
+				$this->db->trans_rollback();
+				echo json_encode(['save' => false, 'id' => $id]);
+				return;
+			}
 			if (!$update_kasbon) {
 				$this->db->trans_rollback();
 
@@ -438,7 +473,7 @@ class Expense extends Admin_Controller
 
 			if ($tipe_pr !== '') {
 				if ($tipe_pr == 'pr departemen') {
-					$get_detail_pr = $this->db->get_where('non_rutin_planning_detail', ['no_pr' => $no_pr])->result_array();
+					$get_detail_pr = $this->db->get_where('rutin_non_planning_detail', ['no_pr' => $no_pr])->result_array();
 					$arrInsertDetail = [];
 					$arrUpdateDetail = [];
 					foreach ($get_detail_pr as $detail_pr) :
@@ -464,8 +499,10 @@ class Expense extends Admin_Controller
 						}
 					endforeach;
 
-					$this->db->insert_batch('tr_pr_detail_kasbon', $arrInsertDetail);
-					$this->db->update_batch('non_rutin_planning_detail', $arrUpdateDetail, 'id');
+					if (!empty($arrInsertDetail)) {
+						$this->db->insert_batch('tr_pr_detail_kasbon', $arrInsertDetail);
+						$this->db->update_batch('rutin_non_planning_detail', $arrUpdateDetail, 'id');
+					}
 				} else if ($tipe_pr == 'pr asset') {
 					$this->db->select('a.*, b.nama_asset as nm_barang, "Pcs" as satuan, b.qty');
 					$this->db->from('tran_pr_header a');
@@ -498,14 +535,15 @@ class Expense extends Admin_Controller
 						}
 					endforeach;
 
-					$this->db->insert_batch('tr_pr_detail_kasbon', $arrInsertDetail);
-					$this->db->update_batch('tran_pr_header', $arrUpdateDetail, 'id');
+					if (!empty($arrInsertDetail)) {
+						$this->db->insert_batch('tr_pr_detail_kasbon', $arrInsertDetail);
+						$this->db->update_batch('tran_pr_header', $arrUpdateDetail, 'id');
+					}
 				} else {
-					$this->db->select('a.*, if(c.nama IS NULL, e.stock_name, c.nama) as nm_barang, if(d.code IS NULL, f.code, d.code) as satuan');
+					$this->db->select('a.*, if(c.nama IS NULL, e.stock_name, c.nama) as nm_barang, IFNULL(f.code, 'Pcs') as satuan');
 					$this->db->from('material_planning_base_on_produksi_detail a');
 					$this->db->join('material_planning_base_on_produksi b', 'b.so_number = a.so_number');
 					$this->db->join('ms_inventory_category3 c', 'c.id_category3 = a.id_material', 'left');
-					$this->db->join('ms_satuan d', 'd.id = c.id_unit', 'left');
 					$this->db->join('accessories e', 'e.id = a.id_material', 'left');
 					$this->db->join('ms_satuan f', 'f.id = e.id_unit', 'left');
 					$this->db->where('b.no_pr', $no_pr);
@@ -536,10 +574,18 @@ class Expense extends Admin_Controller
 						}
 					endforeach;
 
-					$this->db->insert_batch('tr_pr_detail_kasbon', $arrInsertDetail);
-					$this->db->update_batch('material_planning_base_on_produksi_detail', $arrUpdateDetail, 'id');
+					if (!empty($arrInsertDetail)) {
+						$this->db->insert_batch('tr_pr_detail_kasbon', $arrInsertDetail);
+						$this->db->update_batch('material_planning_base_on_produksi_detail', $arrUpdateDetail, 'id');
+					}
 				}
 			}
+			if ($this->sync_kasbon_total($no_doc) <= 0) {
+				$this->db->trans_rollback();
+				echo json_encode(['save' => false, 'id' => $id]);
+				return;
+			}
+
 			// if (is_numeric($id)) {
 			// 	$result = TRUE;
 			// } else {
@@ -714,7 +760,7 @@ class Expense extends Admin_Controller
 		$this->template->set('status', $this->status);
 		$this->template->set('data', $data);
 		$this->template->set('list_coa', $get_list_coa);
-		$this->template->set('list_pr_non_po', []);
+		$this->template->set('list_pr_non_po', empty($data->id_pr) ? $this->get_list_pr_non_po() : []);
 		$this->template->set('stsview', '');
 		$this->template->set('list_detail_pr_kasbon', $get_pr_detail_kasbon);
 		$this->template->title('Kasbon Form');
@@ -754,7 +800,7 @@ class Expense extends Admin_Controller
 		if ($results->tipe_pr !== '') {
 			if ($results->tipe_pr == 'pr departemen') {
 				$this->db->select('b.nm_lengkap');
-				$this->db->from('non_rutin_planning_header a');
+				$this->db->from('rutin_non_planning_header a');
 				$this->db->join('users b', 'b.id_user = a.created_by');
 				$this->db->where('a.no_pr', $results->id_pr);
 				$get_single_detail = $this->db->get()->row();
@@ -975,7 +1021,7 @@ class Expense extends Admin_Controller
 
 		foreach ($get_detail_kasbon as $detail_kasbon) :
 			if ($detail_kasbon['tipe_pr'] == 'pr departemen') {
-				$this->db->update('non_rutin_planning_detail', ['kasbon_created' => null], ['id' => $detail_kasbon['id_detail']]);
+				$this->db->update('rutin_non_planning_detail', ['kasbon_created' => null], ['id' => $detail_kasbon['id_detail']]);
 			} else if ($detail_kasbon['tipe_pr'] == 'pr asset') {
 				$this->db->update('tran_pr_header', ['kasbon_created' => null], ['id' => $detail_kasbon['id_detail']]);
 			} else {
@@ -3057,11 +3103,10 @@ class Expense extends Admin_Controller
 	{
 		$no_pr = $this->input->post('no_pr');
 
-		$this->db->select('if(c.nama IS NULL, e.stock_name, c.nama) as material_name, a.propose_purchase as qty, if(d.code IS NULL, f.code, d.code) as unit, b.category as tipe_pr, a.id, a.price_ref')
+		$this->db->select('if(c.nama IS NULL, e.stock_name, c.nama) as material_name, a.propose_purchase as qty, IFNULL(f.code, 'Pcs') as unit, b.category as tipe_pr, a.id, a.price_ref')
 			->from('material_planning_base_on_produksi_detail a')
 			->join('material_planning_base_on_produksi b', 'b.so_number = a.so_number')
 			->join('ms_inventory_category3 c', 'c.id_category3 = a.id_material', 'left')
-			->join('ms_satuan d', 'd.id = c.id_unit', 'left')
 			->join('accessories e', 'e.id = a.id_material', 'left')
 			->join('ms_satuan f', 'f.id = e.id_unit', 'left')
 			->where('b.no_pr', $no_pr)
@@ -3070,8 +3115,8 @@ class Expense extends Admin_Controller
 		$get_detail_pr_stok_material = $this->db->get()->result_array();
 
 		$this->db->select('a.id, a.nm_barang as material_name, a.qty, c.code as unit, a.harga as price, (a.qty * a.harga) as total_price,"pr departemen" as tipe_pr, 0 as price_ref')
-			->from('non_rutin_planning_detail a')
-			->join('non_rutin_planning_header b', 'b.no_pr = a.no_pr', 'left')
+			->from('rutin_non_planning_detail a')
+			->join('rutin_non_planning_header b', 'b.no_pr = a.no_pr', 'left')
 			->join('ms_satuan c', 'c.id = a.satuan', 'left')
 			->where('a.no_pr', $no_pr)
 			->where('b.metode_pembelian', '2')
@@ -3113,7 +3158,7 @@ class Expense extends Admin_Controller
 					$hasil .= '<td class="text-center">' . number_format($detail_pr['qty']) . ' <input type="hidden" class="qty_' . $detail_pr['id'] . '" value="' . $detail_pr['qty'] . '"></td>';
 					$hasil .= '<td class="text-center">' . $detail_pr['unit'] . '</td>';
 					$hasil .= '<td class="text-center"><input type="text" name="price_input_' . $detail_pr['id'] . '" class="form-control form-control-sm text-right price_input price_input_' . $detail_pr['id'] . ' autonum" data-no="' . $detail_pr['id'] . '" value="' . $price_ref . '"></td>';
-					$hasil .= '<td class="text-center"><input type="text" name="grand_total_' . $detail_pr['id'] . '" class="form-control form-control-sm text-right grand_total_' . $detail_pr['id'] . ' autonum" value="' . ($price_ref * $detail_pr['qty']) . '"></td>';
+					$hasil .= '<td class="text-center"><input type="text" name="grand_total_' . $detail_pr['id'] . '" class="form-control form-control-sm text-right grand_total_' . $detail_pr['id'] . ' autonum" value="' . ($price_ref * $detail_pr['qty']) . '" readonly></td>';
 					$hasil .= '<td class="text-center"><button type="button" class="btn btn-sm btn-danger del_detail" data-no="' . $detail_pr['id'] . '"><i class="fa fa-trash"></i></button></td>';
 					$hasil .= '</tr>';
 					$no++;
@@ -3134,7 +3179,7 @@ class Expense extends Admin_Controller
 					$hasil .= '<td class="text-center">' . number_format($detail_pr['qty']) . ' <input type="hidden" class="qty_' . $detail_pr['id'] . '" value="' . $detail_pr['qty'] . '"></td>';
 					$hasil .= '<td class="text-center">' . $detail_pr['unit'] . '</td>';
 					$hasil .= '<td class="text-center"><input type="text" name="price_input_' . $detail_pr['id'] . '" class="form-control form-control-sm text-right price_input price_input_' . $detail_pr['id'] . ' autonum" data-no="' . $detail_pr['id'] . '" value="' . $detail_pr['price'] . '"></td>';
-					$hasil .= '<td class="text-center"><input type="text" name="grand_total_' . $detail_pr['id'] . '" class="form-control form-control-sm text-right grand_total_' . $detail_pr['id'] . ' autonum" value="' . $detail_pr['total_price'] . '"></td>';
+					$hasil .= '<td class="text-center"><input type="text" name="grand_total_' . $detail_pr['id'] . '" class="form-control form-control-sm text-right grand_total_' . $detail_pr['id'] . ' autonum" value="' . $detail_pr['total_price'] . '" readonly></td>';
 					$hasil .= '<td class="text-center"><button type="button" class="btn btn-sm btn-danger del_detail" data-no="' . $detail_pr['id'] . '"><i class="fa fa-trash"></i></button></td>';
 					$hasil .= '</tr>';
 
@@ -3155,7 +3200,7 @@ class Expense extends Admin_Controller
 					$hasil .= '<td class="text-center">' . number_format($detail_pr['qty']) . ' <input type="hidden" class="qty_' . $detail_pr['id'] . '" value="' . $detail_pr['qty'] . '"></td>';
 					$hasil .= '<td class="text-center">' . $detail_pr['unit'] . '</td>';
 					$hasil .= '<td class="text-center"><input type="text" name="price_input_' . $detail_pr['id'] . '" class="form-control form-control-sm text-right price_input price_input_' . $detail_pr['id'] . ' autonum" data-no="' . $detail_pr['id'] . '" value="' . $detail_pr['price'] . '"></td>';
-					$hasil .= '<td class="text-center"><input type="text" name="grand_total_' . $detail_pr['id'] . '" class="form-control form-control-sm text-right grand_total_' . $detail_pr['id'] . ' autonum" value="' . $detail_pr['total_price'] . '"></td>';
+					$hasil .= '<td class="text-center"><input type="text" name="grand_total_' . $detail_pr['id'] . '" class="form-control form-control-sm text-right grand_total_' . $detail_pr['id'] . ' autonum" value="' . $detail_pr['total_price'] . '" readonly></td>';
 					$hasil .= '<td class="text-center"><button type="button" class="btn btn-sm btn-danger del_detail" data-no="' . $detail_pr['id'] . '"><i class="fa fa-trash"></i></button></td>';
 					$hasil .= '</tr>';
 
@@ -3362,21 +3407,32 @@ class Expense extends Admin_Controller
 		$no_pr = $post['no_pr'];
 
 		$this->db->select('a.id, a.no_pr, a.document');
-		$this->db->from('non_rutin_planning_header a');
+		$this->db->from('rutin_non_planning_header a');
 		$this->db->where('a.no_pr', $no_pr);
 		$get_pr_dept = $this->db->get()->row();
 
-		$this->db->select('a.no_pr, a.dokumen_pendukung');
-		$this->db->from('tran_pr_header a');
-		$this->db->where('a.no_pr', $no_pr);
-		$get_pr_asset = $this->db->get()->row();
+		// kolom dokumen_pendukung belum tentu ada di tran_pr_header
+		$get_pr_asset = null;
+		if ($this->db->field_exists('dokumen_pendukung', 'tran_pr_header')) {
+			$this->db->select('a.no_pr, a.dokumen_pendukung');
+			$this->db->from('tran_pr_header a');
+			$this->db->where('a.no_pr', $no_pr);
+			$query_pr_asset = $this->db->get();
+			if ($query_pr_asset) {
+				$get_pr_asset = $query_pr_asset->row();
+			}
+		}
 
 		$file_name = '';
 		$doc_file = '';
 		$to_doc_file = '';
 		if (!empty($get_pr_dept)) {
 			if (!empty($get_pr_dept->document)) {
-				$doc_file = 'assets/pr/' . $get_pr_dept->document;
+				// dokumen PR departemen di-upload ke uploads/PR (modul non_rutin); fallback assets/pr
+				$doc_file = 'uploads/PR/' . $get_pr_dept->document;
+				if (!file_exists(FCPATH . $doc_file) && file_exists(FCPATH . 'assets/pr/' . $get_pr_dept->document)) {
+					$doc_file = 'assets/pr/' . $get_pr_dept->document;
+				}
 				$to_doc_file = 'assets/expense/' . $get_pr_dept->document;
 				$file_name = $get_pr_dept->document;
 			}
@@ -3733,7 +3789,7 @@ class Expense extends Admin_Controller
 			if (count($check_detail)) {
 				if ($item['tipe_pr'] == 'pr departemen') {
 					$this->db->select('b.nm_lengkap');
-					$this->db->from('non_rutin_planning_header a');
+					$this->db->from('rutin_non_planning_header a');
 					$this->db->join('users b', 'b.id_user = a.created_by');
 					$this->db->where('a.no_pr', $item['id_pr']);
 					$get_single_detail = $this->db->get()->row();
@@ -3890,7 +3946,7 @@ class Expense extends Admin_Controller
 			if (count($check_detail)) {
 				if ($item['tipe_pr'] == 'pr departemen') {
 					$this->db->select('b.nm_lengkap');
-					$this->db->from('non_rutin_planning_header a');
+					$this->db->from('rutin_non_planning_header a');
 					$this->db->join('users b', 'b.id_user = a.created_by');
 					$this->db->where('a.no_pr', $item['id_pr']);
 					$get_single_detail = $this->db->get()->row();
