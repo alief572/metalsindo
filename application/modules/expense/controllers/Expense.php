@@ -1250,6 +1250,16 @@ class Expense extends Admin_Controller
 					$result = true;
 				}
 			} else {
+				// Jurnal BUK014 (draft ke tabel jurnal, diposting di Payment Jurnal) untuk kasbon = expense.
+				// Kasbon < expense dijurnal saat pembayaran Request Payment, kasbon > expense saat pengembalian disetujui.
+				$this->load->model('expense/Expense_jurnal_model');
+				$this->db->trans_begin();
+				$jurnal = $this->Expense_jurnal_model->buat_saat_approve($get_expense);
+				if (!$jurnal['ok']) {
+					$this->db->trans_rollback();
+					echo json_encode(array('save' => false, 'id' => $id, 'message' => $jurnal['message']));
+					return;
+				}
 				if ($get_expense->id_kasbon != null && $get_expense->kurang_bayar > 0) {
 					$data = array(
 						array(
@@ -1300,6 +1310,12 @@ class Expense extends Admin_Controller
 						'status' => 2,
 					);
 					$this->db->update('tr_expense_detail', $detail, ['id' => $item->id]);
+				}
+				if ($this->db->trans_status() === false) {
+					$this->db->trans_rollback();
+					$result = false;
+				} else {
+					$this->db->trans_commit();
 				}
 
 				// if ($get_expense->pettycash !== '' && $get_expense->pettycash !== null) {

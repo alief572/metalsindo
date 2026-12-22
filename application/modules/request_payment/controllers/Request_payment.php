@@ -1300,7 +1300,41 @@ class Request_payment extends Admin_Controller
 						}
 					}
 
+					$exp_kasbon = null;
 					if ($tipe[$keys] == 'expense') {
+						$exp_kasbon = $this->db->get_where('tr_expense', ['no_doc' => $no_doc[$keys]])->row();
+						if (empty($exp_kasbon) || empty($exp_kasbon->id_kasbon) || !empty($exp_kasbon->pettycash)) {
+							$exp_kasbon = null;
+						}
+					}
+
+					// Expense kasbon (kasbon < expense): template BUK014. Debet expense per item, kredit Advance Purchase,
+					// debet admin bank. Baris bank ditambahkan di bawah (sama dengan tipe lain).
+					if (!empty($exp_kasbon)) {
+						$this->load->model('expense/Expense_jurnal_model');
+						$bk = $this->Expense_jurnal_model->lines_pembayaran($exp_kasbon, $bank_admin[$keys]);
+						if (!$bk['ok']) {
+							$this->db->trans_rollback();
+							echo json_encode(['hasil' => 0, 'pesan' => $bk['message']]);
+							return;
+						}
+						$this->db->update('tr_expense_detail', ['status' => '2'], ['no_doc' => $no_doc[$keys], 'status' => '1']);
+						foreach ($bk['lines'] as $l) {
+							$det_Jurnaltes1[] = array(
+								'nomor' => $nomor_jurnal,
+								'tanggal' => $payment_date,
+								'tipe' => 'BUK',
+								'no_perkiraan' => $l['coa'],
+								'keterangan' => $keterangan[$keys],
+								'no_request' => $no_doc[$keys],
+								'debet' => $l['debet'],
+								'kredit' => $l['kredit'],
+								'no_reff' =>  $no_doc[$keys],
+								'jenis_jurnal' => Expense_jurnal_model::KODE,
+								'nocust' => $nama[$keys]
+							);
+						}
+					} elseif ($tipe[$keys] == 'expense') {
 						$rec = $this->db->query("select * from tr_expense_detail where no_doc='" . $no_doc[$keys] . "' and status = '1'")->result();
 						// $rec = $this->db->get_where('payment_approve_details', ['payment_id' => $val])->result();
 						$this->db->update('tr_expense_detail', ['status' => '2'], ['no_doc' => $no_doc[$keys], 'status' => '1']);
@@ -1442,6 +1476,7 @@ class Request_payment extends Admin_Controller
 
 
 					//bank coa
+					$jenis_baris = !empty($exp_kasbon) ? Expense_jurnal_model::KODE : $jenis_jurnal;
 					$det_Jurnaltes1[] = array(
 						'nomor' => $nomor_jurnal,
 						'tanggal' => $payment_date,
@@ -1452,7 +1487,7 @@ class Request_payment extends Admin_Controller
 						'debet' => ($bank_nilai[$keys] < 0 ? ($bank_nilai[$keys] * -1) : 0),
 						'kredit' => ($bank_nilai[$keys] >= 0 ? $bank_nilai[$keys] : 0),
 						'no_reff' =>  $no_doc[$keys],
-						'jenis_jurnal' => $jenis_jurnal,
+						'jenis_jurnal' => $jenis_baris,
 						'nocust' => $nama[$keys]
 					);
 					if ($bank_admin[$keys] > 0) {
@@ -1467,7 +1502,7 @@ class Request_payment extends Admin_Controller
 							'debet' => 0,
 							'kredit' => $bank_admin[$keys],
 							'no_reff' =>  $no_doc[$keys],
-							'jenis_jurnal' => $jenis_jurnal,
+							'jenis_jurnal' => $jenis_baris,
 							'nocust' => $nama[$keys]
 						);
 					}
@@ -1840,6 +1875,20 @@ class Request_payment extends Admin_Controller
 
 		$this->db->update('tr_pengembalian_expense', ['status' => 1, 'app_by' => $this->auth->user_id(), 'app_date' => date('Y-m-d H:i:s')], ['id' => $id]);
 
+		// Jurnal BUK014 (kasbon > expense): dibuat saat total pengembalian disetujui sudah lunas.
+		$pesan = '';
+		$return = $this->db->get_where('tr_pengembalian_expense', ['id' => $id])->row();
+		$expense = !empty($return) ? $this->db->get_where('tr_expense', ['no_doc' => $return->no_doc])->row() : null;
+		if (!empty($expense)) {
+			$this->load->model('expense/Expense_jurnal_model');
+			$jurnal = $this->Expense_jurnal_model->buat_saat_pengembalian($expense);
+			if (!$jurnal['ok']) {
+				$this->db->trans_rollback();
+				echo json_encode(['status' => 0, 'pesan' => $jurnal['message']]);
+				return;
+			}
+		}
+
 		if ($this->db->trans_status() === false) {
 			$this->db->trans_rollback();
 			$valid = 0;
@@ -1849,7 +1898,8 @@ class Request_payment extends Admin_Controller
 		}
 
 		echo json_encode([
-			'status' => $valid
+			'status' => $valid,
+			'pesan' => $pesan
 		]);
 	}
 
