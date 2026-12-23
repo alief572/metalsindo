@@ -98,10 +98,31 @@ class Price_reference_purchase extends Admin_Controller
             }
             $evidence = 'uploads/price_reference/' . $this->upload->data('file_name');
         }
-        list($ok, $pesan) = $this->pc->simpan_prp((string) $this->input->post('id'), str_replace(',', '', (string) $this->input->post('cp')),
+        $id_material = (string) $this->input->post('id');
+        list($ok, $pesan) = $this->pc->simpan_prp($id_material, str_replace(',', '', (string) $this->input->post('cp')),
             (string) $this->input->post('note'), $evidence, $this->auth->user_name() ?: 'admin');
-        if ($ok && function_exists('history')) {
-            history('Update Price Reference Purchase ' . $this->input->post('id'));
+        if ($ok) {
+            if (function_exists('history')) {
+                history('Update Price Reference Purchase ' . $id_material);
+            }
+            $m = $this->pc->material($id_material);
+            $nm = $m ? $m['nama'] : $id_material;
+            $penerima = $this->pc->penerima_notif();
+            $now = date('Y-m-d H:i:s');
+            $tgl = date('Y-m-d');
+            foreach ($penerima as $uid) {
+                $this->db->insert('pc_notifikasi', [
+                    'id_user'    => $uid,
+                    'jenis'      => 'PRICE_REF_UPDATE',
+                    'id_material'=> $id_material,
+                    'modul'      => 'Price Reference',
+                    'link'       => 'price_reference_purchase',
+                    'pesan'      => 'Price Reference Costing ' . $nm . ' diperbarui. Jalankan Update Costing untuk menghitung ulang.',
+                    'dibaca'     => 0,
+                    'tgl'        => $tgl,
+                    'created_on' => $now,
+                ]);
+            }
         }
         $this->_json(['status' => $ok ? 1 : 0, 'pesan' => $pesan]);
     }

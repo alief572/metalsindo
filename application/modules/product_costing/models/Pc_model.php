@@ -402,6 +402,29 @@ class Pc_model extends CI_Model
                 $sum['tanpa']++;
             }
         }
+        // Notifikasi ringkasan hasil update costing ke semua penerima
+        if ($this->db->trans_status()) {
+            if ($penerima === null) {
+                $penerima = $this->penerima_notif();
+            }
+            $total_dihitung = $sum['lengkap'] + $sum['sebagian'];
+            $pesan_sum = 'Update Costing selesai: ' . $total_dihitung . ' material dihitung'
+                . ($sum['blokir'] ? ', ' . $sum['blokir'] . ' diblokir (Price Reference kedaluwarsa)' : '')
+                . ($sum['tanpa']  ? ', ' . $sum['tanpa']  . ' tanpa Price Reference' : '') . '.';
+            foreach ($penerima as $uid) {
+                $this->db->insert('pc_notifikasi', [
+                    'id_user'    => $uid,
+                    'jenis'      => 'UPDATE_COSTING',
+                    'id_material'=> null,
+                    'modul'      => 'Product Costing',
+                    'link'       => 'product_costing',
+                    'pesan'      => $pesan_sum,
+                    'dibaca'     => 0,
+                    'tgl'        => $tgl,
+                    'created_on' => $now,
+                ]);
+            }
+        }
         $this->db->trans_complete();
         return $this->db->trans_status() ? $sum : null;
     }

@@ -34,8 +34,27 @@ class Master_rate_umum extends Admin_Controller
         $this->auth->restrict($this->managePermission);
         $user = $this->auth->user_name() ?: 'admin';
         list($ok, $pesan, $ver) = $this->mru->simpan((array) $this->input->post('rate'), $user);
-        if ($ok && function_exists('history')) {
-            history('Save Master Rate Umum v' . $ver);
+        if ($ok) {
+            if (function_exists('history')) {
+                history('Save Master Rate Umum v' . $ver);
+            }
+            $this->load->model('product_costing/pc_model', 'pc');
+            $penerima = $this->pc->penerima_notif();
+            $now = date('Y-m-d H:i:s');
+            $tgl = date('Y-m-d');
+            foreach ($penerima as $uid) {
+                $this->db->insert('pc_notifikasi', [
+                    'id_user'    => $uid,
+                    'jenis'      => 'RATE_UMUM_UPDATE',
+                    'id_material'=> null,
+                    'modul'      => 'Master Rate Umum',
+                    'link'       => 'master_rate_umum',
+                    'pesan'      => 'Master Rate Umum versi baru (v' . $ver . ') telah disimpan. Jalankan Update Costing untuk menghitung ulang.',
+                    'dibaca'     => 0,
+                    'tgl'        => $tgl,
+                    'created_on' => $now,
+                ]);
+            }
         }
         $this->output->set_content_type('application/json')->set_output(json_encode(['status' => $ok ? 1 : 0, 'pesan' => $pesan]));
     }
