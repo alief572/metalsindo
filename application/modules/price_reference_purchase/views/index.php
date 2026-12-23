@@ -98,36 +98,63 @@ $e = function ($x) {
                 var m = r.m, cur = r.cur, lp = r.lp, K = r.kurs, ks = r.kurs_semua || { spot: K, '10': K, '30': K };
                 $('#mdlTtl').text('Update Price Reference Purchase - ' + m.nama);
 
-                // Bangun tabel PRICELIST (Book Price dengan 3 variasi kurs + baris Dolar)
+                // Bangun tabel PRICELIST (Book Price + LME dengan 3 variasi kurs + baris Dolar)
                 var book = r.book;
-                var plRows = '';
-                if (book != null) {
-                    // Kurs Terbaru, Kurs 10 Hari, Kurs 30 Hari
+                var lme  = r.lme || null; // { lme10, lme30, lmespot } atau null
+
+                // Apakah ada data yang bisa ditampilkan?
+                var hasData = (book != null) || (lme != null);
+
+                var plTable = '';
+                if (!hasData) {
+                    plTable = '<div class="well well-sm"><b>Referensi harga:</b> Book Price <i>belum ada di Bookprice Material</i> (lihat juga Master LME untuk Non Ferrous).</div>';
+                } else {
+                    // Kolom header: Book Price selalu ada; LME hanya bila ada data LME
+                    var hasLme = lme != null;
+                    var thead = '<tr><th>Keterangan</th><th class="text-right">Kurs</th>'
+                        + '<th class="text-right">Book Price</th>'
+                        + (hasLme ? '<th class="text-right">LME 10 Hari</th><th class="text-right">LME 30 Hari</th><th class="text-right">LME SPOT</th>' : '')
+                        + '</tr>';
+
+                    // Helper: nilai Rp = nilai_usd * kurs, tampil "-" bila tidak ada
+                    function rpCell(valUsd, kurs) {
+                        if (valUsd == null) return '<td class="text-right">-</td>';
+                        return '<td class="text-right">Rp ' + fmt(valUsd * kurs, 2) + ' ,-</td>';
+                    }
+                    function usdCell(valUsd) {
+                        if (valUsd == null) return '<td class="text-right">-</td>';
+                        return '<td class="text-right">$ ' + fmt(valUsd, 2) + ' ,-</td>';
+                    }
+                    function bookCell(val) {
+                        return val != null ? '<td class="text-right">Rp ' + fmt(val, 2) + ' ,-</td>' : '<td class="text-right">-</td>';
+                    }
+
                     var kursRows = [
                         { label: 'Kurs Terbaru', k: ks.spot },
                         { label: 'Kurs 10 Hari', k: ks['10'] },
                         { label: 'Kurs 30 Hari', k: ks['30'] },
                     ];
+                    var tbody = '';
                     $.each(kursRows, function (i, row) {
-                        plRows += '<tr>'
+                        tbody += '<tr>'
                             + '<td>' + esc(row.label) + '</td>'
                             + '<td class="text-right">Rp ' + fmt(row.k, 0) + ' ,-</td>'
-                            + '<td class="text-right">Rp ' + fmt(book, 2) + ' ,-</td>'
+                            + bookCell(book)
+                            + (hasLme ? rpCell(lme.lme10, row.k) + rpCell(lme.lme30, row.k) + rpCell(lme.lmespot, row.k) : '')
                             + '</tr>';
                     });
-                    // Baris Dolar (Book Price / kurs spot)
-                    var bookDolar = ks.spot > 0 ? book / ks.spot : 0;
-                    plRows += '<tr>'
+                    // Baris Dolar
+                    var bookDolar = (book != null && ks.spot > 0) ? book / ks.spot : null;
+                    tbody += '<tr>'
                         + '<td>Dolar</td>'
                         + '<td class="text-right">-</td>'
-                        + '<td class="text-right">$ ' + fmt(bookDolar, 2) + ' ,-</td>'
+                        + (bookDolar != null ? '<td class="text-right">$ ' + fmt(bookDolar, 2) + ' ,-</td>' : '<td class="text-right">-</td>')
+                        + (hasLme ? usdCell(lme.lme10) + usdCell(lme.lme30) + usdCell(lme.lmespot) : '')
                         + '</tr>';
+
+                    plTable = '<div class="table-responsive" style="margin-bottom:10px"><table class="table table-bordered table-condensed" style="margin-bottom:0">'
+                        + '<thead>' + thead + '</thead><tbody>' + tbody + '</tbody></table></div>';
                 }
-                var plTable = book != null
-                    ? '<div class="table-responsive" style="margin-bottom:10px"><table class="table table-bordered table-condensed" style="margin-bottom:0">'
-                        + '<thead><tr><th>Keterangan</th><th class="text-right">Kurs</th><th class="text-right">Book Price</th></tr></thead>'
-                        + '<tbody>' + plRows + '</tbody></table></div>'
-                    : '<div class="well well-sm"><b>Referensi harga:</b> Book Price <i>belum ada di Bookprice Material</i> (lihat juga Master LME untuk Non Ferrous).</div>';
 
                 var h = '<form id="frmPrp" enctype="multipart/form-data">' +
                     (cur ? '<p>Costing Price saat ini: <b>' + fmt(cur.cp_usd, 2) + ' USD</b> &middot; Berlaku s/d <b>' + dmy(cur.sd) + '</b> &middot; Masa berlaku ' + esc(m.tipe) + ' (global): <b>' + esc(r.opsi) + '</b></p>' : '<div class="alert alert-info">Material ini belum memiliki Price Reference Purchase.</div>') +

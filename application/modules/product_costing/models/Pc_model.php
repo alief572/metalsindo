@@ -160,6 +160,24 @@ class Pc_model extends CI_Model
         return $r ? (float) $r['nilai_bookprice'] : null;
     }
 
+    /**
+     * Data LME untuk material Non Ferrous dari ms_pricelistnfr.
+     * Kolom: bottom_price10, bottom_price30, bottom_pricespot (nilai USD/satuan).
+     * Hasil array ['lme10' => float, 'lme30' => float, 'lmespot' => float] atau null bila tidak ada.
+     */
+    public function lme_material($id)
+    {
+        $r = $this->db->query("SELECT bottom_price10, bottom_price30, bottom_pricespot FROM ms_pricelistnfr WHERE id_category3 = ? LIMIT 1", [$id])->row_array();
+        if (!$r) {
+            return null;
+        }
+        return [
+            'lme10'   => (float) $r['bottom_price10'],
+            'lme30'   => (float) $r['bottom_price30'],
+            'lmespot' => (float) $r['bottom_pricespot'],
+        ];
+    }
+
     /** Simpan harga baru + turunkan Price Reference Costing. Hasil [ok, pesan] */
     public function simpan_prp($id, $cp, $note, $evidence, $user)
     {
