@@ -1227,8 +1227,17 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 		$this->auth->restrict($this->addPermission);
 		$post = $this->input->post();
 
-		// print_r($post);
-		// exit;
+		// Validasi: penawaran tidak boleh sudah punya SPK Marketing aktif
+		$no_penawaran = $post['no_penawaran'];
+		$cek_spk = $this->db->get_where('tr_spk_marketing', array('no_penawaran' => $no_penawaran, 'deleted' => 0))->row();
+		if (!empty($cek_spk)) {
+			echo json_encode(array(
+				'pesan'  => 'Penawaran ' . $no_penawaran . ' sudah diproses menjadi SPK (' . $cek_spk->no_surat . '). Tidak dapat membuat SPK baru untuk penawaran yang sama.',
+				'code'   => '',
+				'status' => 0
+			));
+			return;
+		}
 
 		$code = $this->Inventory_4_model->generate_code();
 		$no_surat = $this->Inventory_4_model->BuatNomor();
@@ -1318,8 +1327,17 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 		$this->auth->restrict($this->addPermission);
 		$post = $this->input->post();
 
-		// print_r($post);
-		// exit;
+		// Validasi: penawaran tidak boleh sudah punya SPK Marketing aktif
+		$no_penawaran = $post['no_penawaran'];
+		$cek_spk = $this->db->get_where('tr_spk_marketing', array('no_penawaran' => $no_penawaran, 'deleted' => 0))->row();
+		if (!empty($cek_spk)) {
+			echo json_encode(array(
+				'pesan'  => 'Penawaran ' . $no_penawaran . ' sudah diproses menjadi SPK (' . $cek_spk->no_surat . '). Tidak dapat membuat SPK baru untuk penawaran yang sama.',
+				'code'   => '',
+				'status' => 0
+			));
+			return;
+		}
 
 		$code = $this->Inventory_4_model->generate_code();
 		$no_surat = $this->Inventory_4_model->BuatNomor();
@@ -2134,7 +2152,15 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 	{
 		$id 	= $this->input->post('id');
 		$id_bentuk = $this->input->post('id_bentuk');
-		$result	= $this->db->get_where('tr_penawaran', array('id_customer' => $id, 'status' => 'N'))->result_array();
+		// Hanya tampilkan penawaran yang belum punya SPK Marketing aktif (deleted = 0)
+		$result	= $this->db
+			->select('a.no_penawaran, a.no_surat')
+			->from('tr_penawaran a')
+			->where('a.id_customer', $id)
+			->where('a.status', 'N')
+			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
+			->get()
+			->result_array();
 
 		$option	= "<option value='0'>--Pilih--</option>";
 		foreach ($result as $val => $valx) {
@@ -2149,7 +2175,16 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 	public function get_penawaran_slitting()
 	{
 		$id 	= $this->input->post('id');
-		$result	= $this->db->get_where('tr_penawaran', array('id_customer' => $id, 'status' => 'N', 'type' => 'slitting'))->result_array();
+		// Hanya tampilkan penawaran slitting yang belum punya SPK Marketing aktif (deleted = 0)
+		$result	= $this->db
+			->select('a.no_penawaran, a.no_surat')
+			->from('tr_penawaran a')
+			->where('a.id_customer', $id)
+			->where('a.status', 'N')
+			->where('a.type', 'slitting')
+			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
+			->get()
+			->result_array();
 
 		$option	= "<option value='0'>--Pilih--</option>";
 		foreach ($result as $val => $valx) {
