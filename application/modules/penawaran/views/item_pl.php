@@ -83,7 +83,7 @@ $mu = $hd && isset($hd->mata_uang) ? $hd->mata_uang : '';
 			if (!b) { $('#material').prop('disabled', true).html('<option value="">-- Pilih bentuk dahulu --</option>').trigger('change.select2'); return; }
 			$.getJSON(siteurl + 'penawaran/materials_by_bentuk', { id_bentuk: b }, function (r) {
 				var h = '<option value="">-- Pilih Material --</option>';
-				$.each(r, function (i, x) { h += '<option value="' + x.id + '"' + (x.id === keep ? ' selected' : '') + '>' + $('<div>').text(x.nama).html() + (x.pl ? '  \u2713 pricelist' : '') + '</option>'; });
+				$.each(r, function (i, x) { h += '<option value="' + x.id + '"' + (x.id === keep ? ' selected' : '') + '>' + $('<div>').text(x.id + ' | ' + x.nama + ' | ' + (x.maker || '-')).html() + (x.pl ? '  \u2713 pricelist' : '') + '</option>'; });
 				$('#material').prop('disabled', false).html(h).trigger('change.select2');
 				if (keep) { loadInfo(keep, true); }
 			});

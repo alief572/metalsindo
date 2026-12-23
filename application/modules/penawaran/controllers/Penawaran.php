@@ -2090,7 +2090,7 @@ class Penawaran extends Admin_Controller
 	{
 		$this->auth->restrict($this->viewPermission);
 		$this->load->model('pricelist_dasar/pricelist_model', 'plm');
-		$rows = $this->db->query("SELECT id_category3 AS id, nama FROM ms_inventory_category3 WHERE deleted = '0' AND id_bentuk = ? ORDER BY nama", [(string) $this->input->get('id_bentuk')])->result_array();
+		$rows = $this->db->query("SELECT id_category3 AS id, nama, TRIM(maker) AS maker FROM ms_inventory_category3 WHERE deleted = '0' AND id_bentuk = ? ORDER BY nama", [(string) $this->input->get('id_bentuk')])->result_array();
 		foreach ($rows as &$r) {
 			$r['pl'] = $this->plm->dirilis($r['id']) ? 1 : 0;
 		}
