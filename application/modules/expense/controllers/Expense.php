@@ -1250,7 +1250,7 @@ class Expense extends Admin_Controller
 					$result = true;
 				}
 			} else {
-				// Jurnal BUK014 (draft ke tabel jurnal, diposting di Payment Jurnal) untuk kasbon = expense.
+				// Jurnal JV018 (langsung ke acc_javh + acc_jurnal) untuk kasbon = expense.
 				// Kasbon < expense dijurnal saat pembayaran Request Payment, kasbon > expense saat pengembalian disetujui.
 				$this->load->model('expense/Expense_jurnal_model');
 				$this->db->trans_begin();

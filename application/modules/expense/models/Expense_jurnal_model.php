@@ -23,6 +23,9 @@
 class Expense_jurnal_model extends CI_Model
 {
 	const KODE = 'BUK014';
+	// Kasbon = expense (approve Management): template JV018, langsung ke acc_javh + acc_jurnal
+	const KODE_JV = 'JV018';
+	const JENIS_TRANS_JV = 'kasbon_expense';
 
 	/* Dokumen expense berbasis kasbon (bukan petty cash)? */
 	public function is_kasbon_expense($expense)
@@ -94,21 +97,146 @@ class Expense_jurnal_model extends CI_Model
 		return array('ok' => true, 'message' => '', 'lines' => $lines, 'total_kasbon' => round($total_kasbon), 'total_expense' => round($total_expense));
 	}
 
-	/* Kasbon = expense: dipanggil saat approve Management. */
+	/*
+	 * Kasbon = expense: dipanggil saat approve Management.
+	 * Template Master Jurnal JV018 "Pengembalian kasbon jika expense vs kasbon sama":
+	 *   Debet  : COA per item realisasi (COA yang dipilih saat PR); COA template dipakai bila item belum ber-COA
+	 *   Kredit : COA template (Advance Purchase) sebesar nilai kasbon
+	 * Ditulis langsung ke acc_javh + acc_jurnal (tipe JV, nomor 101-AJVyy.....), tanpa DBACC.
+	 */
 	public function buat_saat_approve($expense)
 	{
 		if (!$this->is_kasbon_expense($expense) || (float) $expense->kurang_bayar > 0 || (float) $expense->lebih_bayar > 0) {
 			return array('ok' => true, 'message' => '', 'nomor' => '');
 		}
-		$tpl = $this->template();
+		if ($this->exists_jv($expense->no_doc)) {
+			return array('ok' => true, 'message' => '', 'nomor' => '');
+		}
+
+		$tpl = $this->template_jv();
 		if (!$tpl['ok']) {
 			return $tpl;
 		}
-		$res = $this->lines_kasbon($expense, $tpl);
-		if (!$res['ok']) {
-			return $res;
+
+		// Baris debet per item realisasi + kredit advance sebesar total kasbon
+		$details = $this->db->get_where('tr_expense_detail', array('no_doc' => $expense->no_doc))->result();
+		$lines = array();
+		$total_kasbon = 0;
+		foreach ($details as $d) {
+			if (!empty($d->id_kasbon)) {
+				$total_kasbon += (float) $d->kasbon;
+				continue;
+			}
+			$nilai = (float) $d->expense;
+			if ($nilai <= 0) {
+				continue;
+			}
+			$coa = trim((string) $d->coa) !== '' ? trim((string) $d->coa) : $tpl['debet'];
+			$lines[] = $this->line($coa, 'Realisasi ' . $expense->id_kasbon . ' - ' . $d->deskripsi, $nilai, 0);
 		}
-		return $this->simpan($expense, $res['lines'], date('Y-m-d'));
+		if ($total_kasbon > 0) {
+			$lines[] = $this->line($tpl['kredit'], 'Pertanggungjawaban Kasbon ' . $expense->id_kasbon, 0, $total_kasbon);
+		}
+
+		return $this->simpan_jv($expense, $lines, date('Y-m-d'));
+	}
+
+	/* COA Debet & Kredit template JV018. */
+	public function template_jv()
+	{
+		$rows = $this->db->query(
+			'SELECT no_perkiraan, posisi FROM acc_master_oto_jurnal_detail WHERE kode_master_jurnal = ? ORDER BY CAST(parameter_no AS UNSIGNED), id',
+			array(self::KODE_JV)
+		)->result();
+		$debet = '';
+		$kredit = '';
+		foreach ($rows as $r) {
+			$pos = strtoupper(substr(trim((string) $r->posisi), 0, 1));
+			$coa = trim((string) $r->no_perkiraan);
+			if ($coa === '') {
+				continue;
+			}
+			if ($pos === 'D' && $debet === '') {
+				$debet = $coa;
+			} elseif ($pos === 'K' && $kredit === '') {
+				$kredit = $coa;
+			}
+		}
+		if ($debet === '' || $kredit === '') {
+			return $this->fail('Master Jurnal ' . self::KODE_JV . ' belum lengkap (butuh 1 baris Debet dan 1 baris Kredit berisi COA).');
+		}
+		return array('ok' => true, 'message' => '', 'debet' => $debet, 'kredit' => $kredit);
+	}
+
+	/* Jurnal JV018 untuk dokumen ini sudah ada di acc_jurnal? */
+	public function exists_jv($no_doc)
+	{
+		return $this->db->where(array('no_reff' => substr((string) $no_doc, 0, 25), 'jenis_trans' => self::JENIS_TRANS_JV))
+			->count_all_results('acc_jurnal') > 0;
+	}
+
+	/* Tulis jurnal JV ke acc_javh (header) + acc_jurnal (detail). */
+	protected function simpan_jv($expense, $lines, $tgl)
+	{
+		$debet = 0;
+		$kredit = 0;
+		foreach ($lines as $l) {
+			$debet += $l['debet'];
+			$kredit += $l['kredit'];
+		}
+		if ($debet <= 0 || $debet !== $kredit) {
+			return $this->fail('Jurnal ' . self::KODE_JV . ' tidak balance (debet ' . number_format($debet) . ', kredit ' . number_format($kredit) . ').');
+		}
+
+		$this->load->model('jurnal_nomor/Jurnal_model');
+		$nomor = $this->Jurnal_model->get_Nomor_Jurnal_Sales('101', $tgl);
+		if (empty($nomor)) {
+			return $this->fail('Gagal membuat nomor jurnal JV.');
+		}
+
+		$user = (string) $this->auth->user_id();
+		$ket_header = 'PERTANGGUNGJAWABAN KASBON ' . $expense->id_kasbon . ' - ' . $expense->no_doc;
+		$rows = array();
+		foreach ($lines as $l) {
+			$rows[] = array(
+				'tipe'         => 'JV',
+				'nomor'        => $nomor,
+				'tanggal'      => $tgl,
+				'no_perkiraan' => substr((string) $l['coa'], 0, 10),
+				'keterangan'   => mb_substr($l['keterangan'] . ' (' . $expense->no_doc . ')', 0, 350),
+				'no_reff'      => substr((string) $expense->no_doc, 0, 25),
+				'debet'        => $l['debet'],
+				'kredit'       => $l['kredit'],
+				'jenis_trans'  => self::JENIS_TRANS_JV,
+				'stspos'       => '0',
+				'created_on'   => date('Y-m-d H:i:s'),
+				'created_by'   => $user,
+			);
+		}
+
+		$header = array(
+			'nomor'         => $nomor,
+			'tgl'           => $tgl,
+			'jml'           => $debet,
+			'kdcab'         => '101',
+			'koreksi_no'    => '-',
+			'jenis'         => 'V',
+			'keterangan'    => mb_substr($ket_header, 0, 350),
+			'bulan'         => (int) date('n', strtotime($tgl)),
+			'tahun'         => (int) date('Y', strtotime($tgl)),
+			'user_id'       => substr($user, 0, 20),
+			'memo'          => '',
+			'tgl_jvkoreksi' => $tgl,
+		);
+
+		if (!$this->db->insert_batch('acc_jurnal', $rows)) {
+			return $this->fail('Gagal menyimpan jurnal ' . self::KODE_JV . ' ke acc_jurnal.');
+		}
+		if (!$this->db->insert('acc_javh', $header)) {
+			$this->db->delete('acc_jurnal', array('nomor' => $nomor, 'jenis_trans' => self::JENIS_TRANS_JV));
+			return $this->fail('Gagal menyimpan header jurnal ' . self::KODE_JV . ' ke acc_javh.');
+		}
+		return array('ok' => true, 'message' => '', 'nomor' => $nomor);
 	}
 
 	/*
