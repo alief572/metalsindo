@@ -138,7 +138,7 @@ foreach ($results['header'] as $header) {
 						<tr>
 							<td><?= $numb; ?></td>
 							<td><?= $record->nama_category3 . '|' . $record->maker ?></td>
-							<td>Rp. <?= number_format($record->harga_penawaran_cust, 2) ?><?= !empty($record->di_bawah_pl) ? ' <span class="label label-warning" title="Di bawah Pricelist; ikut Approval Direktur">di bawah Pricelist</span>' : '' ?></td>
+							<td>Rp. <?= number_format($record->harga_penawaran_cust, 2) ?><?= ((float)$record->harga_penawaran_cust < (float)$record->bottom && (float)$record->bottom > 0) ? ' <span class="label label-warning" title="Di bawah Pricelist; ikut Approval Direktur">di bawah Pricelist</span>' : '' ?></td>
 							<td style="padding-left:20px">
 								<?php if ($ENABLE_VIEW) : ?>
 									<a class="btn btn-primary btn-sm view" href="javascript:void(0)" title="View" data-id_child_penawaran="<?= $record->id_child_penawaran ?>"><i class="fa fa-eye"></i>
