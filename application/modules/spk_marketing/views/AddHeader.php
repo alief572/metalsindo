@@ -172,7 +172,7 @@ $tanggal = date('Y-m-d');
 												<th style="min-width:100px;">Part Number</th>
 												<th style="min-width:120px;">Harga Penawaran</th>
 												<th style="min-width:120px;">Harga Deal / Kg</th>
-												<th style="min-width:100px;">Disc</th>
+												<th style="min-width:100px;" hidden>Disc</th>
 												<th style="min-width:80px;">Qty (KG)</th>
 												<th style="min-width:80px;" hidden>Weight / Coil</th>
 												<th style="min-width:80px;" hidden>Total Wight</th>
@@ -409,6 +409,7 @@ $tanggal = date('Y-m-d');
 			data: "no_penawaran=" + no_penawaran,
 			success: function(html) {
 				$("#list_penawaran_slot").html(html);
+				recalculateFooter();
 			}
 		});
 

@@ -762,10 +762,12 @@ class Spk_marketing extends Admin_Controller
 			$loop++;
 			$id_category3 = $row_dt->id_category3;
 			$harga_penawaran_fmt = number_format($row_dt->harga_penawaran_cust, 2, ',', '.');
+			$qty_penawaran = (float) $row_dt->forecast; // Qty default dari penawaran (Kg), masih bisa diedit
+			$qty_penawaran_fmt = number_format($qty_penawaran, 2, ',', '.');
+			$th = $qty_penawaran * (float) $row_dt->harga_penawaran_cust;
+			$thg = number_format($th, 2, ',', '.');
 			$crcl	= !empty($idcr) ? $this->db->query("SELECT * FROM dt_inquery_transaksi WHERE no_inquery = '$idcr' AND id_category3='$id_category3' ")->result() : [];
 			$jcc = 0;
-			$th = 0;
-			$thg = '0,00';
 			echo "
 		<tr id='tabel_penawaran_$loop'>
 			<th hidden><input type='text' class='form-control' value='$row_dt->id_child_penawaran' readonly id='dp_id_child_penawaran_$loop' required name='dp[$loop][id_child_penawaran]'></th>
@@ -777,8 +779,8 @@ class Spk_marketing extends Admin_Controller
 			<th id='part_number'><input type='text' class='form-control' value='$row_dt->lotno' readonly id='dp_part_number_$loop' required name='dp[$loop][part_number]'></th>
 			<th><input type='text' class='form-control nominal-format' value='$harga_penawaran_fmt' readonly id='dp_hgpenwaran_$loop' required name='dp[$loop][hgpenaaran]'></th>
 			<th><input type='text' class='form-control nominal-format' value='$harga_penawaran_fmt' onchange='return AksiDetail($loop);' id='dp_hgdeal_$loop' required name='dp[$loop][hgdeal]'></th>
-			<th><input type='text' class='form-control nominal-format' value='0' onchange='return onItemDiscountInput($loop);' id='dp_discount_$loop' name='dp[$loop][nominal_discount]'></th>
-			<th ><input type='text' class='form-control nominal-format' onchange='return AksiDetail($loop);' id='dp_qty_$loop' required name='dp[$loop][qty]'></th>
+			<th hidden><input type='text' class='form-control nominal-format' value='0' onchange='return onItemDiscountInput($loop);' id='dp_discount_$loop' name='dp[$loop][nominal_discount]'></th>
+			<th ><input type='text' class='form-control nominal-format' value='$qty_penawaran_fmt' onchange='return AksiDetail($loop);' id='dp_qty_$loop' required name='dp[$loop][qty]'></th>
 			<th hidden><input type='text' class='form-control' onchange='return AksiDetail($loop);'id='dp_weight_$loop' required name='dp[$loop][weight]'></th>
 			<th id='total_weight_$loop' hidden><input type='text' class='form-control' value='$jcc'  id='dp_twight_$loop' required name='dp[$loop][twight]'></th>
 			<th id='total_harga_$loop'><div hidden><input type='text' class='form-control' value='$th' readonly id='dp_tharga_$loop' required name='dp[$loop][tharga]'></div>
