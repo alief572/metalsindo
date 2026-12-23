@@ -362,9 +362,13 @@ class Pc_model extends CI_Model
     public function run_update($user)
     {
         $sum = ['lengkap' => 0, 'sebagian' => 0, 'blokir' => 0, 'tanpa' => 0, 'ntf' => 0];
-        $penerima = null;
         $now = date('Y-m-d H:i:s');
         $tgl = $this->today();
+
+        // Kumpulkan notifikasi dulu, INSERT setelah transaksi costing selesai
+        $notif_blokir = [];   // [uid => [data], ...]
+        $penerima = null;
+
         $this->db->trans_start();
         $this->db->empty_table('pc_costing');
         $this->db->empty_table('pc_costing_el');
@@ -382,51 +386,70 @@ class Pc_model extends CI_Model
                 $c['status'] === 'LENGKAP' ? $sum['lengkap']++ : $sum['sebagian']++;
             } elseif ($c['state'] === 'BLOKIR') {
                 $sum['blokir']++;
-                if ($penerima === null) {
-                    $penerima = $this->penerima_notif();
-                }
-                $baru = false;
-                foreach ($penerima as $uid) {
-                    $ada = $this->db->where(['id_user' => $uid, 'jenis' => 'PRICE_REF_KEDALUWARSA', 'id_material' => $m['id'], 'dibaca' => 0])->count_all_results('pc_notifikasi');
-                    if ($ada) {
-                        continue;
-                    }
-                    $this->db->insert('pc_notifikasi', ['id_user' => $uid, 'jenis' => 'PRICE_REF_KEDALUWARSA', 'id_material' => $m['id'], 'modul' => 'Price Reference', 'link' => 'price_reference_purchase',
-                        'pesan' => 'Price Reference Costing ' . $m['nama'] . ' kedaluwarsa (' . $c['sd'] . '). Update Costing diblokir untuk material ini.', 'dibaca' => 0, 'tgl' => $tgl, 'created_on' => $now]);
-                    $baru = true;
-                }
-                if ($baru) {
-                    $sum['ntf']++;
-                }
+                $notif_blokir[] = ['nama' => $m['nama'], 'id' => $m['id'], 'sd' => $c['sd']];
             } else {
                 $sum['tanpa']++;
             }
         }
-        // Notifikasi ringkasan hasil update costing ke semua penerima
-        if ($this->db->trans_status()) {
-            if ($penerima === null) {
-                $penerima = $this->penerima_notif();
-            }
-            $total_dihitung = $sum['lengkap'] + $sum['sebagian'];
-            $pesan_sum = 'Update Costing selesai: ' . $total_dihitung . ' material dihitung'
-                . ($sum['blokir'] ? ', ' . $sum['blokir'] . ' diblokir (Price Reference kedaluwarsa)' : '')
-                . ($sum['tanpa']  ? ', ' . $sum['tanpa']  . ' tanpa Price Reference' : '') . '.';
+        $this->db->trans_complete();
+
+        // Transaksi costing gagal — batalkan semua, jangan kirim notif
+        if (!$this->db->trans_status()) {
+            return null;
+        }
+
+        // INSERT notifikasi di luar transaksi costing
+        $penerima = $this->penerima_notif();
+        if (empty($penerima)) {
+            return $sum;
+        }
+
+        // Notif BLOKIR: satu per material, skip kalau notif belum-dibaca untuk material itu sudah ada
+        foreach ($notif_blokir as $b) {
+            $baru = false;
             foreach ($penerima as $uid) {
+                $ada = $this->db->where(['id_user' => $uid, 'jenis' => 'PRICE_REF_KEDALUWARSA', 'id_material' => $b['id'], 'dibaca' => 0])->count_all_results('pc_notifikasi');
+                if ($ada) {
+                    continue;
+                }
                 $this->db->insert('pc_notifikasi', [
-                    'id_user'    => $uid,
-                    'jenis'      => 'UPDATE_COSTING',
-                    'id_material'=> null,
-                    'modul'      => 'Product Costing',
-                    'link'       => 'product_costing',
-                    'pesan'      => $pesan_sum,
-                    'dibaca'     => 0,
-                    'tgl'        => $tgl,
-                    'created_on' => $now,
+                    'id_user'     => $uid,
+                    'jenis'       => 'PRICE_REF_KEDALUWARSA',
+                    'id_material' => $b['id'],
+                    'modul'       => 'Price Reference',
+                    'link'        => 'price_reference_purchase',
+                    'pesan'       => 'Price Reference Costing ' . $b['nama'] . ' kedaluwarsa (' . $b['sd'] . '). Update Costing diblokir untuk material ini.',
+                    'dibaca'      => 0,
+                    'tgl'         => $tgl,
+                    'created_on'  => $now,
                 ]);
+                $baru = true;
+            }
+            if ($baru) {
+                $sum['ntf']++;
             }
         }
-        $this->db->trans_complete();
-        return $this->db->trans_status() ? $sum : null;
+
+        // Notif ringkasan UPDATE_COSTING — selalu kirim setiap update berhasil
+        $total_dihitung = $sum['lengkap'] + $sum['sebagian'];
+        $pesan_sum = 'Update Costing selesai: ' . $total_dihitung . ' material dihitung'
+            . ($sum['blokir'] ? ', ' . $sum['blokir'] . ' diblokir (Price Reference kedaluwarsa)' : '')
+            . ($sum['tanpa']  ? ', ' . $sum['tanpa']  . ' tanpa Price Reference' : '') . '.';
+        foreach ($penerima as $uid) {
+            $this->db->insert('pc_notifikasi', [
+                'id_user'     => $uid,
+                'jenis'       => 'UPDATE_COSTING',
+                'id_material' => null,
+                'modul'       => 'Product Costing',
+                'link'        => 'product_costing',
+                'pesan'       => $pesan_sum,
+                'dibaca'      => 0,
+                'tgl'         => $tgl,
+                'created_on'  => $now,
+            ]);
+        }
+
+        return $sum;
     }
 
     /** Daftar untuk halaman Product Costing: semua material aktif + status */
