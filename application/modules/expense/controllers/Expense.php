@@ -4770,12 +4770,18 @@ class Expense extends Admin_Controller
 
 	private function get_item_default_coa($item)
 	{
-		if (isset($item['tipe_pr']) && $item['tipe_pr'] == 'pr departemen' && !empty($item['id_detail'])) {
-			// kolom coa per item belum tentu ada di semua database
-			if (!$this->db->field_exists('coa', 'rutin_non_planning_detail')) {
-				return '';
-			}
+		// 1) COA per item di detail PR (jika kolomnya ada & terisi)
+		if (!empty($item['id_detail']) && $this->db->field_exists('coa', 'rutin_non_planning_detail')) {
 			$query = $this->db->select('coa')->get_where('rutin_non_planning_detail', ['id' => $item['id_detail']]);
+			$row = $query ? $query->row() : null;
+			if (!empty($row) && !empty($row->coa)) {
+				return $row->coa;
+			}
+		}
+
+		// 2) metalsindo: COA PR Non PO disimpan di header PR (rutin_non_planning_header.coa)
+		if (!empty($item['no_pr']) && $this->db->field_exists('coa', 'rutin_non_planning_header')) {
+			$query = $this->db->select('coa')->get_where('rutin_non_planning_header', ['no_pr' => $item['no_pr']]);
 			$row = $query ? $query->row() : null;
 			if (!empty($row) && !empty($row->coa)) {
 				return $row->coa;
