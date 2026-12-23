@@ -75,9 +75,10 @@ class Price_reference_purchase extends Admin_Controller
         }
         $riw = $this->pc->riwayat_prp($m['id']);
         $opsi = $this->pc->masa_berlaku()[$m['tipe']] ?? '1B';
+        $kurs_semua = $this->pc->kurs_semua();
         $this->_json(['status' => 1, 'm' => ['id' => $m['id'], 'nama' => $m['nama'], 'bentuk' => $m['bentuk'], 'maker' => $m['maker_t'], 'tipe' => Pc_model::$TIPE[$m['tipe']]],
-            'cur' => $riw ? $riw[0] : null, 'lp' => $this->pc->last_po($m['id']), 'kurs' => $this->pc->kurs_now(),
-            'opsi' => Pc_model::opsi_label($opsi), 'book' => $this->pc->bookprice($m['id'])]);
+            'cur' => $riw ? $riw[0] : null, 'lp' => $this->pc->last_po($m['id']), 'kurs' => $kurs_semua['spot'],
+            'kurs_semua' => $kurs_semua, 'opsi' => Pc_model::opsi_label($opsi), 'book' => $this->pc->bookprice($m['id'])]);
     }
 
     public function simpan()

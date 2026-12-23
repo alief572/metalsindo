@@ -95,11 +95,43 @@ $e = function ($x) {
         $(document).on('click', '.btnUp', function () {
             $.post(siteurl + 'price_reference_purchase/form', { id: $(this).data('id') }, function (r) {
                 if (r.status !== 1) { swal('Gagal', r.pesan, 'warning'); return; }
-                var m = r.m, cur = r.cur, lp = r.lp, K = r.kurs;
+                var m = r.m, cur = r.cur, lp = r.lp, K = r.kurs, ks = r.kurs_semua || { spot: K, '10': K, '30': K };
                 $('#mdlTtl').text('Update Price Reference Purchase - ' + m.nama);
+
+                // Bangun tabel PRICELIST (Book Price dengan 3 variasi kurs + baris Dolar)
+                var book = r.book;
+                var plRows = '';
+                if (book != null) {
+                    // Kurs Terbaru, Kurs 10 Hari, Kurs 30 Hari
+                    var kursRows = [
+                        { label: 'Kurs Terbaru', k: ks.spot },
+                        { label: 'Kurs 10 Hari', k: ks['10'] },
+                        { label: 'Kurs 30 Hari', k: ks['30'] },
+                    ];
+                    $.each(kursRows, function (i, row) {
+                        plRows += '<tr>'
+                            + '<td>' + esc(row.label) + '</td>'
+                            + '<td class="text-right">Rp ' + fmt(row.k, 0) + ' ,-</td>'
+                            + '<td class="text-right">Rp ' + fmt(book, 2) + ' ,-</td>'
+                            + '</tr>';
+                    });
+                    // Baris Dolar (Book Price / kurs spot)
+                    var bookDolar = ks.spot > 0 ? book / ks.spot : 0;
+                    plRows += '<tr>'
+                        + '<td>Dolar</td>'
+                        + '<td class="text-right">-</td>'
+                        + '<td class="text-right">$ ' + fmt(bookDolar, 2) + ' ,-</td>'
+                        + '</tr>';
+                }
+                var plTable = book != null
+                    ? '<div class="table-responsive" style="margin-bottom:10px"><table class="table table-bordered table-condensed" style="margin-bottom:0">'
+                        + '<thead><tr><th>Keterangan</th><th class="text-right">Kurs</th><th class="text-right">Book Price</th></tr></thead>'
+                        + '<tbody>' + plRows + '</tbody></table></div>'
+                    : '<div class="well well-sm"><b>Referensi harga:</b> Book Price <i>belum ada di Bookprice Material</i> (lihat juga Master LME untuk Non Ferrous).</div>';
+
                 var h = '<form id="frmPrp" enctype="multipart/form-data">' +
                     (cur ? '<p>Costing Price saat ini: <b>' + fmt(cur.cp_usd, 2) + ' USD</b> &middot; Berlaku s/d <b>' + dmy(cur.sd) + '</b> &middot; Masa berlaku ' + esc(m.tipe) + ' (global): <b>' + esc(r.opsi) + '</b></p>' : '<div class="alert alert-info">Material ini belum memiliki Price Reference Purchase.</div>') +
-                    '<div class="well well-sm"><b>Referensi harga:</b> Book Price ' + (r.book == null ? '<i>belum ada di Bookprice Material</i>' : 'Rp ' + fmt(r.book, 2) + ' /Kg') + ' (lihat juga Master LME untuk Non Ferrous).</div>' +
+                    plTable +
                     '<div class="row"><div class="col-sm-6 form-group"><label>Material</label><input class="form-control input-sm" readonly value="' + esc(m.nama + ' (' + m.bentuk + ', ' + m.tipe + ')') + '"></div>' +
                     '<div class="col-sm-6 form-group"><label>Maker</label><input class="form-control input-sm" readonly value="' + esc(m.maker) + '"></div>' +
                     '<div class="col-sm-6 form-group"><label>Last Purchase (USD)</label><input class="form-control input-sm" readonly placeholder="Kosong" value="' + (lp ? fmt(lp.usd, 2) : '') + '"><small class="text-muted">' + (lp ? 'PO ' + esc(lp.no_po) + ', incoming ' + dmy(lp.tgl_in) + ' (otomatis)' : 'Belum ada riwayat PO incoming; Last Purchase dikosongkan') + '</small></div>' +

@@ -32,6 +32,36 @@ class Pc_model extends CI_Model
         return $r ? (float) $r->nominal : 0.0;
     }
 
+    /**
+     * Semua kurs yang dipakai pricelist: spot (terbaru), rata-rata 10 hari, rata-rata 30 hari.
+     * Logika sama persis dengan yang dipakai di modul Penawaran (cari_pricelist).
+     * Hasil: ['spot' => float, '10' => float, '30' => float]
+     */
+    public function kurs_semua()
+    {
+        $hariini  = date('Y-m-d');
+        $tendays  = date('Y-m-d', strtotime('-10 days'));
+        $blnkmrn  = date('m', strtotime('last month'));
+        $yearkemaren = date('Y', strtotime('last month'));
+
+        $spot = $this->kurs_now();
+
+        $r10 = $this->db->query(
+            "SELECT AVG(nominal) AS nominal FROM perubahan_kurs WHERE tanggal_ubah BETWEEN ? AND ? AND kode_kurs = 'IDR'",
+            [$tendays, $hariini]
+        )->row();
+        $r30 = $this->db->query(
+            "SELECT AVG(nominal) AS nominal FROM perubahan_kurs WHERE MONTH(tanggal_ubah) = ? AND YEAR(tanggal_ubah) = ? AND kode_kurs = 'IDR'",
+            [$blnkmrn, $yearkemaren]
+        )->row();
+
+        return [
+            'spot' => $spot,
+            '10'   => $r10 ? (float) $r10->nominal : $spot,
+            '30'   => $r30 ? (float) $r30->nominal : $spot,
+        ];
+    }
+
     /** Opsi masa berlaku global per tipe: [tipe => opsi] */
     public function masa_berlaku()
     {
