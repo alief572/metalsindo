@@ -121,7 +121,16 @@ $mu = $hd && isset($hd->mata_uang) ? $hd->mata_uang : '';
 		}
 		$('#id_bentuk').on('change', function () { $('#id_category3').val(''); info = null; $('#thickness,#density,#width,#length,#harga_penawaran_cust').val(''); loadMaterials(''); calc(); });
 		$('#material').on('change', function () { dirty = false; loadInfo($(this).val(), false); });
-		$('#harga_penawaran_cust').on('input', function () { dirty = true; calc(); });
+		$('#harga_penawaran_cust').on('input', function () {
+			dirty = true;
+			var el = this, pos = el.selectionStart, old = el.value, raw = old.replace(/,/g, '');
+			if (raw === '' || raw === '-') { calc(); return; }
+			var parts = raw.split('.'), int = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','), formatted = parts.length > 1 ? int + '.' + parts[1] : int;
+			var added = formatted.length - old.length;
+			el.value = formatted;
+			try { el.setSelectionRange(pos + added, pos + added); } catch(e) {}
+			calc();
+		});
 		$('#qty_kg,#qty_sheet,#kurs_terpakai').on('input change', calc);
 		if (EDIT) { $('#id_bentuk').val(EDIT.bentuk).trigger('change.select2'); dirty = EDIT.dirty; loadMaterials(EDIT.mat); } else { showGroups(); }
 		$('#data-form').on('submit', function (e) {
