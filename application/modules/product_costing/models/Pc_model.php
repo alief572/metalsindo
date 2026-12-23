@@ -162,20 +162,24 @@ class Pc_model extends CI_Model
 
     /**
      * Data LME untuk material Non Ferrous dari ms_pricelistnfr.
-     * Kolom: bottom_price10, bottom_price30, bottom_pricespot (nilai USD/satuan).
+     * Kolom lme10/lme30/lmespot = nilai USD/kg (harga LME mentah).
      * Hasil array ['lme10' => float, 'lme30' => float, 'lmespot' => float] atau null bila tidak ada.
      */
     public function lme_material($id)
     {
-        $r = $this->db->query("SELECT bottom_price10, bottom_price30, bottom_pricespot FROM ms_pricelistnfr WHERE id_category3 = ? LIMIT 1", [$id])->row_array();
+        // Ambil semua kolom, cek nama kolom yang ada (lme10 atau bottom_price10)
+        $r = $this->db->query("SELECT * FROM ms_pricelistnfr WHERE id_category3 = ? LIMIT 1", [$id])->row_array();
         if (!$r) {
             return null;
         }
-        return [
-            'lme10'   => (float) $r['bottom_price10'],
-            'lme30'   => (float) $r['bottom_price30'],
-            'lmespot' => (float) $r['bottom_pricespot'],
-        ];
+        // Dukung dua varian nama kolom: lme10/lme30/lmespot (baru) dan bottom_price10/30/spot (lama)
+        $lme10   = isset($r['lme10'])   ? (float) $r['lme10']   : (isset($r['bottom_price10'])   ? (float) $r['bottom_price10']   : null);
+        $lme30   = isset($r['lme30'])   ? (float) $r['lme30']   : (isset($r['bottom_price30'])   ? (float) $r['bottom_price30']   : null);
+        $lmespot = isset($r['lmespot']) ? (float) $r['lmespot'] : (isset($r['bottom_pricespot']) ? (float) $r['bottom_pricespot'] : null);
+        if ($lme10 === null && $lme30 === null && $lmespot === null) {
+            return null;
+        }
+        return ['lme10' => $lme10, 'lme30' => $lme30, 'lmespot' => $lmespot];
     }
 
     /** Simpan harga baru + turunkan Price Reference Costing. Hasil [ok, pesan] */
