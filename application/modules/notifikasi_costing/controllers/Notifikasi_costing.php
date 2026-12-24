@@ -14,7 +14,8 @@ class Notifikasi_costing extends Admin_Controller
 
     private function _uid()
     {
-        return (int) $this->session->userdata('id_user');
+        $s = $this->session->userdata('app_session');
+        return (int) ($s['id_user'] ?? 0);
     }
 
     private function _json($d)
