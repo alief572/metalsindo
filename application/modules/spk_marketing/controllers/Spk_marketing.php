@@ -76,10 +76,7 @@ class Spk_marketing extends Admin_Controller
 			->where('a.status', 'N')
 			->where('c.id_bentuk <>', 'B2000002')
 			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
-			->where("NOT (
-				(a.diskon_pct > 5 OR EXISTS (SELECT 1 FROM child_penawaran cp WHERE cp.no_penawaran = a.no_penawaran AND cp.bottom > 0 AND cp.harga_penawaran_cust < cp.bottom))
-				AND (a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DISETUJUI')
-			)")
+			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DIAJUKAN')")
 			->group_by('a.id_customer')
 			->order_by('b.name_customer', 'asc')
 			->get()
@@ -114,10 +111,7 @@ class Spk_marketing extends Admin_Controller
 			->where('a.status', 'N')
 			->where('c.id_bentuk', 'B2000002')
 			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
-			->where("NOT (
-				(a.diskon_pct > 5 OR EXISTS (SELECT 1 FROM child_penawaran cp WHERE cp.no_penawaran = a.no_penawaran AND cp.bottom > 0 AND cp.harga_penawaran_cust < cp.bottom))
-				AND (a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DISETUJUI')
-			)")
+			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DIAJUKAN')")
 			->group_by('a.id_customer')
 			->order_by('b.name_customer', 'asc')
 			->get()
@@ -149,10 +143,7 @@ class Spk_marketing extends Admin_Controller
 			->join('master_customers b', 'a.id_customer=b.id_customer', 'left')
 			->where('a.status', 'N')
 			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
-			->where("NOT (
-				(a.diskon_pct > 5 OR EXISTS (SELECT 1 FROM child_penawaran cp WHERE cp.no_penawaran = a.no_penawaran AND cp.bottom > 0 AND cp.harga_penawaran_cust < cp.bottom))
-				AND (a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DISETUJUI')
-			)")
+			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DIAJUKAN')")
 			->group_by('a.id_customer')
 			->order_by('b.name_customer', 'asc')
 			->get()
@@ -1254,19 +1245,11 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 			return;
 		}
 
-		// Validasi: penawaran yang butuh approval direktur harus sudah DISETUJUI
+		// Validasi: penawaran yang sedang menunggu approval direktur tidak bisa dibuat SPK
 		$pnwr = $this->db->get_where('tr_penawaran', array('no_penawaran' => $no_penawaran))->row();
-		$butuh_approval = false;
-		if ($pnwr) {
-			$below = $this->db->query(
-				"SELECT COUNT(*) AS jml FROM child_penawaran WHERE no_penawaran = ? AND bottom > 0 AND harga_penawaran_cust < bottom",
-				array($no_penawaran)
-			)->row()->jml;
-			$butuh_approval = ((float)$pnwr->diskon_pct > 5 || (int)$below > 0);
-		}
-		if ($butuh_approval && $pnwr->apv_dir_status !== 'DISETUJUI') {
+		if ($pnwr && $pnwr->apv_dir_status === 'DIAJUKAN') {
 			echo json_encode(array(
-				'pesan'  => 'Penawaran ' . $no_penawaran . ' memerlukan Approval Diskon Direktur dan belum disetujui. Selesaikan approval terlebih dahulu.',
+				'pesan'  => 'Penawaran ' . $no_penawaran . ' sedang menunggu Approval Diskon Direktur. Selesaikan approval terlebih dahulu.',
 				'code'   => '',
 				'status' => 0
 			));
@@ -1373,19 +1356,11 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 			return;
 		}
 
-		// Validasi: penawaran yang butuh approval direktur harus sudah DISETUJUI
+		// Validasi: penawaran yang sedang menunggu approval direktur tidak bisa dibuat SPK
 		$pnwr = $this->db->get_where('tr_penawaran', array('no_penawaran' => $no_penawaran))->row();
-		$butuh_approval = false;
-		if ($pnwr) {
-			$below = $this->db->query(
-				"SELECT COUNT(*) AS jml FROM child_penawaran WHERE no_penawaran = ? AND bottom > 0 AND harga_penawaran_cust < bottom",
-				array($no_penawaran)
-			)->row()->jml;
-			$butuh_approval = ((float)$pnwr->diskon_pct > 5 || (int)$below > 0);
-		}
-		if ($butuh_approval && $pnwr->apv_dir_status !== 'DISETUJUI') {
+		if ($pnwr && $pnwr->apv_dir_status === 'DIAJUKAN') {
 			echo json_encode(array(
-				'pesan'  => 'Penawaran ' . $no_penawaran . ' memerlukan Approval Diskon Direktur dan belum disetujui. Selesaikan approval terlebih dahulu.',
+				'pesan'  => 'Penawaran ' . $no_penawaran . ' sedang menunggu Approval Diskon Direktur. Selesaikan approval terlebih dahulu.',
 				'code'   => '',
 				'status' => 0
 			));
@@ -2205,17 +2180,14 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 	{
 		$id 	= $this->input->post('id');
 		$id_bentuk = $this->input->post('id_bentuk');
-		// Hanya tampilkan penawaran yang belum punya SPK aktif dan tidak butuh approval direktur
+		// Hanya tampilkan penawaran yang belum punya SPK aktif dan tidak sedang menunggu approval direktur
 		$result	= $this->db
 			->select('a.no_penawaran, a.no_surat')
 			->from('tr_penawaran a')
 			->where('a.id_customer', $id)
 			->where('a.status', 'N')
 			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
-			->where("NOT (
-				(a.diskon_pct > 5 OR EXISTS (SELECT 1 FROM child_penawaran cp WHERE cp.no_penawaran = a.no_penawaran AND cp.bottom > 0 AND cp.harga_penawaran_cust < cp.bottom))
-				AND (a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DISETUJUI')
-			)")
+			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DIAJUKAN')")
 			->get()
 			->result_array();
 
@@ -2232,7 +2204,7 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 	public function get_penawaran_slitting()
 	{
 		$id 	= $this->input->post('id');
-		// Hanya tampilkan penawaran slitting yang belum punya SPK aktif dan tidak butuh approval direktur
+		// Hanya tampilkan penawaran slitting yang belum punya SPK aktif dan tidak sedang menunggu approval direktur
 		$result	= $this->db
 			->select('a.no_penawaran, a.no_surat')
 			->from('tr_penawaran a')
@@ -2240,10 +2212,7 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 			->where('a.status', 'N')
 			->where('a.type', 'slitting')
 			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
-			->where("NOT (
-				(a.diskon_pct > 5 OR EXISTS (SELECT 1 FROM child_penawaran cp WHERE cp.no_penawaran = a.no_penawaran AND cp.bottom > 0 AND cp.harga_penawaran_cust < cp.bottom))
-				AND (a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DISETUJUI')
-			)")
+			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DIAJUKAN')")
 			->get()
 			->result_array();
 
