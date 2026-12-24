@@ -2167,7 +2167,7 @@ class Penawaran extends Admin_Controller
 		$below = [];
 		foreach ($this->db->get_where('child_penawaran', ['no_penawaran' => $no])->result() as $r) {
 			$tot += $this->_nilai_item($r);
-			if ($r->di_bawah_pl) {
+			if ((float)$r->bottom > 0 && (float)$r->harga_penawaran_cust < (float)$r->bottom) {
 				$below[] = $r->id_category3;
 			}
 		}
