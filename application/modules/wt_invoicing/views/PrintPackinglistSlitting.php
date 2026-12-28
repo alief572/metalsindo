@@ -221,7 +221,7 @@ $dp2 =$this->db->query("SELECT * FROM wt_plan_tagih WHERE no_so='$header->no_so'
 				<td width="380" align="left">
 				<table width='380' align="center">
 				<tr><td width='70' align="left">Sold To</td><td width='10' align="left">:</td><td width='300' align="left"><?=$customer->name_customer?></td></tr>
-				<tr><td width='70' align="left"></td><td width='10' align="left"></td><td width='310' align="left"><?=$customer->address_invoice?></td></tr>
+				<tr><td width='70' align="left"></td><td width='10' align="left"></td><td width='310' align="left"><?=$customer->adress_invoice?></td></tr>
 				<tr><td width='70' align="left"></td><td width='10' align="left"></td><td width='300' align="left">Telp. <?=$customer->telephone?>  Fax.<?php if(empty($header->fax)){echo"-";}else{echo"$header->fax";}  ?></td></tr>
 				<tr><td width='70' align="left"></td><td width='10' align="left"></td><td width='300' align="left">Att.&nbsp; Keuangan</td></tr>
 				</table>
