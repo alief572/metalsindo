@@ -242,7 +242,7 @@
 								<tr>
 									<td width='70' align="left"></td>
 									<td width='10' align="left"></td>
-									<td width='310' align="left"><?= $customer->address_office ?></td>
+									<td width='310' align="left"><?= $customer->adress_invoice ?></td>
 								</tr>
 								<tr>
 									<td width='70' align="left"></td>
