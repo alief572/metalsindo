@@ -82,9 +82,6 @@ class Spk_marketing extends Admin_Controller
 
 	private function _customer_query_base($bentuk_filter = null, $is_slitting = false)
 	{
-		// Subquery: penawaran yang sudah punya SPK aktif
-		// Subquery: penawaran yang perlu approval direktur (di_bawah_pl > 0)
-		// Menggunakan LEFT JOIN + HAVING agar lebih efisien daripada correlated subquery per baris
 		$sql = "
 			SELECT a.id_customer, b.name_customer
 			FROM tr_penawaran a
@@ -107,9 +104,9 @@ class Spk_marketing extends Admin_Controller
 			$sql .= " AND c.id_bentuk <> 'B2000002'";
 		}
 		$sql .= "
-			GROUP BY a.id_customer, b.name_customer
-			HAVING SUM(CASE WHEN c.di_bawah_pl = 1 THEN 1 ELSE 0 END) = 0
-			   OR a.apv_dir_status = 'DISETUJUI'
+			GROUP BY a.id_customer, b.name_customer, a.apv_dir_status
+			HAVING a.apv_dir_status = 'DISETUJUI'
+			   OR SUM(CASE WHEN c.di_bawah_pl = 1 THEN 1 ELSE 0 END) = 0
 			ORDER BY b.name_customer ASC
 		";
 		return $this->db->query($sql)->result();
