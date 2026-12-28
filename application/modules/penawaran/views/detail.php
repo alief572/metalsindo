@@ -108,7 +108,35 @@ foreach ($results['header'] as $header) {
 			</a>
 		<?php endif; ?>
 		<a class="btn btn-primary btn-sm" href="<?= base_url('/penawaran') ?>" title="Detail">Back</a>
-		</a>
+		<?php
+			$apv = isset($header->apv_dir_status) ? $header->apv_dir_status : null;
+			$apv_label = ['DIAJUKAN' => ['warning', 'fa-clock-o', 'Menunggu Approval Direktur'],
+			              'DISETUJUI' => ['success', 'fa-check-circle', 'Disetujui Direktur'],
+			              'DITOLAK'   => ['danger',  'fa-times-circle', 'Ditolak Direktur']];
+			// Hitung apakah perlu approval
+			$dk = $results['diskon'];
+			$perlu_apv = $dk['need'];
+		?>
+		<?php if ($perlu_apv || $apv) : ?>
+			<span style="margin-left:10px">
+			<strong>Approval Direktur:</strong>
+			<?php if ($apv && isset($apv_label[$apv])) :
+				[$cls, $ico, $lbl] = $apv_label[$apv]; ?>
+				<span class="label label-<?= $cls ?>" style="font-size:13px; padding:5px 10px">
+					<i class="fa <?= $ico ?>"></i> <?= $lbl ?>
+				</span>
+				<?php if ($apv === 'DITOLAK' && $header->apv_dir_cat) : ?>
+					<span class="text-danger" style="margin-left:5px"><i class="fa fa-info-circle"></i> <?= htmlspecialchars($header->apv_dir_cat) ?></span>
+				<?php elseif ($apv === 'DISETUJUI' && $header->apv_dir_by) : ?>
+					<small class="text-muted" style="margin-left:5px">oleh <?= htmlspecialchars($header->apv_dir_by) ?></small>
+				<?php endif; ?>
+			<?php elseif ($perlu_apv) : ?>
+				<span class="label label-warning" style="font-size:13px; padding:5px 10px">
+					<i class="fa fa-exclamation-triangle"></i> Belum Diajukan ke Direktur
+				</span>
+			<?php endif; ?>
+			</span>
+		<?php endif; ?>
 		<!-- <button type="button" class="btn btn-default validasi_price_sheet" data-no_penawaran="<?= $header->no_penawaran ?>">Validasi Price Sheet</button> -->
 		<span class="pull-right">
 		</span>

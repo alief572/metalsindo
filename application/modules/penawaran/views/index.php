@@ -34,6 +34,7 @@ $ENABLE_DELETE  = has_permission('Penawaran.Delete');
 					<th>Tanggal Inquiry</th>
 					<th>Status</th>
 					<th>Revisi</th>
+					<th>Approval Direktur</th>
 					<th>Ket Closing</th>
 					<th>Action</th>
 				</tr>
@@ -275,6 +276,9 @@ $ENABLE_DELETE  = has_permission('Penawaran.Delete');
 				},
 				{
 					data: 'status_revisi'
+				},
+				{
+					data: 'apv_dir'
 				},
 				{
 					data: 'keterangan'

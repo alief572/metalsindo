@@ -76,7 +76,7 @@ class Spk_marketing extends Admin_Controller
 			->where('a.status', 'N')
 			->where('c.id_bentuk <>', 'B2000002')
 			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
-			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DIAJUKAN')")
+			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status = 'DISETUJUI')")
 			->group_by('a.id_customer')
 			->order_by('b.name_customer', 'asc')
 			->get()
@@ -111,7 +111,7 @@ class Spk_marketing extends Admin_Controller
 			->where('a.status', 'N')
 			->where('c.id_bentuk', 'B2000002')
 			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
-			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DIAJUKAN')")
+			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status = 'DISETUJUI')")
 			->group_by('a.id_customer')
 			->order_by('b.name_customer', 'asc')
 			->get()
@@ -143,7 +143,7 @@ class Spk_marketing extends Admin_Controller
 			->join('master_customers b', 'a.id_customer=b.id_customer', 'left')
 			->where('a.status', 'N')
 			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
-			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DIAJUKAN')")
+			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status = 'DISETUJUI')")
 			->group_by('a.id_customer')
 			->order_by('b.name_customer', 'asc')
 			->get()
@@ -1247,17 +1247,30 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 
 		// Validasi: penawaran yang sedang menunggu approval direktur tidak bisa dibuat SPK
 		$pnwr = $this->db->get_where('tr_penawaran', array('no_penawaran' => $no_penawaran))->row();
-		if ($pnwr && $pnwr->apv_dir_status === 'DIAJUKAN') {
+
+		$code = $this->Inventory_4_model->generate_code();
+		$no_surat = $this->Inventory_4_model->BuatNomor();
+		// Hitung total dan cek di_bawah_pl untuk menentukan apakah perlu approval direktur
+		$items = $this->db->get_where('child_penawaran', array('no_penawaran' => $no_penawaran))->result();
+		$total = 0;
+		$below_pl = 0;
+		foreach ($items as $item) {
+			$total += (float)$item->harga_penawaran_cust * ((float)$item->forecast ?: 0);
+			if (!empty($item->di_bawah_pl)) $below_pl++;
+		}
+		$diskon_pct = $pnwr ? (float)$pnwr->diskon_pct : 0;
+		$need_apv = $diskon_pct > 5 || $below_pl > 0;
+		if ($need_apv && (!$pnwr || $pnwr->apv_dir_status !== 'DISETUJUI')) {
+			$reason = $pnwr && $pnwr->apv_dir_status === 'DITOLAK'
+				? 'Approval Diskon Direktur ditolak. Perbaiki penawaran dan ajukan ulang.'
+				: 'Penawaran memerlukan Approval Diskon Direktur terlebih dahulu.';
 			echo json_encode(array(
-				'pesan'  => 'Penawaran ' . $no_penawaran . ' sedang menunggu Approval Diskon Direktur. Selesaikan approval terlebih dahulu.',
+				'pesan'  => $reason,
 				'code'   => '',
 				'status' => 0
 			));
 			return;
 		}
-
-		$code = $this->Inventory_4_model->generate_code();
-		$no_surat = $this->Inventory_4_model->BuatNomor();
 		$this->db->trans_begin();
 		$data = [
 			'id_spkmarketing'		=> $code,
@@ -1358,17 +1371,30 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 
 		// Validasi: penawaran yang sedang menunggu approval direktur tidak bisa dibuat SPK
 		$pnwr = $this->db->get_where('tr_penawaran', array('no_penawaran' => $no_penawaran))->row();
-		if ($pnwr && $pnwr->apv_dir_status === 'DIAJUKAN') {
+
+		$code = $this->Inventory_4_model->generate_code();
+		$no_surat = $this->Inventory_4_model->BuatNomor();
+		// Hitung total dan cek di_bawah_pl untuk menentukan apakah perlu approval direktur
+		$items = $this->db->get_where('child_penawaran', array('no_penawaran' => $no_penawaran))->result();
+		$total = 0;
+		$below_pl = 0;
+		foreach ($items as $item) {
+			$total += (float)$item->harga_penawaran_cust * ((float)$item->forecast ?: 0);
+			if (!empty($item->di_bawah_pl)) $below_pl++;
+		}
+		$diskon_pct = $pnwr ? (float)$pnwr->diskon_pct : 0;
+		$need_apv = $diskon_pct > 5 || $below_pl > 0;
+		if ($need_apv && (!$pnwr || $pnwr->apv_dir_status !== 'DISETUJUI')) {
+			$reason = $pnwr && $pnwr->apv_dir_status === 'DITOLAK'
+				? 'Approval Diskon Direktur ditolak. Perbaiki penawaran dan ajukan ulang.'
+				: 'Penawaran memerlukan Approval Diskon Direktur terlebih dahulu.';
 			echo json_encode(array(
-				'pesan'  => 'Penawaran ' . $no_penawaran . ' sedang menunggu Approval Diskon Direktur. Selesaikan approval terlebih dahulu.',
+				'pesan'  => $reason,
 				'code'   => '',
 				'status' => 0
 			));
 			return;
 		}
-
-		$code = $this->Inventory_4_model->generate_code();
-		$no_surat = $this->Inventory_4_model->BuatNomor();
 		$this->db->trans_begin();
 		$data = [
 			'id_spkmarketing'		=> $code,
@@ -2187,7 +2213,7 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 			->where('a.id_customer', $id)
 			->where('a.status', 'N')
 			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
-			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DIAJUKAN')")
+			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status = 'DISETUJUI')")
 			->get()
 			->result_array();
 
@@ -2212,7 +2238,7 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 			->where('a.status', 'N')
 			->where('a.type', 'slitting')
 			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
-			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status <> 'DIAJUKAN')")
+			->where("(a.apv_dir_status IS NULL OR a.apv_dir_status = 'DISETUJUI')")
 			->get()
 			->result_array();
 

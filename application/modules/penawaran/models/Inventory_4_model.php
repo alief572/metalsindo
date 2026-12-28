@@ -416,6 +416,7 @@ class Inventory_4_model extends BF_Model
 				'status'        => $this->_penawaran_status_badge($item),
 				'status_revisi' => $this->_penawaran_revisi_badge($item->status_revisi),
 				'keterangan'    => $this->_penawaran_keterangan($item),
+				'apv_dir'       => $this->_penawaran_apv_dir_badge($item),
 				'aksi'          => $this->_penawaran_action_buttons($item, $canView, $canManage),
 			];
 		}, $rows);
@@ -430,10 +431,11 @@ class Inventory_4_model extends BF_Model
 
 	private function _penawaran_base_query()
 	{
-		$this->db->select("a.*, b.name_customer, MAX(c.id_spkmarketing) AS spkmarketing, GROUP_CONCAT(c.no_surat SEPARATOR '<br>') as spk_surat_list", false);
+		$this->db->select("a.*, b.name_customer, MAX(c.id_spkmarketing) AS spkmarketing, GROUP_CONCAT(c.no_surat SEPARATOR '<br>') as spk_surat_list, COUNT(CASE WHEN d.di_bawah_pl = 1 THEN 1 END) AS below_pl_count", false);
 		$this->db->from('tr_penawaran a');
 		$this->db->join('master_customers b', 'b.id_customer = a.id_customer');
 		$this->db->join('tr_spk_marketing c', 'a.no_penawaran = c.no_penawaran', 'left');
+		$this->db->join('child_penawaran d', 'a.no_penawaran = d.no_penawaran', 'left');
 		$this->db->where('a.type', 'reguler');
 		$this->db->group_by('a.no_penawaran');
 	}
@@ -466,6 +468,28 @@ class Inventory_4_model extends BF_Model
 			3 => "<span class='badge bg-red'>Revisi Ditolak</span>",
 		];
 		return isset($map[(int) $status_revisi]) ? $map[(int) $status_revisi] : '';
+	}
+
+	private function _penawaran_apv_dir_badge($item)
+	{
+		$status = isset($item->apv_dir_status) ? $item->apv_dir_status : null;
+		$diskon_pct = isset($item->diskon_pct) ? (float) $item->diskon_pct : 0;
+		$below = isset($item->below_pl_count) ? (int) $item->below_pl_count : 0;
+		$need = $diskon_pct > 5 || $below > 0;
+
+		if (!$need && !$status) {
+			return '';
+		}
+		$map = [
+			'DIAJUKAN'  => "<span class='badge bg-yellow'><i class='fa fa-clock-o'></i> Menunggu Direktur</span>",
+			'DISETUJUI' => "<span class='badge bg-green'><i class='fa fa-check'></i> Disetujui Direktur</span>",
+			'DITOLAK'   => "<span class='badge bg-red'><i class='fa fa-times'></i> Ditolak Direktur</span>",
+		];
+		if ($status && isset($map[$status])) {
+			return $map[$status];
+		}
+		// Perlu approval tapi belum diajukan
+		return "<span class='badge bg-orange'><i class='fa fa-exclamation-triangle'></i> Perlu Approval Direktur</span>";
 	}
 
 	private function _penawaran_action_buttons($item, $canView, $canManage)

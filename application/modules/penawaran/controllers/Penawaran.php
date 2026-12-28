@@ -171,7 +171,7 @@ class Penawaran extends Admin_Controller
 			'penawaran' => $penawaran,
 			'inventory_3' => $inventory_3,
 		];
-		$this->template->set('cfg', $this->_cfg_item(null, $this->db->get_where('child_penawaran', ['id_child_penawaran' => $id])->row(), 'saveEditPenawaran', "''"));
+		$this->template->set('cfg', $this->_cfg_item(null, $this->db->get_where('child_penawaran', ['id_child_penawaran' => $id])->row(), 'saveEditPenawaran', "'/detail/' + data.code"));
 		$this->template->set('results', $data);
 		$this->template->title('Edit Penawaran');
 		$this->template->render('item_pl');
@@ -188,7 +188,7 @@ class Penawaran extends Admin_Controller
 			'penawaran' => $penawaran,
 			'inventory_3' => $inventory_3,
 		];
-		$this->template->set('cfg', $this->_cfg_item(null, $this->db->get_where('child_penawaran', ['id_child_penawaran' => $id])->row(), 'saveEditRevisiPenawaran', "''"));
+		$this->template->set('cfg', $this->_cfg_item(null, $this->db->get_where('child_penawaran', ['id_child_penawaran' => $id])->row(), 'saveEditRevisiPenawaran', "'/detailrevisi/' + data.code"));
 		$this->template->set('results', $data);
 		$this->template->title('Edit Revisi Penawaran');
 		$this->template->render('item_pl');
@@ -1186,6 +1186,7 @@ class Penawaran extends Admin_Controller
 		}
 
 		$id = $post['id_child_penawaran'];
+		$no_penawaran = $post['no_penawaran'];
 		$dolar = $this->_hitung_dolar($post['harga_penawaran'], $nominal);
 		$data = [
 			'id_category3'			=> $post['id_category3'],
@@ -1220,14 +1221,14 @@ class Penawaran extends Admin_Controller
 			$this->db->trans_rollback();
 			$status	= array(
 				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'code' => $post['id_bentuk'],
+				'code' => $no_penawaran,
 				'status'	=> 0
 			);
 		} else {
 			$this->db->trans_commit();
 			$status	= array(
 				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'code' => $post['id_bentuk'],
+				'code' => $no_penawaran,
 				'status'	=> 1
 			);
 		}
@@ -1274,6 +1275,7 @@ class Penawaran extends Admin_Controller
 			$nominal = '1';
 		}
 		$id = $post['id_child_penawaran'];
+		$no_penawaran = $post['no_penawaran'];
 		$dolar = $this->_hitung_dolar($post['harga_penawaran'], $nominal);
 		$data = [
 			'id_category3'			=> $post['id_category3'],
@@ -1307,14 +1309,14 @@ class Penawaran extends Admin_Controller
 			$this->db->trans_rollback();
 			$status	= array(
 				'pesan'		=> 'Gagal Save Item. Thanks ...',
-				'code' => $post['id_bentuk'],
+				'code' => $no_penawaran,
 				'status'	=> 0
 			);
 		} else {
 			$this->db->trans_commit();
 			$status	= array(
 				'pesan'		=> 'Success Save Item. invenThanks ...',
-				'code' => $post['id_bentuk'],
+				'code' => $no_penawaran,
 				'status'	=> 1
 			);
 		}
