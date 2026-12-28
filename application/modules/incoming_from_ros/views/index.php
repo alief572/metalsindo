@@ -34,7 +34,7 @@ $j = $jumlah + ['open_n' => 0, 'saved_n' => 0, 'submitted_n' => 0, 'closed_n' =>
             <table id="tblInc" class="table table-bordered table-striped" width="100%">
                 <thead>
                     <tr>
-                        <th>ROS No.</th><th>PO / Letter No.</th><th>Supplier</th><th>ROS Closed</th>
+                        <th>ROS No.</th><th>PO / Letter No.</th><th>Surat Jalan Supplier</th><th>Supplier</th><th>ROS Closed</th>
                         <th class="text-right">Coil</th><th class="text-right">Net Kg</th><th>Status</th><th>Action</th>
                     </tr>
                 </thead>

@@ -70,9 +70,11 @@ class Incoming_from_ros extends Admin_Controller
             if ($r['note_rev']) {
                 $info .= '<br><small class="text-orange" title="' . htmlspecialchars($r['note_rev']) . '">Revisi: ' . htmlspecialchars(mb_strimwidth($r['note_rev'], 0, 45, '...')) . '</small>';
             }
+            $sj = trim((string) $r['no_sj_supplier']);
             $data[] = [
                 '<b style="white-space:nowrap">' . $id . '</b><br><small>' . htmlspecialchars($r['tipe_po'] ?: 'Import') . '</small>',
                 '<span style="white-space:nowrap">' . htmlspecialchars($r['no_po']) . '</span>',
+                $sj !== '' ? htmlspecialchars($sj) : '<span class="text-muted">-</span>',
                 htmlspecialchars((string) $r['nm_supplier']),
                 $r['closed_date'] ? date('d M Y', strtotime($r['closed_date'])) : '-',
                 '<div class="text-right">' . number_format((int) $r['jml_coil']) . '</div>',

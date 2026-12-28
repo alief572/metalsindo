@@ -105,6 +105,7 @@ class Incoming_from_ros_model extends BF_Model
         ][$tab] ?? "IFNULL(a.status_incoming, 'open') IN ('open', 'saved')";
         return $this->db->query("
             SELECT a.id, a.no_po, a.nm_supplier, a.closed_date, a.status_incoming, a.tgl_incoming, a.note_rev, a.submitted_date, a.tipe_po, a.no_incoming,
+                   a.no_sj_supplier,
                    COUNT(c.id) AS jml_coil, IFNULL(SUM(c.net_weight), 0) AS nw, SUM(c.id_gudang IS NULL OR c.id_gudang = 0) AS tanpa_gudang
             FROM tr_ros a
             LEFT JOIN tr_ros_coil c ON c.no_ros = a.id
