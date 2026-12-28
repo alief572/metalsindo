@@ -296,9 +296,9 @@ $init = [
                                     <button type="button" class="btn btn-default btnTpl"><i class="fa fa-download"></i> Template</button>
                                 </span>
                             </div>
-                            <small class="text-muted">Pilih PO dahulu. Unduh template, isi per coil (COIL NO., N.W., G.W., LENGTH, BPM, Qty Roll, Pack/Pallet<span class="imp-only">; Sheet: Qty Sheet sesuai DO supplier</span>), lalu upload.
+                            <small class="text-muted">Pilih PO dahulu. Unduh template, isi per coil (COIL NO., N.W., G.W., LENGTH, BPM, Qty Roll, Pack/Pallet), lalu upload.
                                 Hasil ditampilkan untuk review sebelum dipakai. Qty Roll &gt; 1 dipecah menjadi baby coil; untuk Sheet 1 baris = 1 palet.
-                                <span id="lokNote" style="display:none"><b>PO Lokal: COIL NO. boleh dikosongkan</b>, nomor tidak dibuat otomatis (tetap kosong); isi minimal N.W. per baris. <b>Qty Sheet tidak diisi di template</b>, baru diinput saat Incoming.</span>
+                                <span id="lokNote" style="display:none"><b>PO Lokal: COIL NO. boleh dikosongkan</b>, nomor tidak dibuat otomatis (tetap kosong); isi minimal N.W. per baris.</span>
                                 Packing list boleh menyusul (ROS tetap bisa disimpan sebagai Draft).</small>
                         </div>
                     </div>
@@ -654,7 +654,7 @@ $init = [
                 if (c.id_po_detail) { ok++; }
                 rows += '<tr><td class="nw">' + esc(c.coil_no) + '</td><td>' + esc(c.original_name || c.nm_alias || '-') + '</td>' +
                     '<td class="num">' + fmt(c.net_weight, 2) + '</td><td class="num">' + fmt(c.gross_weight, 2) + '</td><td class="num">' + fmt(c.length_m, 2) + '</td>' +
-                    '<td>' + esc(c.pack_no || '-') + '</td>' + (S.lokal ? '' : '<td class="num">' + (c.qty_sheet_do ? fmt(c.qty_sheet_do, 0) : '-') + '</td>') + '<td>' + (c.is_baby ? '<span class="label label-warning">baby</span>' : '-') + '</td>' +
+                    '<td>' + esc(c.pack_no || '-') + '</td>' + '<td>' + (c.is_baby ? '<span class="label label-warning">baby</span>' : '-') + '</td>' +
                     '<td>' + (c.id_po_detail ? '<span class="label label-success">Matched</span>' : '<span class="label label-danger">Not Match</span>') + '</td></tr>';
             });
             var cocokKg = Math.abs(nw - kgRos) < 0.01, semua = ok === n;
@@ -664,7 +664,7 @@ $init = [
             if (!semua) { h += '<div class="ros-note">Ada coil yang Original Name-nya tidak cocok dengan material PO. Samakan dengan nama di template lalu upload ulang.</div>'; }
             h += '<small>File ' + esc(fname) + ': ' + n + ' coil terbaca, ' + ok + ' cocok dengan material PO, ' + (n - ok) + ' tidak cocok.</small>' +
                 '<div class="table-responsive" style="max-height:420px;overflow:auto"><table class="table table-bordered table-condensed"><thead><tr><th>Coil No.</th><th>Original Name</th>' +
-                '<th class="num">N.W.</th><th class="num">G.W.</th><th class="num">Length</th><th>Pack/Pallet</th>' + (S.lokal ? '' : '<th class="num">Qty Sheet (DO)</th>') + '<th>Baby</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+                '<th class="num">N.W.</th><th class="num">G.W.</th><th class="num">Length</th><th>Pack/Pallet</th>' + '<th>Baby</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
             $('#revBody').html(h);
             $('#btnRevOk').prop('disabled', !(cocokKg && semua));
             $('#mdlRev').modal('show');
@@ -691,13 +691,13 @@ $init = [
                 nw += Number(c.net_weight) || 0; gw += Number(c.gross_weight) || 0;
                 h += '<tr><td>' + (i + 1) + '</td><td>' + esc(nama[c.id_po_detail] || c.nm_alias) + '</td><td class="nw">' + esc(c.coil_no) + '</td>' +
                     '<td class="num">' + fmt(c.net_weight, 2) + '</td><td class="num">' + fmt(c.gross_weight, 2) + '</td><td class="num">' + fmt(c.length_m, 2) + '</td>' +
-                    '<td>' + esc(c.bpm) + '</td><td>' + esc(c.pack_no || '-') + '</td>' + (S.lokal ? '' : '<td class="num">' + (c.qty_sheet_do ? fmt(c.qty_sheet_do, 0) : '-') + '</td>') + '<td>' + (c.is_baby ? 'Y (' + esc(c.parent_coil_no) + ')' : 'N') + '</td></tr>';
+                    '<td>' + esc(c.bpm) + '</td><td>' + esc(c.pack_no || '-') + '</td>' + '<td>' + (c.is_baby ? 'Y (' + esc(c.parent_coil_no) + ')' : 'N') + '</td></tr>';
             });
             $('#coilw').html('<h4 style="margin:6px 0">Coil Detail per Material &mdash; ' + S.coils.length + ' coil ' +
                 '<button type="button" class="btn btn-xs btn-danger" id="btnClearCoil"><i class="fa fa-trash"></i> Hapus semua coil</button></h4>' +
                 '<div class="table-responsive" style="max-height:420px;overflow:auto"><table class="table table-bordered table-condensed"><thead><tr><th>No</th><th>Material</th><th>Coil No.</th>' +
-                '<th class="num">N.W. (Kg)</th><th class="num">G.W. (Kg)</th><th class="num">Length (M)</th><th>BPM</th><th>Pack/Pallet</th>' + (S.lokal ? '' : '<th class="num">Qty Sheet (DO)</th>') + '<th>Baby</th></tr></thead><tbody>' + h +
-                '</tbody><tfoot><tr><td colspan="4"><b>Total</b></td><td class="num"><b>' + fmt(nw, 2) + '</b></td><td class="num"><b>' + fmt(gw, 2) + '</b></td><td colspan="' + (S.lokal ? 4 : 5) + '"></td></tr></tfoot></table></div>' +
+                '<th class="num">N.W. (Kg)</th><th class="num">G.W. (Kg)</th><th class="num">Length (M)</th><th>BPM</th><th>Pack/Pallet</th>' + '<th>Baby</th></tr></thead><tbody>' + h +
+                '</tbody><tfoot><tr><td colspan="4"><b>Total</b></td><td class="num"><b>' + fmt(nw, 2) + '</b></td><td class="num"><b>' + fmt(gw, 2) + '</b></td><td colspan="4"></td></tr></tfoot></table></div>' +
                 (S.lokal ? '<div id="sjw" style="margin-top:14px"></div>' : ''));
             drawSJ();
         }

@@ -215,15 +215,11 @@ class Ros extends Admin_Controller
         $xl = new PHPExcel();
         $sh = $xl->getActiveSheet();
         $sh->setTitle('Packing List');
-        // Satu nama material (Original Name), tanpa Alias Name (keputusan 14 Des 2026). Qty Sheet = jumlah lembar di DO supplier (Sheet).
-        // PO Lokal: tanpa kolom Qty Sheet (diinput saat Incoming). Import: Qty Sheet tetap ada. Kolom Pack bernama Pack/Pallet.
+        // Satu nama material (Original Name), tanpa Alias Name (keputusan 14 Des 2026).
+        // Kolom Qty Sheet dihilangkan dari template (diinput saat Incoming). Kolom Pack bernama Pack/Pallet.
         $head = ['COIL NO.', 'Original Name', "N.W.\n(KGS)", "G.W.\n(KGS)", "LENGTH\n(M)", 'BPM', "Qty\nRoll", 'Pack/Pallet'];
         $lebar = [20, 40, 12, 12, 12, 10, 12, 14];
-        if (!$lokal) {
-            $head[]  = "Qty\nSheet";
-            $lebar[] = 12;
-        }
-        $akhir = $lokal ? 'H' : 'I';
+        $akhir = 'H';
         foreach ($head as $i => $h) {
             $kol = PHPExcel_Cell::stringFromColumnIndex($i);
             $sh->setCellValue($kol . '1', $h);
@@ -303,11 +299,9 @@ class Ros extends Admin_Controller
         // Kolom dibaca dari judulnya (template baru tanpa Alias Name; file lama dengan Alias Name tetap terbaca).
         $col   = ['coil' => 0, 'alias' => -1, 'nm' => 1, 'nw' => 2, 'gw' => 3, 'len' => 4, 'bpm' => 5, 'qty' => 6, 'pack' => 7, 'sheet' => 8];
         $judul = ['coil' => 'coil no', 'alias' => 'alias', 'nm' => 'original name', 'nw' => 'n.w', 'gw' => 'g.w', 'len' => 'length', 'bpm' => 'bpm', 'qty' => 'roll', 'pack' => 'pack', 'sheet' => 'sheet'];
-        if ($lokal) {
-            // PO Lokal: Qty Sheet tidak ada di template (diinput saat Incoming)
-            $col['sheet'] = -1;
-            unset($judul['sheet']);
-        }
+        // Qty Sheet tidak ada di template (dihilangkan dari template; diinput saat Incoming)
+        $col['sheet'] = -1;
+        unset($judul['sheet']);
         $start = 1;
         for ($i = 0; $i < min(count($rows), 10); $i++) {
             $hd = array_map(function ($v) {
