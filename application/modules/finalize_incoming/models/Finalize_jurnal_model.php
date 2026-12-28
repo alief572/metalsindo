@@ -42,12 +42,12 @@ class Finalize_jurnal_model extends CI_Model
      */
     public function siapkan($per_mat, $no_ros, $no_po, $lokal = false)
     {
-        // Lokal: JV003 "Saat Incoming ke Mat/Finished Goods Lokal": parameter 2 (D Inventory Raw Material) bila masuk Gudang Material,
-        // parameter 1 (D Inventory Finished Goods) bila masuk Gudang Finish Good, parameter 4 (K Unbilled Purchase IDR); parameter 3 (Advance) tidak dipakai
+        // Import JV007: param 1 (D Inventory RM), param 2 (D Inventory FG), param 3 (K RM In Transit)
+        // Lokal JV003 : param 2 (D Inventory RM), param 1 (D Inventory FG), param 4 (K Unbilled Purchase IDR); param 3 (Advance) tidak dipakai
         $this->kode = $lokal ? 'JV003' : self::KODE_TPL;
-        $pk  = $lokal ? 4 : 2;
+        $pk  = $lokal ? 4 : 3;
         $tpl = $this->template();
-        foreach (($lokal ? [1, 2, $pk] : [1, $pk]) as $p) {
+        foreach (($lokal ? [1, 2, $pk] : [1, 2, $pk]) as $p) {
             if (empty($tpl[$p]['coa'])) {
                 return ['ok' => false, 'message' => 'Template jurnal ' . $this->kode . ' parameter ' . $p . ' belum ada di Master Jurnal.'];
             }
@@ -63,9 +63,10 @@ class Finalize_jurnal_model extends CI_Model
             if ($nilai <= 0) {
                 continue;
             }
+            $fg  = min($nilai, (int) round((float) ($m['nilai_fg'] ?? 0)));
+            $mat = $nilai - $fg;
             if ($lokal) {
-                $fg  = min($nilai, (int) round((float) ($m['nilai_fg'] ?? 0)));
-                $mat = $nilai - $fg;
+                // JV003: param 2 = RM (D), param 1 = FG (D)
                 if ($mat > 0) {
                     $lines[] = $this->line($tpl[2], $ket . ' - ' . $m['nm_material'], $mat, 0);
                 }
@@ -73,14 +74,20 @@ class Finalize_jurnal_model extends CI_Model
                     $lines[] = $this->line($tpl[1], $ket . ' - ' . $m['nm_material'], $fg, 0);
                 }
             } else {
-                $lines[] = $this->line($tpl[1], $ket . ' - ' . $m['nm_material'], $nilai, 0);
+                // JV007: param 1 = RM (D), param 2 = FG (D)
+                if ($mat > 0) {
+                    $lines[] = $this->line($tpl[1], $ket . ' - ' . $m['nm_material'], $mat, 0);
+                }
+                if ($fg > 0) {
+                    $lines[] = $this->line($tpl[2], $ket . ' - ' . $m['nm_material'], $fg, 0);
+                }
             }
             $total += $nilai;
         }
-                if ($total <= 0) {
+        if ($total <= 0) {
             return ['ok' => false, 'message' => 'Nilai persediaan nol: cek cost book material di ROS.'];
         }
-        // Import: In Transit dikreditkan; Lokal: Unbilled Purchase IDR dikreditkan
+        // Import: In Transit dikreditkan (param 3); Lokal: Unbilled Purchase IDR dikreditkan (param 4)
         $lines[] = $this->line($tpl[$pk], $ket, 0, $total);
 
         return ['ok' => true, 'message' => '', 'lines' => $lines, 'total' => $total, 'ket' => $ket];
