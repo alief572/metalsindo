@@ -3,6 +3,7 @@ $ENABLE_ADD     = has_permission('Penawaran.Add');
 $ENABLE_MANAGE  = has_permission('Penawaran.Manage');
 $ENABLE_VIEW    = has_permission('Penawaran.View');
 $ENABLE_DELETE  = has_permission('Penawaran.Delete');
+$HAS_SPK        = !empty($results['has_spk']);
 foreach ($results['header'] as $header) {
 }
 ?>
@@ -103,9 +104,12 @@ foreach ($results['header'] as $header) {
 		</div>
 
 
-		<?php if ($ENABLE_ADD) : ?>
+		<?php if ($ENABLE_ADD && !$HAS_SPK) : ?>
 			<a class="btn btn-success btn-sm add" href="javascript:void(0)" title="Add" data-no_penawaran="<?= $header->no_penawaran ?>"><i class="fa fa-plus">&nbsp;</i>Add</i>
 			</a>
+		<?php endif; ?>
+		<?php if ($HAS_SPK) : ?>
+			<span class="label label-warning" style="font-size:12px; padding:5px 8px; margin-left:5px"><i class="fa fa-lock"></i> Sudah ada SPK &mdash; item tidak dapat diubah</span>
 		<?php endif; ?>
 		<a class="btn btn-primary btn-sm" href="<?= base_url('/penawaran') ?>" title="Detail">Back</a>
 		<?php
@@ -173,12 +177,12 @@ foreach ($results['header'] as $header) {
 									</a>
 								<?php endif; ?>
 
-								<?php if ($ENABLE_MANAGE) : ?>
+								<?php if ($ENABLE_MANAGE && !$HAS_SPK) : ?>
 									<a class="btn btn-success btn-sm edit" href="javascript:void(0)" title="Edit" data-id_child_penawaran="<?= $record->id_child_penawaran ?>"><i class="fa fa-edit"></i>
 									</a>
 								<?php endif; ?>
 
-								<?php if ($ENABLE_DELETE) : ?>
+								<?php if ($ENABLE_DELETE && !$HAS_SPK) : ?>
 									<a class="btn btn-danger btn-sm delete" href="javascript:void(0)" title="delete" data-id_child_penawaran="<?= $record->id_child_penawaran ?>"><i class="fa fa-trash"></i>
 									</a>
 								<?php endif; ?>

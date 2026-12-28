@@ -1239,13 +1239,15 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 
 		$code = $this->Inventory_4_model->generate_code();
 		$no_surat = $this->Inventory_4_model->BuatNomor();
-		// Hitung total dan cek di_bawah_pl untuk menentukan apakah perlu approval direktur
+		// Hitung kebutuhan approval direktur secara real-time (sama dengan _diskon_state di modul penawaran)
 		$items = $this->db->get_where('child_penawaran', array('no_penawaran' => $no_penawaran))->result();
 		$total = 0;
 		$below_pl = 0;
 		foreach ($items as $item) {
 			$total += (float)$item->harga_penawaran_cust * ((float)$item->forecast ?: 0);
-			if (!empty($item->di_bawah_pl)) $below_pl++;
+			if ((float)$item->bottom > 0 && (float)$item->harga_penawaran_cust < (float)$item->bottom) {
+				$below_pl++;
+			}
 		}
 		$diskon_pct = $pnwr ? (float)$pnwr->diskon_pct : 0;
 		$need_apv = $diskon_pct > 5 || $below_pl > 0;
@@ -1368,13 +1370,15 @@ $thg = number_format($qty * $hgdeal, 2, ',', '.');
 
 		$code = $this->Inventory_4_model->generate_code();
 		$no_surat = $this->Inventory_4_model->BuatNomor();
-		// Hitung total dan cek di_bawah_pl untuk menentukan apakah perlu approval direktur
+		// Hitung kebutuhan approval direktur secara real-time (sama dengan _diskon_state di modul penawaran)
 		$items = $this->db->get_where('child_penawaran', array('no_penawaran' => $no_penawaran))->result();
 		$total = 0;
 		$below_pl = 0;
 		foreach ($items as $item) {
 			$total += (float)$item->harga_penawaran_cust * ((float)$item->forecast ?: 0);
-			if (!empty($item->di_bawah_pl)) $below_pl++;
+			if ((float)$item->bottom > 0 && (float)$item->harga_penawaran_cust < (float)$item->bottom) {
+				$below_pl++;
+			}
 		}
 		$diskon_pct = $pnwr ? (float)$pnwr->diskon_pct : 0;
 		$need_apv = $diskon_pct > 5 || $below_pl > 0;

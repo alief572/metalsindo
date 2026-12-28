@@ -128,13 +128,13 @@ class Penawaran extends Admin_Controller
 		$deleted = '0';
 		$detail = $this->Inventory_4_model->getpenawaran($id);
 		$header = $this->Inventory_4_model->getHeaderPenawaran($id);
+		$has_spk = $this->db->where('no_penawaran', $id)->where('deleted', 0)->count_all_results('tr_spk_marketing') > 0;
 
-		// print($header);
-		// exit();
 		$data = [
-			'detail' => $detail,
-			'header' => $header,
-			'diskon' => $this->_diskon_state($id)
+			'detail'  => $detail,
+			'header'  => $header,
+			'diskon'  => $this->_diskon_state($id),
+			'has_spk' => $has_spk,
 		];
 		$this->template->set('results', $data);
 		$this->template->title('Penawaran');
@@ -165,6 +165,14 @@ class Penawaran extends Admin_Controller
 		$this->auth->restrict($this->viewPermission);
 		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-pencil');
+		$item = $this->db->get_where('child_penawaran', ['id_child_penawaran' => $id])->row();
+		if ($item) {
+			$has_spk = $this->db->where('no_penawaran', $item->no_penawaran)->where('deleted', 0)->count_all_results('tr_spk_marketing') > 0;
+			if ($has_spk) {
+				show_error('Penawaran ini sudah dibuatkan SPK Marketing. Item tidak dapat diubah.', 403);
+				return;
+			}
+		}
 		$penawaran = $this->Inventory_4_model->get_data('child_penawaran', 'id_child_penawaran', $id);
 		$inventory_3 = $this->Inventory_4_model->get_data_category();
 		$data = [
@@ -1135,9 +1143,12 @@ class Penawaran extends Admin_Controller
 		$this->auth->restrict($this->addPermission);
 		$post = $this->input->post();
 
-		// print_r($post);
-		// exit;
-
+		// Blokir jika penawaran sudah dibuatkan SPK Marketing
+		$no_penawaran = $post['no_penawaran'];
+		if ($this->db->where('no_penawaran', $no_penawaran)->where('deleted', 0)->count_all_results('tr_spk_marketing') > 0) {
+			echo json_encode(['pesan' => 'Penawaran ini sudah dibuatkan SPK Marketing. Item tidak dapat diubah.', 'code' => $no_penawaran, 'status' => 0]);
+			return;
+		}
 
 		$this->db->trans_begin();
 		$hariini = date('Y-m-d');
