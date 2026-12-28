@@ -63,31 +63,16 @@ class Spk_marketing extends Admin_Controller
 	public function addHeader()
 	{
 		$this->auth->restrict($this->viewPermission);
-		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-pencil');
-		$aktif = 'active';
 		$deleted = '0';
-		$penawaran = $this->Inventory_4_model->get_data('tr_penawaran', 'status', 'N');
-		$customer = $this->db
-			->select('a.id_customer, b.name_customer')
-			->from('tr_penawaran a')
-			->join('master_customers b', 'a.id_customer=b.id_customer', 'left')
-			->join('child_penawaran c', 'c.no_penawaran = a.no_penawaran')
-			->where('a.status', 'N')
-			->where('c.id_bentuk <>', 'B2000002')
-			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
-			->where("(a.apv_dir_status = 'DISETUJUI' OR (a.apv_dir_status IS NULL AND (a.diskon_pct IS NULL OR a.diskon_pct <= 5) AND NOT EXISTS (SELECT 1 FROM child_penawaran cp WHERE cp.no_penawaran = a.no_penawaran AND cp.di_bawah_pl = 1)))")
-			->group_by('a.id_customer')
-			->order_by('b.name_customer', 'asc')
-			->get()
-			->result();
-		$karyawan = $this->Inventory_4_model->get_data('ms_karyawan', 'deleted', $deleted);
+		$customer  = $this->_customer_query_base('non_sheet');
+		$karyawan  = $this->Inventory_4_model->get_data('ms_karyawan', 'deleted', $deleted);
 		$mata_uang = $this->Inventory_4_model->get_data('mata_uang', 'deleted', $deleted);
 		$data = [
-			'id_bentuk' => $id_bentuk,
-			'penawaran' => $penawaran,
-			'karyawan' => $karyawan,
-			'customer' => $customer,
+			'id_bentuk' => null,
+			'penawaran' => [],
+			'karyawan'  => $karyawan,
+			'customer'  => $customer,
 			'mata_uang' => $mata_uang,
 		];
 		$this->template->set('results', $data);
@@ -95,33 +80,53 @@ class Spk_marketing extends Admin_Controller
 		$this->template->render('AddHeader');
 	}
 
+	private function _customer_query_base($bentuk_filter = null, $is_slitting = false)
+	{
+		// Subquery: penawaran yang sudah punya SPK aktif
+		// Subquery: penawaran yang perlu approval direktur (di_bawah_pl > 0)
+		// Menggunakan LEFT JOIN + HAVING agar lebih efisien daripada correlated subquery per baris
+		$sql = "
+			SELECT a.id_customer, b.name_customer
+			FROM tr_penawaran a
+			LEFT JOIN master_customers b ON b.id_customer = a.id_customer
+			LEFT JOIN child_penawaran c ON c.no_penawaran = a.no_penawaran
+			LEFT JOIN tr_spk_marketing s ON s.no_penawaran = a.no_penawaran AND s.deleted = 0
+			WHERE a.status = 'N'
+			AND s.id_spkmarketing IS NULL
+			AND (
+				a.apv_dir_status = 'DISETUJUI'
+				OR (
+					(a.apv_dir_status IS NULL)
+					AND (a.diskon_pct IS NULL OR a.diskon_pct <= 5)
+				)
+			)
+		";
+		if ($bentuk_filter === 'sheet') {
+			$sql .= " AND c.id_bentuk = 'B2000002'";
+		} elseif ($bentuk_filter === 'non_sheet') {
+			$sql .= " AND c.id_bentuk <> 'B2000002'";
+		}
+		$sql .= "
+			GROUP BY a.id_customer, b.name_customer
+			HAVING SUM(CASE WHEN c.di_bawah_pl = 1 THEN 1 ELSE 0 END) = 0
+			   OR a.apv_dir_status = 'DISETUJUI'
+			ORDER BY b.name_customer ASC
+		";
+		return $this->db->query($sql)->result();
+	}
+
 	public function addHeader_Sheet()
 	{
 		$this->auth->restrict($this->viewPermission);
-		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-pencil');
-		$aktif = 'active';
 		$deleted = '0';
-		$penawaran = $this->Inventory_4_model->get_data('tr_penawaran', 'status', 'N');
-		$customer = $this->db
-			->select('a.id_customer, b.name_customer')
-			->from('tr_penawaran a')
-			->join('master_customers b', 'a.id_customer=b.id_customer', 'left')
-			->join('child_penawaran c', 'c.no_penawaran = a.no_penawaran')
-			->where('a.status', 'N')
-			->where('c.id_bentuk', 'B2000002')
-			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
-			->where("(a.apv_dir_status = 'DISETUJUI' OR (a.apv_dir_status IS NULL AND (a.diskon_pct IS NULL OR a.diskon_pct <= 5) AND NOT EXISTS (SELECT 1 FROM child_penawaran cp WHERE cp.no_penawaran = a.no_penawaran AND cp.di_bawah_pl = 1)))")
-			->group_by('a.id_customer')
-			->order_by('b.name_customer', 'asc')
-			->get()
-			->result();
-		$karyawan = $this->Inventory_4_model->get_data('ms_karyawan', 'deleted', $deleted);
+		$customer  = $this->_customer_query_base('sheet');
+		$karyawan  = $this->Inventory_4_model->get_data('ms_karyawan', 'deleted', $deleted);
 		$mata_uang = $this->Inventory_4_model->get_data('mata_uang', 'deleted', $deleted);
 		$data = [
-			'penawaran' => $penawaran,
-			'karyawan' => $karyawan,
-			'customer' => $customer,
+			'penawaran' => [],
+			'karyawan'  => $karyawan,
+			'customer'  => $customer,
 			'mata_uang' => $mata_uang,
 		];
 		$this->template->set('results', $data);
@@ -132,28 +137,15 @@ class Spk_marketing extends Admin_Controller
 	public function addHeaderSlitting()
 	{
 		$this->auth->restrict($this->viewPermission);
-		$session = $this->session->userdata('app_session');
 		$this->template->page_icon('fa fa-pencil');
-		$aktif = 'active';
 		$deleted = '0';
-		$penawaran = $this->Inventory_4_model->get_data('tr_penawaran', 'status', 'N');
-		$customer = $this->db
-			->select('a.id_customer, b.name_customer')
-			->from('tr_penawaran a')
-			->join('master_customers b', 'a.id_customer=b.id_customer', 'left')
-			->where('a.status', 'N')
-			->where("NOT EXISTS (SELECT 1 FROM tr_spk_marketing s WHERE s.no_penawaran = a.no_penawaran AND s.deleted = 0)")
-			->where("(a.apv_dir_status = 'DISETUJUI' OR (a.apv_dir_status IS NULL AND (a.diskon_pct IS NULL OR a.diskon_pct <= 5) AND NOT EXISTS (SELECT 1 FROM child_penawaran cp WHERE cp.no_penawaran = a.no_penawaran AND cp.di_bawah_pl = 1)))")
-			->group_by('a.id_customer')
-			->order_by('b.name_customer', 'asc')
-			->get()
-			->result();
-		$karyawan = $this->Inventory_4_model->get_data('ms_karyawan', 'deleted', $deleted);
+		$customer  = $this->_customer_query_base(null, true);
+		$karyawan  = $this->Inventory_4_model->get_data('ms_karyawan', 'deleted', $deleted);
 		$mata_uang = $this->Inventory_4_model->get_data('mata_uang', 'deleted', $deleted);
 		$data = [
-			'penawaran' => $penawaran,
-			'karyawan' => $karyawan,
-			'customer' => $customer,
+			'penawaran' => [],
+			'karyawan'  => $karyawan,
+			'customer'  => $customer,
 			'mata_uang' => $mata_uang,
 		];
 		$this->template->set('results', $data);
