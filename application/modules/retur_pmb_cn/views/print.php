@@ -163,19 +163,22 @@
         foreach ($detail as $idx_detail => $item_detail) {
             $no++;
 
-            $width_val = (isset($item_detail->width) && $item_detail->width !== '') ? number_format((float) $item_detail->width, 2) : '';
+            $width_val  = (isset($item_detail->width) && $item_detail->width !== '') ? number_format((float) $item_detail->width, 2) : '';
             $length_val = isset($detail_lengths[$idx_detail]) && $detail_lengths[$idx_detail] !== null ? number_format((float) $detail_lengths[$idx_detail], 2) : '';
 
-            $get_material = $this->db->get_where('ms_inventory_category3', ['id_category3' => $item_detail->id_material])->row();
-
-            if ($get_material->id_bentuk == 'B2000002') {
-                $satuan = 'SHEETS';
+            // Qty retur: gunakan print_retur/print_unit dari sj_data jika tersedia (memperhitungkan sheet vs kgs).
+            if (isset($detail_print_retur[$idx_detail]) && $detail_print_retur[$idx_detail] !== null) {
+                $qty_retur = $detail_print_retur[$idx_detail];
+                $satuan    = isset($detail_print_unit[$idx_detail]) ? strtoupper($detail_print_unit[$idx_detail]) : 'KGS';
             } else {
-                $satuan = 'KGS';
+                $get_material = $this->db->get_where('ms_inventory_category3', ['id_category3' => $item_detail->id_material])->row();
+                $satuan       = ($get_material && $get_material->id_bentuk === 'B2000002') ? 'SHEETS' : 'KGS';
+                $qty_retur    = (float) $item_detail->qty;
             }
+            $qty_decimals = (strtoupper($satuan) === 'SHEETS') ? 0 : 2;
 
             echo '<tr>
-                    <td style="border-left: 1px solid black; text-align: right">' . number_format($item_detail->qty, 2) . '</td>
+                    <td style="border-left: 1px solid black; text-align: right">' . number_format($qty_retur, $qty_decimals) . '</td>
                     <td style="border-left: 1px solid black; text-align: center">' . $satuan . '</td>
                     <td style="border-left: 1px solid black; text-align: left;">' . wordwrap($item_detail->nama_material, 45, "<br>\n", true) . '</td>
                     <td style="border-left: 1px solid black; text-align: right;">' . $width_val . '</td>
