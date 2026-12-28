@@ -2169,22 +2169,21 @@ class Penawaran extends Admin_Controller
 	 *  - Status DITOLAK dan sekarang tidak lagi memerlukan approval
 	 */
 	private function _apv_dir_invalidate($no_penawaran)
+	private function _apv_dir_invalidate($no_penawaran)
 	{
 		$h = $this->db->get_where('tr_penawaran', ['no_penawaran' => $no_penawaran])->row();
 		if (!$h || !$h->apv_dir_status) {
 			return;
 		}
 		$s = $this->_diskon_state($no_penawaran);
-		if ($h->apv_dir_status === 'DITOLAK') {
-			// Jika sekarang tidak lagi perlu approval, hapus status ditolak
-			if (!$s['need']) {
-				$this->db->update('tr_penawaran', ['apv_dir_status' => null, 'apv_dir_snap' => null], ['no_penawaran' => $no_penawaran]);
-			}
-		} else {
-			// DIAJUKAN atau DISETUJUI: reset jika snapshot berubah
-			if ($h->apv_dir_snap !== $s['snap']) {
-				$this->db->update('tr_penawaran', ['apv_dir_status' => null, 'apv_dir_snap' => null], ['no_penawaran' => $no_penawaran]);
-			}
+		// Jika sekarang tidak lagi memerlukan approval, selalu reset
+		if (!$s['need']) {
+			$this->db->update('tr_penawaran', ['apv_dir_status' => null, 'apv_dir_snap' => null], ['no_penawaran' => $no_penawaran]);
+			return;
+		}
+		// Masih perlu approval: reset jika snapshot berubah (total, pct, atau jumlah item di bawah PL berbeda)
+		if ($h->apv_dir_snap !== $s['snap']) {
+			$this->db->update('tr_penawaran', ['apv_dir_status' => null, 'apv_dir_snap' => null], ['no_penawaran' => $no_penawaran]);
 		}
 	}
 
