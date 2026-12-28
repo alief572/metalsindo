@@ -111,7 +111,7 @@
         </td>
         <td style="font-weight: bold; border-top: none; border-bottom: none; border-right: none;">
             <?= $header->no_surat ?> <br>
-            <?= date('d-M-Y', strtotime($header->input_date)) ?> <br>
+            <?= date('d-M-Y', strtotime($header->tgl_retur)) ?> <br>
             <?= $retur_header->no_ref_invoice ?> <br>
             <?= date('d-M-Y', strtotime($retur_header->tgl_invoice)) ?>
         </td>
@@ -123,7 +123,7 @@
         <td style="border-right: none; vertical-align: top;" width="17%">
             <span style="font-weight: bold;">DELIVERED TO :</span>
         </td>
-        <td width="36%" style="text-align: center; border-left: none; vertical-align: middle; height: 100px; line-height: 100px;">
+        <td width="36%" style="text-align: center; border-left: none; vertical-align: middle; height: 40px; line-height: 40px;">
             AS AN ORDER
         </td>
         <td class="no-border"></td>
