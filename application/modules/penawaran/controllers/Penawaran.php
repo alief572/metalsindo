@@ -828,6 +828,7 @@ class Penawaran extends Admin_Controller
 			);
 		} else {
 			$this->db->trans_commit();
+			$this->_apv_dir_invalidate($code);
 			$status	= array(
 				'pesan'		=> 'Success Save Item. Thanks ...',
 				'code' => $code,
@@ -922,6 +923,7 @@ class Penawaran extends Admin_Controller
 			);
 		} else {
 			$this->db->trans_commit();
+			$this->_apv_dir_invalidate($code);
 			$status	= array(
 				'pesan'		=> 'Success Save Item. Thanks ...',
 				'code' => $code,
@@ -1314,6 +1316,7 @@ class Penawaran extends Admin_Controller
 			);
 		} else {
 			$this->db->trans_commit();
+			$this->_apv_dir_invalidate($no_penawaran);
 			$status	= array(
 				'pesan'		=> 'Success Save Item. invenThanks ...',
 				'code' => $no_penawaran,
@@ -1327,6 +1330,9 @@ class Penawaran extends Admin_Controller
 	{
 		$this->auth->restrict($this->deletePermission);
 		$id = $this->input->post('id');
+		// Ambil no_penawaran sebelum hapus untuk invalidate snapshot
+		$child = $this->db->get_where('child_penawaran', ['id_child_penawaran' => $id])->row();
+		$no_penawaran = $child ? $child->no_penawaran : null;
 		$this->db->trans_begin();
 		$this->db->delete('child_penawaran', array('id_child_penawaran' => $id));
 
@@ -1338,6 +1344,9 @@ class Penawaran extends Admin_Controller
 			);
 		} else {
 			$this->db->trans_commit();
+			if ($no_penawaran) {
+				$this->_apv_dir_invalidate($no_penawaran);
+			}
 			$status	= array(
 				'pesan'		=> 'Success Save Item. Thanks ...',
 				'status'	=> 1
@@ -2153,6 +2162,32 @@ class Penawaran extends Admin_Controller
 	}
 
 	// ---------- A6: Diskon dan Approval Direktur (K43) ----------
+	/**
+	 * Setelah item disimpan/dihapus, cek apakah snapshot approval direktur masih valid.
+	 * Reset apv_dir_status ke NULL bila:
+	 *  - Status DISETUJUI/DIAJUKAN dan snapshot berubah (total, pct, atau jumlah item di bawah PL berbeda)
+	 *  - Status DITOLAK dan sekarang tidak lagi memerlukan approval
+	 */
+	private function _apv_dir_invalidate($no_penawaran)
+	{
+		$h = $this->db->get_where('tr_penawaran', ['no_penawaran' => $no_penawaran])->row();
+		if (!$h || !$h->apv_dir_status) {
+			return;
+		}
+		$s = $this->_diskon_state($no_penawaran);
+		if ($h->apv_dir_status === 'DITOLAK') {
+			// Jika sekarang tidak lagi perlu approval, hapus status ditolak
+			if (!$s['need']) {
+				$this->db->update('tr_penawaran', ['apv_dir_status' => null, 'apv_dir_snap' => null], ['no_penawaran' => $no_penawaran]);
+			}
+		} else {
+			// DIAJUKAN atau DISETUJUI: reset jika snapshot berubah
+			if ($h->apv_dir_snap !== $s['snap']) {
+				$this->db->update('tr_penawaran', ['apv_dir_status' => null, 'apv_dir_snap' => null], ['no_penawaran' => $no_penawaran]);
+			}
+		}
+	}
+
 	private function _nilai_item($r)
 	{
 		$pq = (float) $r->harga_penawaran_cust;
