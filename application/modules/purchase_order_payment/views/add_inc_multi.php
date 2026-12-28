@@ -82,6 +82,9 @@
 </div>
 <div id="mi_pick" style="display:none; border:1px solid #ddd; padding:8px; margin-bottom:8px; background:#fafafa">
     <div id="mi_pick_msg" class="text-muted">Memuat…</div>
+    <div id="mi_search_wrap" style="display:none; margin-bottom:6px">
+        <input type="text" id="mi_search" class="form-control input-sm" placeholder="Search: (Input no. Incoming atau no. PO)" style="max-width:340px">
+    </div>
     <div style="max-height:220px; overflow:auto">
         <table class="table table-condensed table-bordered" id="mi_pick_tbl" style="margin-bottom:6px; display:none">
             <thead><tr><th width="30"></th><th>No. Incoming</th><th>No. PO</th><th>No. SJ</th><th>Tanggal</th><th class="text-right">Nilai Invoice</th><th>Status</th></tr></thead>
@@ -166,10 +169,10 @@
     $('#mi_supp').on('change', function () {
         $('#mi_nmsupp').val($(this).find('option:selected').text());
         $('#mi_acc').val($(this).val() ? $(this).find('option:selected').text() : '');
-        picked = {}; render(); $('#mi_pick').hide();
+        picked = {}; render(); $('#mi_pick').hide(); $('#mi_search_wrap').hide(); $('#mi_search').val('');
     });
     $('input[name="jenis_inc"]').on('change', function () {
-        $('#mi_src').val(jenis()); picked = {}; render(); $('#mi_pick').hide();
+        $('#mi_src').val(jenis()); picked = {}; render(); $('#mi_pick').hide(); $('#mi_search_wrap').hide(); $('#mi_search').val('');
     });
     $('#mi_add_btn').on('click', function () {
         if (!$('#mi_supp').val()) { Swal.fire('Peringatan', 'Pilih supplier dulu.', 'warning'); return; }
@@ -186,10 +189,10 @@
                     '<td class="text-right">' + n(h.inv) + ' ' + e(h.cur) + '</td><td>' + (why ? e(why) : (h.ada_dp ? 'DP lunas' : 'Siap')) + '</td></tr>');
             });
             if (!Object.keys(cand).length) { $('#mi_pick_msg').text('Tidak ada Incoming yang belum di-invoice untuk supplier ini.'); return; }
-            $('#mi_pick_msg').hide(); $('#mi_pick_tbl').show();
+            $('#mi_pick_msg').hide(); $('#mi_search').val(''); $('#mi_search_wrap').show(); $('#mi_pick_tbl').show();
         }, 'json').fail(function () { $('#mi_pick_msg').text('Gagal memuat data.'); });
     });
-    $('#mi_pick_x').on('click', function () { $('#mi_pick').hide(); });
+    $('#mi_pick_x').on('click', function () { $('#mi_pick').hide(); $('#mi_search_wrap').hide(); $('#mi_search').val(''); });
     $('#mi_pick_ok').on('click', function () {
         var gagal = [];
         $('.mi-chk:checked').each(function () {
@@ -201,6 +204,14 @@
     });
     $(document).off('click.mi').on('click.mi', '.mi-del', function (ev) {
         ev.preventDefault(); delete picked[$(this).data('id')]; render();
+    });
+    $(document).off('input.mi').on('input.mi', '#mi_search', function () {
+        var q = $(this).val().toLowerCase().trim();
+        $('#mi_pick_tbl tbody tr').each(function () {
+            var noInc = $(this).find('td:eq(1)').text().toLowerCase();
+            var noPo  = $(this).find('td:eq(2)').text().toLowerCase();
+            $(this).toggle(!q || noInc.indexOf(q) >= 0 || noPo.indexOf(q) >= 0);
+        });
     });
 })();
 </script>
