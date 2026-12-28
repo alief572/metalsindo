@@ -2169,7 +2169,6 @@ class Penawaran extends Admin_Controller
 	 *  - Status DITOLAK dan sekarang tidak lagi memerlukan approval
 	 */
 	private function _apv_dir_invalidate($no_penawaran)
-	private function _apv_dir_invalidate($no_penawaran)
 	{
 		$h = $this->db->get_where('tr_penawaran', ['no_penawaran' => $no_penawaran])->row();
 		if (!$h || !$h->apv_dir_status) {
