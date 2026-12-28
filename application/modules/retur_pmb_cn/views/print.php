@@ -2,13 +2,11 @@
     .main-table {
         width: 100%;
         border-collapse: collapse;
-        /* Ini kunci biar garis nyambung */
         font-size: 13px;
     }
 
     .main-table td {
         border: 1px solid black;
-        /* Kasih border ke semua dulu, nanti tinggal atur mana yang kosong */
         padding: 5px;
     }
 
@@ -19,7 +17,6 @@
     .main-table_2 {
         width: 100%;
         border-collapse: collapse;
-        /* Ini kunci biar garis nyambung */
         font-size: 13px;
     }
 
@@ -35,7 +32,6 @@
         text-align: center;
     }
 
-    /* Sembunyiin footernya pas di layar biasa */
     .footer-print {
         display: none;
     }
@@ -51,7 +47,6 @@
             border-top: 1px solid #ccc;
         }
 
-        /* Kasih margin di body biar konten nggak ketutup footer */
         body {
             margin-bottom: 50px;
         }
@@ -111,7 +106,7 @@
         </td>
         <td style="font-weight: bold; border-top: none; border-bottom: none; border-right: none;">
             <?= $header->no_surat ?> <br>
-            <?= date('d-M-Y', strtotime($header->input_date)) ?> <br>
+            <?= date('d-M-Y', strtotime($header->tgl_retur)) ?> <br>
             <?= $retur_header->no_ref_invoice ?> <br>
             <?= date('d-M-Y', strtotime($retur_header->tgl_invoice)) ?>
         </td>
@@ -123,7 +118,7 @@
         <td style="border-right: none; vertical-align: top;" width="17%">
             <span style="font-weight: bold;">DELIVERED TO :</span>
         </td>
-        <td width="36%" style="text-align: center; border-left: none; vertical-align: middle; height: 100px; line-height: 100px;">
+        <td width="36%" style="text-align: center; border-left: none; vertical-align: middle; height: 40px; line-height: 40px;">
             AS AN ORDER
         </td>
         <td class="no-border"></td>
@@ -163,7 +158,7 @@
         foreach ($detail as $idx_detail => $item_detail) {
             $no++;
 
-            $width_val = (isset($item_detail->width) && $item_detail->width !== '') ? number_format((float) $item_detail->width, 2) : '';
+            $width_val  = (isset($item_detail->width) && $item_detail->width !== '') ? number_format((float) $item_detail->width, 2) : '';
             $length_val = isset($detail_lengths[$idx_detail]) && $detail_lengths[$idx_detail] !== null ? number_format((float) $detail_lengths[$idx_detail], 2) : '';
 
             // Qty retur: gunakan print_retur/print_unit dari sj_data jika tersedia (memperhitungkan sheet vs kgs).
@@ -207,10 +202,15 @@
         $dn_ppn = isset($header->nilai_ppn) ? (float) $header->nilai_ppn : 0;
         $dn_total = isset($header->grand_total) && (float) $header->grand_total > 0 ? (float) $header->grand_total : $dn_subtotal + $dn_ppn;
         $ppn_persen = isset($retur_header->ppn_persen) && (float) $retur_header->ppn_persen > 0 ? (float) $retur_header->ppn_persen : ($dn_subtotal > 0 ? round($dn_ppn / $dn_subtotal * 100) : 0);
+        $dpp_nilai_lain = round($dn_subtotal * 11 / 12);
         ?>
         <tr>
             <th colspan="6" style="border: 1px solid black; text-align: right;">SUB TOTAL</th>
             <th style="border: 1px solid black; text-align: right;"><?= $cur . ' ' . number_format($dn_subtotal, 2) ?></th>
+        </tr>
+        <tr>
+            <th colspan="6" style="border: 1px solid black; text-align: right;">DPP NILAI LAIN</th>
+            <th style="border: 1px solid black; text-align: right;"><?= $cur . ' ' . number_format($dpp_nilai_lain, 0) ?></th>
         </tr>
         <tr>
             <th colspan="6" style="border: 1px solid black; text-align: right;">PPN <?= rtrim(rtrim(number_format($ppn_persen, 2), '0'), '.') ?>%</th>
