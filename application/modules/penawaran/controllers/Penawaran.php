@@ -1228,6 +1228,7 @@ class Penawaran extends Admin_Controller
 			);
 		} else {
 			$this->db->trans_commit();
+			$this->_apv_dir_invalidate($no_penawaran);
 			$status	= array(
 				'pesan'		=> 'Success Save Item. invenThanks ...',
 				'code' => $no_penawaran,
