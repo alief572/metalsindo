@@ -66,10 +66,10 @@
             <div class="col-xs-4"><label>No. Rekening *</label><input type="text" name="no_bank" class="form-control input-sm" required></div>
             <div class="col-xs-4"><label>Nama Acc *</label><input type="text" name="nm_acc_bank" id="mi_acc" class="form-control input-sm" required></div>
         </div>
-        <div class="form-group" id="mi_kurs_wrap" style="display:none; margin-top:8px">
-            <label>Kurs Invoice * <span id="mi_cur_lbl"></span></label>
-            <input type="number" name="kurs" id="mi_kurs" class="form-control input-sm text-right" min="0.01" step="0.01">
-            <small class="text-muted">Kurs diinput manual. Selisih dengan kurs PO masuk Gain/Loss Foreign Exchange (JV008).</small>
+        <div class="form-group" id="mi_kurs_wrap" style="margin-top:8px">
+            <label>Kurs Invoice <span id="mi_cur_lbl"></span></label>
+            <input type="number" name="kurs" id="mi_kurs" class="form-control input-sm text-right" min="0" step="0.01" placeholder="Contoh: 16000 (kosongkan jika IDR)">
+            <small class="text-muted">Isi jika tagihan dalam mata uang asing. Selisih dengan kurs PO masuk Gain/Loss Foreign Exchange (JV008).</small>
         </div>
     </div>
 </div>
@@ -136,12 +136,10 @@
         $('#mi_cur').val(f ? f.cur : 'IDR');
         $('#mi_imp').val(f && f.imp ? '1' : '0');
         $('#mi_fp_req').toggle(!(f && f.imp));
-        var asing = f && f.cur !== 'IDR';
-        $('#mi_kurs_wrap').toggle(!!asing);
-        $('#mi_kurs').prop('required', !!asing);
-        if (asing) {
-            $('#mi_cur_lbl').text('(' + f.cur + ', kurs PO ' + n(f.kurs_po) + ')');
-            if (!$('#mi_kurs').val()) $('#mi_kurs').val(f.kurs_po || '');
+        if (f) {
+            var asing = f.cur !== 'IDR';
+            $('#mi_cur_lbl').text('(' + f.cur + (f.kurs_po ? ', kurs PO ' + n(f.kurs_po) : '') + ')');
+            if (asing && !$('#mi_kurs').val()) $('#mi_kurs').val(f.kurs_po || '');
         }
         if (f) {
             var d = new Date(); d.setDate(d.getDate() + (f.top_hari || 0));
