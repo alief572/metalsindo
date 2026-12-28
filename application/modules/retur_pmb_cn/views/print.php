@@ -136,7 +136,7 @@
             <th style="border: 1px solid black; text-align: center;">DESCRIPTION</th>
             <th style="border: 1px solid black; text-align: center;">WIDTH</th>
             <th style="border: 1px solid black; text-align: center;">LENGTH</th>
-            <th style="border: 1px solid black; text-align: center;">PER Piece</th>
+            <th style="border: 1px solid black; text-align: center;">PER UNIT</th>
             <th style="border: 1px solid black; text-align: center;">AMOUNT</th>
         </tr>
     </thead>
