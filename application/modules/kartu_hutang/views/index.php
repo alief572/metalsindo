@@ -5,6 +5,7 @@ $e = function ($x) {
 };
 ?>
 <link rel="stylesheet" href="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.css') ?>">
+<link rel="stylesheet" href="<?= base_url('assets/adminlte/plugins/select2/select2.min.css') ?>">
 <style>
     .kh-sum { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
     .kh-sum > div { flex: 1 1 170px; background: #fff; border: 1px solid #e3eaf0; border-top: 3px solid #3c8dbc; border-radius: 3px; padding: 8px 12px; }
@@ -23,7 +24,7 @@ $e = function ($x) {
         <div class="form-inline">
             <label>Supplier:
                 <select id="fSup" class="form-control input-sm" style="min-width:260px">
-                    <option value="">Semua</option>
+                    <option value=""></option>
                     <?php foreach ($supplier as $s) : ?>
                         <option value="<?= $e($s['id_supplier']) ?>"><?= $e($s['nm_supplier']) ?></option>
                     <?php endforeach; ?>
@@ -65,6 +66,7 @@ $e = function ($x) {
 
 <script src="<?= base_url('assets/plugins/datatables/jquery.dataTables.min.js') ?>"></script>
 <script src="<?= base_url('assets/plugins/datatables/dataTables.bootstrap.min.js') ?>"></script>
+<script src="<?= base_url('assets/adminlte/plugins/select2/select2.full.min.js') ?>"></script>
 <script>
     $(function () {
         function f2(v) { return (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -72,11 +74,12 @@ $e = function ($x) {
         function esc(s) { return $('<div>').text(s == null ? '' : String(s)).html(); }
         function dmy(d) { return d ? d.slice(8, 10) + '-' + d.slice(5, 7) + '-' + d.slice(0, 4) : '-'; }
         var tbl = $('#tbl').DataTable({ ordering: false, pageLength: 25, data: [], columns: [{}, {}, {}, {}, {}, { className: 'num' }, { className: 'num' }, { className: 'num' }, { className: 'num' }, {}, {}] });
+        $('#fSup').select2({ placeholder: 'Input nama supplier', allowClear: true, width: '300px' });
         var ST = { open: ['Belum diajukan', 'warning'], partial: ['Dibayar Sebagian', 'info'], waiting_checker: ['Waiting Checker', 'info'], waiting_management: ['Waiting Management', 'primary'],
             waiting_payment: ['Menunggu Pembayaran', 'warning'], rejected: ['Request Ditolak', 'danger'], paid: ['Lunas', 'success'] };
         var cur = null;
         function load() {
-            $.post(siteurl + 'kartu_hutang/data', { sup: $('#fSup').val(), st: $('#fSt').val() }, function (res) {
+            $.post(siteurl + 'kartu_hutang/data', { sup: $('#fSup').val() || '', st: $('#fSt').val() }, function (res) {
                 var s = res.sum;
                 $('#cards').html([['Invoice', f0(s.n), ''], ['Hutang (Rp)', f0(s.hutang), ''], ['Sudah dibayar (Rp)', f0(s.paid), 'g'], ['Sedang diajukan (Rp)', f0(s.pend), 'y'],
                     ['Sisa hutang (Rp)', f0(s.sisa), ''], ['Lewat jatuh tempo (Rp)', f0(s.lewat), s.lewat ? 'r' : 'g']]
@@ -95,8 +98,9 @@ $e = function ($x) {
                 tbl.draw();
             }, 'json');
         }
-        $('#fSup, #fSt').on('change', load);
-        $('#btnXl').on('click', function () { window.location.href = siteurl + 'kartu_hutang/export?sup=' + encodeURIComponent($('#fSup').val()) + '&st=' + $('#fSt').val(); });
+        $('#fSup').on('select2:select select2:clear', load);
+        $('#fSt').on('change', load);
+        $('#btnXl').on('click', function () { window.location.href = siteurl + 'kartu_hutang/export?sup=' + encodeURIComponent($('#fSup').val() || '') + '&st=' + $('#fSt').val(); });
         $(document).on('click', '.btnRw', function () {
             var id = $(this).data('id');
             $('#rwTtl').text('Riwayat Cicilan - ' + id);
