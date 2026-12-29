@@ -178,20 +178,41 @@ class Stock_material extends Admin_Controller
 
 		$sheet = $book->setActiveSheetIndex(0);
 		$sheet->setTitle('Stok');
-		$sheet->setCellValueExplicit('A1', 'Isi mulai baris 3. Nama kolom header (baris 2) dipakai untuk pemetaan, jangan diubah. Kolom tebal wajib diisi. Baris CONTOH dilewati otomatis.', 's');
+		$sheet->setCellValueExplicit('A1', 'Isi mulai baris 3. Nama kolom header (baris 2) dipakai untuk pemetaan, jangan diubah. Kolom tebal wajib diisi. Kolom berlatar HIJAU = field yang terisi pada baris stok nyata (yang lain cukup dikosongkan; nilai otomatis dihitung sistem). Baris CONTOH dilewati otomatis.', 's');
+		/* Kolom hijau: field yang berisi nilai pada contoh baris INSERT stock_material.
+		   Field sistem (id_stock, created_by, created_on, modified_by, modified_on,
+		   deleted, deleted_by, deleted_date) dikecualikan dari template. */
+		$green = array(
+			'id_category3' => true, 'nama_material' => true, 'width' => true, 'id_bentuk' => true,
+			'lotno' => true, 'qty' => true, 'weight' => true, 'totalweight' => true,
+			'thickness' => true, 'id_gudang' => true, 'detail_potongan' => true,
+			'sisa_spk' => true, 'no_surat' => true
+		);
+		$greenStyle = array(
+			'fill' => array(
+				'type'  => PHPExcel_Style_Fill::FILL_SOLID,
+				'color' => array('rgb' => 'C6EFCE')
+			)
+		);
 		$c = 0;
 		foreach ($fields as $field => $def) {
 			$col = PHPExcel_Cell::stringFromColumnIndex($c);
 			$sheet->setCellValueExplicit($col . '2', $def[0], 's');
 			$sheet->getStyle($col . '2')->getFont()->setBold($def[2]);
+			if (isset($green[$field])) {
+				$sheet->getStyle($col . '2')->applyFromArray($greenStyle);
+				$sheet->getStyle($col . '3')->applyFromArray($greenStyle);
+			}
 			$sheet->getColumnDimension($col)->setWidth(20);
 			$c++;
 		}
 		$contoh = array(
 			'id_category3' => 'I2000032',
 			'lotno'        => 'LOT-CONTOH-001',
+			'width'        => 400.00,
+			'thickness'    => 0.50,
 			'qty'          => 1,
-			'weight'       => 821.00,
+			'weight'       => 1023.80,
 			'id_gudang'    => '2',
 			'keterangan'   => 'CONTOH — hapus baris ini sebelum upload'
 		);
