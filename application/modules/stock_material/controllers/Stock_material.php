@@ -124,32 +124,41 @@ class Stock_material extends Admin_Controller
 	private function _stock_upload_fields()
 	{
 		return array(
+			'id_stock'           => array('id_stock', 'system', false),
 			'id_category3'       => array('id_category3', 'material', true),
 			'nama_material'      => array('nama_material', 'text', false),
-			'lotno'              => array('lotno', 'text', true),
-			'lot_slitting'       => array('lot_slitting', 'text', false),
 			'width'              => array('width', 'num', false),
 			'length'             => array('length', 'num', false),
-			'thickness'          => array('thickness', 'num', false),
 			'id_bentuk'          => array('id_bentuk', 'text', false),
+			'lotno'              => array('lotno', 'text', true),
 			'qty'                => array('qty', 'num_pos', true),
 			'weight'             => array('weight', 'num_pos', true),
 			'totalweight'        => array('totalweight', 'num', false),
-			'sisa_spk'           => array('sisa_spk', 'num', false),
 			'booking'            => array('booking', 'num', false),
-			'delivery_book'      => array('delivery_book', 'num', false),
+			'thickness'          => array('thickness', 'num', false),
+			'aktif'              => array('aktif', 'enum_aktif', false),
 			'id_gudang'          => array('id_gudang', 'gudang', true),
-			'no_surat'           => array('no_surat', 'text', false),
-			'customer'           => array('customer', 'customer', false),
+			'created_by'         => array('created_by', 'system', false),
+			'created_on'         => array('created_on', 'system', false),
+			'modified_by'        => array('modified_by', 'system', false),
+			'modified_on'        => array('modified_on', 'system', false),
+			'deleted'            => array('deleted', 'system', false),
+			'deleted_by'         => array('deleted_by', 'system', false),
+			'deleted_date'       => array('deleted_date', 'system', false),
 			'no_po'              => array('no_po', 'text', false),
 			'id_incoming'        => array('id_incoming', 'text', false),
-			'id_roll'            => array('id_roll', 'text', false),
+			'lot_slitting'       => array('lot_slitting', 'text', false),
+			'sisa_potongan'      => array('sisa_potongan', 'num', false),
+			'detail_potongan'    => array('detail_potongan', 'text', false),
 			'keterangan'         => array('keterangan', 'text', false),
+			'id_roll'            => array('id_roll', 'text', false),
 			'panjang'            => array('panjang', 'num', false),
 			'actual_berat'       => array('actual_berat', 'num', false),
 			'selisih'            => array('selisih', 'num', false),
-			'sisa_potongan'      => array('sisa_potongan', 'num', false),
-			'detail_potongan'    => array('detail_potongan', 'text', false),
+			'sisa_spk'           => array('sisa_spk', 'num', false),
+			'no_surat'           => array('no_surat', 'text', false),
+			'customer'           => array('customer', 'customer', false),
+			'delivery_book'      => array('delivery_book', 'num', false),
 			'status_do'          => array('status_do', 'enum_do', false),
 			'total_kirim'        => array('total_kirim', 'num', false),
 			'no_kirim'           => array('no_kirim', 'text', false),
@@ -158,8 +167,7 @@ class Stock_material extends Admin_Controller
 			'id_dt_spkmarketing' => array('id_dt_spkmarketing', 'text', false),
 			'harga_deal'         => array('harga_deal', 'num', false),
 			'tipe_material'      => array('tipe_material', 'text', false),
-			'qty_sheet'          => array('qty_sheet', 'num', false),
-			'aktif'              => array('aktif', 'enum_aktif', false)
+			'qty_sheet'          => array('qty_sheet', 'num', false)
 		);
 	}
 
@@ -178,7 +186,7 @@ class Stock_material extends Admin_Controller
 
 		$sheet = $book->setActiveSheetIndex(0);
 		$sheet->setTitle('Stok');
-		$sheet->setCellValueExplicit('A1', 'Isi mulai baris 3. Nama kolom header (baris 2) dipakai untuk pemetaan, jangan diubah. Kolom tebal wajib diisi. Kolom berlatar HIJAU = field yang terisi pada baris stok nyata (yang lain cukup dikosongkan; nilai otomatis dihitung sistem). Baris CONTOH dilewati otomatis.', 's');
+		$sheet->setCellValueExplicit('A1', 'Isi mulai baris 3. Nama kolom header (baris 2) dipakai untuk pemetaan, jangan diubah. Kolom tebal wajib diisi. Kolom berlatar HIJAU = field yang terisi pada baris stok nyata; kolom lain cukup dikosongkan. Kolom sistem (id_stock, created_, modified_, deleted_) hanya referensi dan diabaikan saat upload. Baris CONTOH dilewati otomatis.', 's');
 		/* Kolom hijau: field yang berisi nilai pada contoh baris INSERT stock_material.
 		   Field sistem (id_stock, created_by, created_on, modified_by, modified_on,
 		   deleted, deleted_by, deleted_date) dikecualikan dari template. */
@@ -455,6 +463,9 @@ class Stock_material extends Admin_Controller
 				$master = $materialMap[$val['id_category3']];
 				$row = array();
 				foreach ($fields as $field => $def) {
+					if ($def[1] === 'system') {
+						continue;
+					}
 					$v = $val[$field];
 					switch ($def[1]) {
 						case 'num':
