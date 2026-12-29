@@ -533,19 +533,26 @@ if ($type == 'expense') {
 									</td>
 									<td><?= $data_req_payment['currency']; ?></td>
 									<td class="text-left">
+										<?php
+										// Hitung DPP & PPN proporsional jika cicilan (nv < total_invoice)
+										$_ratio_ck  = ((float)$dtl->total_invoice > 0) ? ($nv / (float)$dtl->total_invoice) : 1;
+										$_dpp_ck    = (float)$dtl->dpp * $_ratio_ck;
+										$_ppn_ck    = (float)$dtl->ppn_amount * $_ratio_ck;
+										$_net_ck    = (float)$data_req_payment['jumlah'] + (float)$data_req_payment['admin_bank'];
+										?>
 										<table class="w-100">
 											<tr>
 												<td>DPP</td>
 												<td class="text-center" style="min-width: 50px;">:</td>
 												<td class="text-right">
-													<input type="text" class="form-control form-control-sm text-right" value="<?= number_format($dtl->dpp, 2) ?>" readonly>
+													<input type="text" class="form-control form-control-sm text-right" value="<?= number_format($_dpp_ck, 2) ?>" readonly>
 												</td>
 											</tr>
 											<tr>
 												<td>PPN</td>
 												<td class="text-center" style="min-width: 50px;">:</td>
 												<td class="text-right">
-													<input type="text" class="form-control form-control-sm text-right" value="<?= number_format($dtl->ppn_amount, 2) ?>" readonly>
+													<input type="text" class="form-control form-control-sm text-right" value="<?= number_format($_ppn_ck, 2) ?>" readonly>
 												</td>
 											</tr>
 											<tr>
@@ -573,7 +580,7 @@ if ($type == 'expense') {
 												<td>Net Payment</td>
 												<td class="text-center" style="min-width: 50px;">:</td>
 												<td class="text-right">
-													<input type="text" class="form-control form-control-sm text-right" value="<?= number_format(($data_req_payment['jumlah'] + $data_req_payment['admin_bank']), 2) ?>" readonly>
+													<input type="text" class="form-control form-control-sm text-right" value="<?= number_format($_net_ck, 2) ?>" readonly>
 												</td>
 											</tr>
 										</table>
