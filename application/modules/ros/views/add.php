@@ -198,39 +198,9 @@ $init = [
                 </div>
             </div>
 
-            <!-- ============ 2. LS -->
+            <!-- ============ 2. Insurance -->
             <div class="ros-step imp-only">
-                <div class="ros-step-h"><span class="n">2</span>LS Cost (Surveyor) <small>dan material yang dibebankan LS</small></div>
-                <div class="ros-step-b">
-                    <div class="row">
-                        <div class="col-md-3 form-group">
-                            <label>No. Invoice LS</label>
-                            <input name="no_invoice_ls" class="form-control" value="<?= $v('no_invoice_ls') ?>">
-                        </div>
-                        <div class="col-md-2 form-group">
-                            <label>LS Cost</label>
-                            <input name="cost_ls" id="ls" class="form-control r money" data-d="0" value="<?= $n('cost_ls', 0) ?>">
-                        </div>
-                        <div class="col-md-2 form-group">
-                            <label>PPN LS</label>
-                            <input name="ppn_ls" id="ppn_ls" class="form-control r money" data-d="0" value="<?= $n('ppn_ls', 0) ?>">
-                        </div>
-                        <div class="col-md-2 form-group">
-                            <label>PPH LS</label>
-                            <input name="pph_ls" id="pph_ls" class="form-control r money" data-d="0" value="<?= $n('pph_ls', 0) ?>">
-                        </div>
-                        <div class="col-md-3 form-group">
-                            <label>Total Biaya LS <small>(LS + PPN - PPH)</small></label>
-                            <input id="lstot" class="form-control r" readonly>
-                        </div>
-                    </div>
-                    <div id="lsw"></div>
-                </div>
-            </div>
-
-            <!-- ============ 3. Insurance -->
-            <div class="ros-step imp-only">
-                <div class="ros-step-h"><span class="n">3</span>Insurance <small>jika ada; diprorata per Kg</small></div>
+                <div class="ros-step-h"><span class="n">2</span>Insurance <small>jika ada; diprorata per Kg</small></div>
                 <div class="ros-step-b">
                     <div class="row">
                         <div class="col-md-3 form-group">
@@ -242,26 +212,6 @@ $init = [
                             <input name="cost_insurance" id="ins" class="form-control r money" data-d="0" value="<?= $n('cost_insurance', 0) ?>">
                         </div>
                     </div>
-                </div>
-            </div>
-
-            <!-- ============ 4. Other Costs -->
-            <div class="ros-step imp-only">
-                <div class="ros-step-h"><span class="n">4</span>Other Costs <small>jika ada; diprorata per Kg ke material</small></div>
-                <div class="ros-step-b">
-                    <table class="table table-bordered table-condensed" style="max-width:900px">
-                        <thead>
-                            <tr><th width="40">No</th><th width="180">No. Ref</th><th>Description</th><th width="200" class="num">Amount (Rp)</th><th width="50"></th></tr>
-                        </thead>
-                        <tbody id="otb"></tbody>
-                        <tfoot>
-                            <tr>
-                                <td colspan="3" class="text-right"><b>Total Other Costs</b></td>
-                                <td class="num"><b id="ottot">0</b></td>
-                                <td><button type="button" class="btn btn-xs btn-success" id="addOth" title="Tambah baris"><i class="fa fa-plus"></i></button></td>
-                            </tr>
-                        </tfoot>
-                    </table>
                 </div>
             </div>
 
@@ -277,7 +227,7 @@ $init = [
                     <div class="ros-note">
                         Forwarding = tarif <a href="<?= base_url('master_forwarding_cost') ?>" target="_blank">Master Forwarding Cost</a>
                         (Import) &times; Kg: <b>Rp <span id="fwdrate">0</span>/Kg</b>.
-                        Insurance dan Other Costs diprorata per Kg ke semua material; LS hanya ke material LS = Yes.
+                        Insurance diprorata per Kg ke semua material.
                     </div>
                 </div>
             </div>
@@ -379,7 +329,7 @@ $init = [
             var L = !!S.lokal;
             $('.imp-only').toggle(!L);
             $('#ttl').text(L ? 'PO Material Lokal (Packing List)' : 'Import Material Cost Calculation');
-            $('#plno').text(L ? '1' : '5');
+            $('#plno').text(L ? '1' : '4');
             $('#lokNote').toggle(L);
         }
 
@@ -512,97 +462,60 @@ $init = [
         $(document).on('blur', '.kgin', function () { this.value = fmt(num(this.value), 2); });
         $(document).on('focus', '.kgin:not([readonly])', function () { var x = num(this.value); this.value = x ? String(x) : ''; });
 
-        /* ---------- Other costs */
-        function drawOth() {
-            var h = '';
-            $.each(S.others, function (i, o) {
-                h += '<tr><td>' + (i + 1) + '</td>' +
-                    '<td><input class="form-control oth" data-i="' + i + '" data-k="no_ref" value="' + esc(o.no_ref) + '"></td>' +
-                    '<td><input class="form-control oth" data-i="' + i + '" data-k="ket" value="' + esc(o.ket) + '"></td>' +
-                    '<td><input class="form-control r oth money" data-d="0" data-i="' + i + '" data-k="nilai" value="' + fmt(o.nilai, 0) + '"></td>' +
-                    '<td><button type="button" class="btn btn-xs btn-danger delOth" data-i="' + i + '"><i class="fa fa-trash"></i></button></td></tr>';
-            });
-            $('#otb').html(h || '<tr><td colspan="5" class="text-muted text-center">Tidak ada biaya lain.</td></tr>');
-        }
-        $('#addOth').on('click', function () { S.others.push({ no_ref: '', ket: '', nilai: 0 }); drawOth(); draw(); });
-        $(document).on('click', '.delOth', function () { S.others.splice(+$(this).data('i'), 1); drawOth(); draw(); });
-        $(document).on('input', '.oth', function () {
-            var k = $(this).data('k');
-            S.others[+$(this).data('i')][k] = k === 'nilai' ? num(this.value) : this.value;
-            draw();
-        });
+        /* ---------- Other costs — dihapus */
 
         /* ---------- hitung (sama dengan Ros_model::hitung) */
         function calc() {
-            var L = !!S.lokal, kurs = L ? 1 : num($('#kurs').val()), kgTot = 0, kgLs = 0;
-            $.each(S.mats, function (i, m) { kgTot += m.kg; if (m.ls_yn === 'Y') { kgLs += m.kg; } });
-            var lsTot = L ? 0 : num($('#ls').val()) + num($('#ppn_ls').val()) - num($('#pph_ls').val());
-            var ins = L ? 0 : num($('#ins').val()), oth = 0;
-            if (!L) { $.each(S.others, function (i, o) { oth += num(o.nilai); }); }
+            var L = !!S.lokal, kurs = L ? 1 : num($('#kurs').val()), kgTot = 0;
+            $.each(S.mats, function (i, m) { kgTot += m.kg; });
+            var ins = L ? 0 : num($('#ins').val());
             var T = { kg: 0, usd: 0, rp: 0, bm: 0, ls: 0, fwd: 0, ins: 0, oth: 0, inv: 0 };
             $.each(S.mats, function (i, m) {
                 var kg = m.kg, usd = kg * m.price_unit, rp = usd * kurs, bm = L ? 0 : rp * m.bm_persen / 100;
-                var pls = (!L && kgLs > 0 && m.ls_yn === 'Y') ? lsTot * kg / kgLs : 0;
-                var fwd = (L ? 0 : S.fwd) * kg, pin = kgTot > 0 ? ins * kg / kgTot : 0, pot = kgTot > 0 ? oth * kg / kgTot : 0;
-                var inv = rp + bm + pls + fwd + pin + pot;
-                m.c = { usd: usd, rp: rp, bm: bm, pls: pls, fwd: fwd, pin: pin, pot: pot, inv: inv, cb: kg > 0 ? inv / kg : 0 };
-                T.kg += kg; T.usd += usd; T.rp += rp; T.bm += bm; T.ls += pls; T.fwd += fwd; T.ins += pin; T.oth += pot; T.inv += inv;
+                var fwd = (L ? 0 : S.fwd) * kg, pin = kgTot > 0 ? ins * kg / kgTot : 0;
+                var inv = rp + bm + fwd + pin;
+                m.c = { usd: usd, rp: rp, bm: bm, pls: 0, fwd: fwd, pin: pin, pot: 0, inv: inv, cb: kg > 0 ? inv / kg : 0 };
+                T.kg += kg; T.usd += usd; T.rp += rp; T.bm += bm; T.fwd += fwd; T.ins += pin; T.inv += inv;
             });
             var fc = 0;
             $('.fcc').each(function () { fc += num(this.value); });
-            return { T: T, lsTot: lsTot, oth: oth, fc: fc };
+            return { T: T, fc: fc };
         }
 
         function draw() {
             var r = calc(), T = r.T;
             $('#fctot').text(fmt(r.fc));
-            $('#lstot').val(fmt(r.lsTot));
-            $('#ottot').text(fmt(r.oth));
             $('#pousd').val(fmt(T.usd, 2));
             $('#pibrp').val(fmt(T.rp));
             $('#fsum').html([
-                ['PIB Value (Rp)', fmt(T.rp), ''], ['F&C Estimation (Rp)', fmt(r.fc), ''], ['Total Biaya LS (Rp)', fmt(r.lsTot), 'y'],
+                ['PIB Value (Rp)', fmt(T.rp), ''], ['F&C Estimation (Rp)', fmt(r.fc), ''],
                 ['Total Inventory Value (Rp)', fmt(T.inv), 'g'], ['Net Kg Material', fmt(T.kg, 2), 'p']
             ].map(function (x) { return '<div class="' + x[2] + '"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>'; }).join(''));
 
             var ada = S.mats.filter(function (m) { return m.kg > 0; });
             if (!S.mats.length) {
-                $('#lsw').html('');
                 $('#resw').html('<div class="ros-note" style="margin:0">Pilih supplier dan PO untuk memuat material.</div>');
                 return;
             }
-            var l = '<h4 style="margin:12px 0 6px">LS Prorate Calculation</h4><table class="table table-bordered table-condensed" style="max-width:760px"><thead><tr>' +
-                '<th>Material (PO)</th><th class="num">Net Weight (Kg)</th><th width="120">LS (Yes/No)</th><th class="num">Prorate LS (Rp)</th></tr></thead><tbody>';
-            $.each(ada, function (i, m) {
-                l += '<tr><td>' + esc(m.nm_barang) + '</td><td class="num">' + fmt(m.kg, 2) + '</td><td><select class="form-control lsy" data-id="' + esc(m.id_po_detail) + '">' +
-                    '<option value="Y"' + (m.ls_yn === 'Y' ? ' selected' : '') + '>Yes</option><option value="N"' + (m.ls_yn !== 'Y' ? ' selected' : '') + '>No</option></select></td>' +
-                    '<td class="num">' + fmt(m.c.pls) + '</td></tr>';
-            });
-            $('#lsw').html(l + '</tbody></table>');
 
             var h = '<div class="table-responsive"><table class="table table-bordered table-condensed ros-mat"><thead>' +
-                '<tr><th rowspan="2">No</th><th rowspan="2">Material (PO)</th><th colspan="4" class="ros-g1">Nilai Barang</th><th colspan="5" class="ros-g2">Biaya Dibebankan (Rp)</th><th colspan="2" class="ros-g3">Hasil</th></tr>' +
+                '<tr><th rowspan="2">No</th><th rowspan="2">Material (PO)</th><th colspan="4" class="ros-g1">Nilai Barang</th><th colspan="3" class="ros-g2">Biaya Dibebankan (Rp)</th><th colspan="2" class="ros-g3">Hasil</th></tr>' +
                 '<tr><th class="ros-g1">Kg Unit</th><th class="ros-g1">Unit Price (' + esc(S.cur) + ')</th><th class="ros-g1">Total (' + esc(S.cur) + ')</th><th class="ros-g1">Total (Rp)</th>' +
-                '<th class="ros-g2">BM</th><th class="ros-g2">Prorate LS</th><th class="ros-g2">Forwarding</th><th class="ros-g2">Prorate Insurance</th><th class="ros-g2">Prorate Other</th>' +
+                '<th class="ros-g2">BM</th><th class="ros-g2">Forwarding</th><th class="ros-g2">Prorate Insurance</th>' +
                 '<th class="ros-g3">Total Inventory (Rp)</th><th class="ros-g3">Cost Book (Rp/Kg)</th></tr></thead><tbody>';
             $.each(ada, function (i, m) {
                 var c = m.c;
                 h += '<tr><td>' + (i + 1) + '</td><td><b>' + esc(m.nm_barang) + '</b></td><td class="num">' + fmt(m.kg, 2) + '</td>' +
                     '<td class="num">' + fmt(m.price_unit, 4) + '</td><td class="num">' + fmt(c.usd, 2) + '</td><td class="num">' + fmt(c.rp) + '</td>' +
-                    '<td class="num">' + fmt(c.bm) + '<br><small>' + fmt(m.bm_persen, 2) + '%</small></td><td class="num">' + fmt(c.pls) + '</td><td class="num">' + fmt(c.fwd) + '</td>' +
-                    '<td class="num">' + fmt(c.pin) + '</td><td class="num">' + fmt(c.pot) + '</td><td class="num"><b>' + fmt(c.inv) + '</b></td><td class="num">' + fmt(c.cb, 2) + '</td></tr>';
+                    '<td class="num">' + fmt(c.bm) + '<br><small>' + fmt(m.bm_persen, 2) + '%</small></td><td class="num">' + fmt(c.fwd) + '</td>' +
+                    '<td class="num">' + fmt(c.pin) + '</td><td class="num"><b>' + fmt(c.inv) + '</b></td><td class="num">' + fmt(c.cb, 2) + '</td></tr>';
             });
-            if (!ada.length) { h += '<tr><td colspan="13" class="text-center text-muted">Isi Kg Unit ROS minimal untuk satu material.</td></tr>'; }
+            if (!ada.length) { h += '<tr><td colspan="11" class="text-center text-muted">Isi Kg Unit ROS minimal untuk satu material.</td></tr>'; }
             h += '</tbody><tfoot><tr><td colspan="2">Total</td><td class="num">' + fmt(T.kg, 2) + '</td><td></td><td class="num">' + fmt(T.usd, 2) + '</td><td class="num">' + fmt(T.rp) + '</td>' +
-                '<td class="num">' + fmt(T.bm) + '</td><td class="num">' + fmt(T.ls) + '</td><td class="num">' + fmt(T.fwd) + '</td><td class="num">' + fmt(T.ins) + '</td><td class="num">' + fmt(T.oth) + '</td>' +
+                '<td class="num">' + fmt(T.bm) + '</td><td class="num">' + fmt(T.fwd) + '</td><td class="num">' + fmt(T.ins) + '</td>' +
                 '<td class="num">' + fmt(T.inv) + '</td><td class="num">' + fmt(T.kg ? T.inv / T.kg : 0, 2) + '</td></tr></tfoot></table></div>';
             $('#resw').html(h);
         }
-        $(document).on('change', '.lsy', function () {
-            var id = String($(this).data('id')), val = this.value;
-            $.each(S.mats, function (i, m) { if (m.id_po_detail === id) { m.ls_yn = val; } });
-            draw();
-        });
         $('#btnRecalc').on('click', function () { draw(); });
 
         /* ---------- template packing list */
@@ -745,11 +658,6 @@ $init = [
                     fd.append('mats[' + m.id_po_detail + '][kg]', m.kg);
                     fd.append('mats[' + m.id_po_detail + '][ls_yn]', m.ls_yn);
                 });
-                $.each(S.others, function (i, o) {
-                    fd.append('others[' + i + '][no_ref]', o.no_ref);
-                    fd.append('others[' + i + '][ket]', o.ket);
-                    fd.append('others[' + i + '][nilai]', num(o.nilai));
-                });
                 $.each(S.sj, function (i, x) { if ($.trim(x) !== '') { fd.append('sj[]', $.trim(x)); } });
                 fd.append('coils_json', JSON.stringify(S.coils));
                 $.ajax({ url: siteurl + 'ros/save_ros', type: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' })
@@ -765,7 +673,7 @@ $init = [
         });
 
         /* ---------- mulai */
-        mode(); drawOth(); drawCoils(); draw();
+        mode(); drawCoils(); draw();
         if (INIT.id_supplier) { loadPO(INIT.no_po); }
     });
 </script>
