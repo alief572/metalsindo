@@ -115,6 +115,245 @@ class Stock_material extends Admin_Controller
 		$this->Serverside_model->getDataJSON_booking();
 	}
 
+	/**
+	 * Download template Excel untuk upload stok stock_material.
+	 * Sheet "Stok" = baris input upload; sheet "Material" dan "Gudang" = referensi ID yang valid.
+	 */
+	public function template_stock()
+	{
+		$this->auth->restrict($this->addPermission);
+		require_once APPPATH . 'libraries/PHPExcel.php';
+
+		$book = new PHPExcel();
+		$headers = array(
+			'ID Material', 'Nama Material', 'Lot Number', 'Width', 'Length', 'Thickness',
+			'Qty', 'Berat Satuan (kg)', 'Gudang (ID)', 'Keterangan'
+		);
+
+		$sheet = $book->setActiveSheetIndex(0);
+		$sheet->setTitle('Stok');
+		$sheet->setCellValueExplicit('A1', 'ISI BARIS DI BAWAH INI. Baris bertanda CONTOH boleh dihapus.', 's');
+		for ($c = 0; $c < count($headers); $c++) {
+			$col = PHPExcel_Cell::stringFromColumnIndex($c);
+			$sheet->setCellValueExplicit($col . '2', $headers[$c], 's');
+			$sheet->getStyle($col . '2')->getFont()->setBold(true);
+			$sheet->getColumnDimension($col)->setWidth(22);
+		}
+		$contoh = array('I2000032', '', 'LOT-CONTOH-001', '', '', '', 1, 821.00, 2, 'CONTOH — hapus baris ini sebelum upload');
+		for ($c = 0; $c < count($contoh); $c++) {
+			$col = PHPExcel_Cell::stringFromColumnIndex($c);
+			if (is_string($contoh[$c])) {
+				$sheet->setCellValueExplicit($col . '3', $contoh[$c], 's');
+			} else {
+				$sheet->setCellValue($col . '3', $contoh[$c]);
+			}
+		}
+
+		$gudang = $this->db->order_by('id_gudang', 'ASC')->get('ms_gudang')->result();
+		$sheetG = $book->createSheet(1);
+		$sheetG->setTitle('Gudang');
+		$sheetG->setCellValueExplicit('A1', 'ID Gudang', 's');
+		$sheetG->setCellValueExplicit('B1', 'Nama Gudang', 's');
+		$sheetG->getStyle('A1')->getFont()->setBold(true);
+		$sheetG->getStyle('B1')->getFont()->setBold(true);
+		$r = 2;
+		foreach ($gudang as $g) {
+			$sheetG->setCellValueExplicit('A' . $r, (string) $g->id_gudang, 's');
+			$sheetG->setCellValueExplicit('B' . $r, (string) $g->nama_gudang, 's');
+			$r++;
+		}
+		$sheetG->getColumnDimension('A')->setWidth(14);
+		$sheetG->getColumnDimension('B')->setWidth(34);
+
+		$material = $this->db->select('id_category3, nama, id_bentuk, thickness')
+			->where('deleted', '0')->order_by('id_category3', 'ASC')
+			->get('ms_inventory_category3')->result();
+		$sheetM = $book->createSheet(2);
+		$sheetM->setTitle('Material');
+		$sheetM->setCellValueExplicit('A1', 'ID Material', 's');
+		$sheetM->setCellValueExplicit('B1', 'Nama Material', 's');
+		$sheetM->setCellValueExplicit('C1', 'ID Bentuk', 's');
+		$sheetM->setCellValueExplicit('D1', 'Thickness', 's');
+		foreach (array('A', 'B', 'C', 'D') as $colM) {
+			$sheetM->getStyle($colM . '1')->getFont()->setBold(true);
+			$sheetM->getColumnDimension($colM)->setWidth(26);
+		}
+		$r = 2;
+		foreach ($material as $m) {
+			$sheetM->setCellValueExplicit('A' . $r, (string) $m->id_category3, 's');
+			$sheetM->setCellValueExplicit('B' . $r, (string) $m->nama, 's');
+			$sheetM->setCellValueExplicit('C' . $r, (string) $m->id_bentuk, 's');
+			$sheetM->setCellValueExplicit('D' . $r, (string) $m->thickness, 's');
+			$r++;
+		}
+
+		header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+		header('Content-Disposition: attachment; filename="Template_Upload_Stock_Material.xlsx"');
+		header('Cache-Control: max-age=0');
+		try {
+			$writer = PHPExcel_IOFactory::createWriter($book, 'Excel2007');
+			$writer->save('php://output');
+		} finally {
+			$book->disconnectWorksheets();
+		}
+	}
+
+	/**
+	 * Proses upload template stok. Baris tervalidasi dimasukkan ke stock_material
+	 * (aktif='Y', sisa_spk=berat satuan, totalweight=qty*berat satuan, no_surat='upload').
+	 * All-or-nothing: satu baris invalid membatalkan seluruh upload.
+	 */
+	public function upload_stock()
+	{
+		$this->auth->restrict($this->addPermission);
+		$this->output->set_content_type('application/json');
+
+		if (empty($_FILES['file_stok']) || !is_array($_FILES['file_stok'])) {
+			echo json_encode(array('status' => 0, 'pesan' => 'File upload tidak ditemukan.'));
+			return;
+		}
+		$file = $_FILES['file_stok'];
+		if ((string) $file['error'] !== '0') {
+			echo json_encode(array('status' => 0, 'pesan' => 'Upload gagal (kode ' . $file['error'] . ').'));
+			return;
+		}
+		if ((int) $file['size'] > 8 * 1024 * 1024) {
+			echo json_encode(array('status' => 0, 'pesan' => 'Ukuran file maksimal 8 MB.'));
+			return;
+		}
+		$ext = strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION));
+		if (!in_array($ext, array('xlsx', 'xls', 'csv'), true)) {
+			echo json_encode(array('status' => 0, 'pesan' => 'Format file harus .xlsx, .xls, atau .csv.'));
+			return;
+		}
+
+		$tmp = tempnam(sys_get_temp_dir(), 'stokup') . '.' . $ext;
+		if (!move_uploaded_file($file['tmp_name'], $tmp)) {
+			echo json_encode(array('status' => 0, 'pesan' => 'Gagal membaca file upload.'));
+			return;
+		}
+
+		require_once APPPATH . 'libraries/PHPExcel.php';
+		$book = null;
+		try {
+			$book = PHPExcel_IOFactory::load($tmp);
+			$sheet = $book->getSheetByName('Stok');
+			if ($sheet === null) {
+				$sheet = $book->getActiveSheet();
+			}
+			$lastRow = (int) $sheet->getHighestDataRow();
+
+			$gudangMap = array();
+			foreach ($this->db->get('ms_gudang')->result() as $g) {
+				$gudangMap[trim((string) $g->id_gudang)] = true;
+			}
+			$materialMap = array();
+			foreach ($this->db->select('id_category3, nama, id_bentuk, thickness')
+				->where('deleted', '0')->get('ms_inventory_category3')->result() as $m) {
+				$materialMap[trim((string) $m->id_category3)] = $m;
+			}
+
+			$errors = array();
+			$rows = array();
+			for ($r = 3; $r <= $lastRow; $r++) {
+				$val = array();
+				for ($c = 0; $c <= 9; $c++) {
+					$raw = $sheet->getCellByColumnAndRow($c, $r)->getValue();
+					$val[] = ($raw === null) ? '' : trim((string) $raw);
+				}
+				$id_material = $val[0];
+				$lotno       = $val[2];
+				$qty         = $val[6];
+				$weight      = $val[7];
+				$gudang      = $val[8];
+				$ket         = $val[9];
+
+				if ($id_material === '' && $lotno === '' && $qty === '') {
+					continue;
+				}
+				if (stripos($lotno . ' ' . $ket, 'contoh') !== false) {
+					continue;
+				}
+				if (!isset($materialMap[$id_material])) {
+					$errors[] = 'Baris ' . $r . ': ID Material "' . $id_material . '" tidak dikenal.';
+					if (count($errors) >= 10) break;
+					continue;
+				}
+				if ($lotno === '') {
+					$errors[] = 'Baris ' . $r . ': Lot Number wajib diisi.';
+					if (count($errors) >= 10) break;
+					continue;
+				}
+				if (!is_numeric($qty) || (float) $qty <= 0) {
+					$errors[] = 'Baris ' . $r . ': Qty harus angka > 0.';
+					if (count($errors) >= 10) break;
+					continue;
+				}
+				if (!is_numeric($weight) || (float) $weight <= 0) {
+					$errors[] = 'Baris ' . $r . ': Berat Satuan harus angka > 0.';
+					if (count($errors) >= 10) break;
+					continue;
+				}
+				if (!isset($gudangMap[$gudang])) {
+					$errors[] = 'Baris ' . $r . ': Gudang (ID) "' . $gudang . '" tidak dikenal.';
+					if (count($errors) >= 10) break;
+					continue;
+				}
+				$master = $materialMap[$id_material];
+				$thickness = ($val[5] !== '' && is_numeric($val[5])) ? (float) $val[5] : $master->thickness;
+				$rows[] = array(
+					'id_category3'  => $id_material,
+					'nama_material' => (string) $master->nama,
+					'width'         => ($val[3] !== '' && is_numeric($val[3])) ? (float) $val[3] : null,
+					'length'        => ($val[4] !== '' && is_numeric($val[4])) ? (float) $val[4] : null,
+					'thickness'     => $thickness,
+					'id_bentuk'     => (string) $master->id_bentuk,
+					'lotno'         => $lotno,
+					'qty'           => (float) $qty,
+					'weight'        => (float) $weight,
+					'totalweight'   => (float) $qty * (float) $weight,
+					'sisa_spk'      => (float) $weight,
+					'aktif'         => 'Y',
+					'id_gudang'     => $gudang,
+					'keterangan'    => $ket,
+					'no_surat'      => 'upload',
+					'created_on'    => date('Y-m-d H:i:s'),
+					'created_by'    => $this->auth->user_id(),
+					'deleted'       => 0
+				);
+			}
+
+			if (!empty($errors)) {
+				echo json_encode(array('status' => 0, 'pesan' => 'Validasi gagal, tidak ada data disimpan:<br>- ' . implode('<br>- ', $errors)));
+				return;
+			}
+			if (empty($rows)) {
+				echo json_encode(array('status' => 0, 'pesan' => 'Tidak ada baris stok yang terbaca pada sheet Stok.'));
+				return;
+			}
+
+			$this->db->trans_begin();
+			foreach ($rows as $row) {
+				$this->db->insert('stock_material', $row);
+			}
+			if ($this->db->trans_status() === FALSE) {
+				$this->db->trans_rollback();
+				echo json_encode(array('status' => 0, 'pesan' => 'Gagal menyimpan ke database. Upload dibatalkan.'));
+				return;
+			}
+			$this->db->trans_commit();
+			echo json_encode(array('status' => 1, 'pesan' => 'Upload berhasil: ' . count($rows) . ' baris stok ditambahkan.', 'inserted' => count($rows)));
+		} catch (Exception $e) {
+			echo json_encode(array('status' => 0, 'pesan' => 'Gagal membaca file: ' . $e->getMessage()));
+			return;
+		} finally {
+			if ($book !== null) {
+				@$book->disconnectWorksheets();
+			}
+			@unlink($tmp);
+		}
+	}
+
 	public function data_warehouse_date()
 	{
 		$this->auth->restrict($this->viewPermission);
@@ -574,10 +813,8 @@ class Stock_material extends Admin_Controller
 		$this->auth->restrict($this->addPermission);
 		$post = $this->input->post();
 		$id_inventory = $post['id_inventory'];
-		$code = $this->Inventory_4_model->generate_id();
 		$this->db->trans_begin();
 		$data = [
-			'id_stock'				=> $code,
 			'id_category3'			=> $post['id_inventory'],
 			'nama_material'			=> $post['nm_inventory'],
 			'width'					=> $post['width'],
@@ -596,7 +833,7 @@ class Stock_material extends Admin_Controller
 			'no_surat'				=> 'upload'
 		];
 		//Add Data
-		$this->db->insert('stock_material_bulk', $data);
+		$this->db->insert('stock_material', $data);
 
 		if ($this->db->trans_status() === FALSE) {
 			$this->db->trans_rollback();

@@ -252,10 +252,33 @@ class Kartu_stock extends Admin_Controller
     try {
       $arr_insert = [];
       $arr_insert_stock = [];
+      $arr_update_stock = [];
       $user_id = $this->auth->user_id();
       $now = date('Y-m-d H:i:s');
 
+      // Snapshot saldo warehouse_stock yang sudah ada supaya sinkronisasi ulang
+      // meng-update baris lama, bukan menambah baris ganda (akar masalah
+      // duplikasi saldo per material + gudang).
+      $map_stock = [];
+      $stock_rows = $this->db->select('id, id_material, id_gudang')->get('warehouse_stock')->result();
+      foreach ($stock_rows as $row) {
+        $map_stock[$row->id_material . '|' . $row->id_gudang] = (int) $row->id;
+      }
+
+      // History BEGINNING cukup dicatat sekali per material + gudang.
+      $map_beginning = [];
+      $beginning_rows = $this->db
+        ->select('id_material, id_gudang')
+        ->where('jenis_transaksi', 'BEGINNING')
+        ->get('warehouse_history')->result();
+      foreach ($beginning_rows as $row) {
+        $map_beginning[$row->id_material . '|' . $row->id_gudang] = true;
+      }
+
       foreach ($get_data as $item) {
+        $key = $item->id_material . '|' . $item->id_gudang;
+
+        if (!isset($map_beginning[$key])) {
         $arr_insert[] = [
           'id_material'      => $item->id_material,
           'idmaterial'       => $item->id_material,
@@ -275,26 +298,47 @@ class Kartu_stock extends Admin_Controller
           'update_date'      => $now,
           'jenis_transaksi'  => 'BEGINNING'
         ];
+        }
 
-        $arr_insert_stock[] = [
-          'id_material'      => $item->id_material,
-          'idmaterial'       => $item->id_material,
-          'nm_material'      => $item->nm_material,
-          'id_gudang'        => $item->id_gudang,
-          'kd_gudang'        => $item->nm_gudang,
-          'qty_stock' => $item->ttl_stock,
-          'qty_booking' => $item->ttl_booking,
-          'update_by'        => $user_id,
-          'update_date'      => $now,
-        ];
+        if (isset($map_stock[$key])) {
+          // Baris saldo sudah ada -> cukup perbarui nilainya.
+          $arr_update_stock[] = [
+            'id'          => $map_stock[$key],
+            'qty_stock'   => $item->ttl_stock,
+            'qty_booking' => $item->ttl_booking,
+            'update_by'   => $user_id,
+            'update_date' => $now,
+          ];
+        } else {
+          $arr_insert_stock[] = [
+            'id_material'      => $item->id_material,
+            'idmaterial'       => $item->id_material,
+            'nm_material'      => $item->nm_material,
+            'id_gudang'        => $item->id_gudang,
+            'kd_gudang'        => $item->nm_gudang,
+            'qty_stock' => $item->ttl_stock,
+            'qty_booking' => $item->ttl_booking,
+            'update_by'        => $user_id,
+            'update_date'      => $now,
+          ];
+          $map_stock[$key] = 0; // tandai sudah terwakili agar duplikat dalam
+                                 // satu batch view tetap hanya menghasilkan 1 baris.
+        }
       }
 
-      $this->db->insert_batch('warehouse_history', $arr_insert);
-      $this->db->insert_batch('warehouse_stock', $arr_insert_stock);
+      if (!empty($arr_insert)) {
+        $this->db->insert_batch('warehouse_history', $arr_insert);
+      }
+      if (!empty($arr_insert_stock)) {
+        $this->db->insert_batch('warehouse_stock', $arr_insert_stock);
+      }
+      if (!empty($arr_update_stock)) {
+        $this->db->update_batch('warehouse_stock', $arr_update_stock, 'id');
+      }
 
       if ($this->db->trans_status() === FALSE) {
         $this->db->trans_rollback();
-        throw new Exception('Gagal melakukan insert batch ke history.');
+        throw new Exception('Gagal melakukan sinkronisasi saldo warehouse_stock.');
       } else {
         $this->db->trans_commit();
         echo json_encode(['status' => 1, 'message' => 'Success update history']);

@@ -503,8 +503,24 @@ class Pr_model extends BF_Model
 
                     $qty_stock = (!empty($get_akum_stock->ttl_qty_stock)) ? $get_akum_stock->ttl_qty_stock : 0;
 
+                    // Ambil saldo terakhir untuk diakumulasi. Menimpa qty_stock
+                    // dengan nilai incoming saja membuat saldo gudang berubah
+                    // setiap kali dokumen incoming lain difinalkan.
+                    $this->db->select('a.qty_stock, a.incoming');
+                    $this->db->from('warehouse_stock a');
+                    $this->db->where('a.id_material', $item->id_material);
+                    $this->db->where('a.id_gudang', $item->id_gudang);
+                    $this->db->limit(1);
+                    $row_stock = $this->db->get()->row();
+
+                    $stok_lama   = (!empty($row_stock->qty_stock)) ? $row_stock->qty_stock : 0;
+                    $incoming_l  = (!empty($row_stock->incoming)) ? $row_stock->incoming : 0;
+
                     $arr_update = [
-                        'qty_stock' => $qty_stock
+                        'qty_stock'   => $stok_lama + $qty_stock,
+                        'incoming'    => $incoming_l + $qty_stock,
+                        'update_by'   => $this->auth->user_id(),
+                        'update_date' => date('Y-m-d H:i:s')
                     ];
 
                     $this->db->update('warehouse_stock', $arr_update, ['id_material' => $item->id_material, 'id_gudang' => $item->id_gudang]);
@@ -539,6 +555,7 @@ class Pr_model extends BF_Model
                         'id_gudang' => $item->id_gudang,
                         'kd_gudang' => $nm_gudang,
                         'qty_stock' => $qty_stock,
+                        'incoming' => $qty_stock,
                         'qty_booking' => 0,
                         'qty_rusak' => 0,
                         'update_by' => $this->auth->user_id(),

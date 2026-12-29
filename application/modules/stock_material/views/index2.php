@@ -18,6 +18,12 @@ $id_bentuk = $this->uri->segment(3);
 			<button class="btn btn-success btn-sm" id='cetak' title="Cetak List Stock"><i class="fa fa-print">&nbsp;</i>Cetak</i></button>
 		<?php endif; ?>
 
+		<?php if ($ENABLE_ADD) : ?>
+			<a class="btn btn-info btn-sm" href="<?= base_url('stock_material/template_stock') ?>" title="Download Template Upload Stok"><i class="fa fa-file-excel-o">&nbsp;</i>Template Upload</a>
+			<button class="btn btn-warning btn-sm" id="btn-upload-stok" title="Upload Stok dari Excel"><i class="fa fa-upload">&nbsp;</i>Upload Stok</button>
+			<input type="file" id="file-upload-stok" accept=".xlsx,.xls,.csv" style="display:none">
+		<?php endif; ?>
+
 		<span class="pull-right">
 			<select id='kategory' name='kategory' class='form-control input-sm select' style='min-width:200px; float:left; margin-bottom: 5px;'>
 				<option value='0'>Semua Type Alloy</option>
@@ -79,6 +85,60 @@ $id_bentuk = $this->uri->segment(3);
 			var url = siteurl + 'stock_material/PrintHeader/' + kategori;
 			// alert(url)
 			window.open(url, '_blank');
+		});
+
+		$(document).on('click', '#btn-upload-stok', function(e) {
+			e.preventDefault();
+			$('#file-upload-stok').val('').trigger('click');
+		});
+
+		$(document).on('change', '#file-upload-stok', function() {
+			var file = this.files[0];
+			if (!file) {
+				return;
+			}
+			var formData = new FormData();
+			formData.append('file_stok', file);
+			$.ajax({
+				url: siteurl + 'stock_material/upload_stock',
+				type: 'POST',
+				data: formData,
+				cache: false,
+				dataType: 'json',
+				processData: false,
+				contentType: false,
+				success: function(data) {
+					if (data.status == 1) {
+						swal({
+							title: 'Upload Success!',
+							text: data.pesan,
+							type: 'success',
+							timer: 7000,
+							showConfirmButton: false
+						});
+						setTimeout(function() {
+							location.reload();
+						}, 2000);
+					} else {
+						swal({
+							title: 'Upload Failed!',
+							text: data.pesan,
+							type: 'warning',
+							timer: 10000,
+							showConfirmButton: true
+						});
+					}
+				},
+				error: function() {
+					swal({
+						title: 'Error Message!',
+						text: 'An error occurred during upload. Please try again.',
+						type: 'warning',
+						timer: 7000,
+						showConfirmButton: false
+					});
+				}
+			});
 		});
 	});
 
