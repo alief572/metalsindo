@@ -41,15 +41,16 @@ class Spk_aktual_jurnal_model extends CI_Model
 	 * Siapkan baris jurnal JV020 sebelum ApproveLHPProduksi disimpan.
 	 *
 	 * @param string $id_spk_aktual
+	 * @param bool   $allow_booking True bila dipanggil dari spk_aktual_booking
 	 * @return array [ok, skip, message, ...]
 	 */
-	public function siapkan($id_spk_aktual)
+	public function siapkan($id_spk_aktual, $allow_booking = false)
 	{
 		$aktual = $this->db->get_where('tr_spk_aktual', array('id_spk_aktual' => $id_spk_aktual))->row_array();
 		if (empty($aktual)) {
 			return $this->fail('Data Laporan Harian Produksi ' . $id_spk_aktual . ' tidak ditemukan.');
 		}
-		if (!empty($aktual['sts_over'])) {
+		if (!$allow_booking && !empty($aktual['sts_over'])) {
 			return array('ok' => true, 'skip' => true, 'message' => '');
 		}
 
