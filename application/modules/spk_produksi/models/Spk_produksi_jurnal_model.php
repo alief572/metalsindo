@@ -3,11 +3,13 @@
 require_once APPPATH . 'helpers/acc_nomor_helper.php';
 
 /*
- * Jurnal otomatis saat turunkan SPK Produksi Reguler (Approve_new).
- *
- * Template JV019 "Approval Pembuatan SPK Regular (Produksi)" (jenis_jurnal: SPK_PRODUKSI):
- *   parameter 1 (D) : 1105-02-01 INVENTORY - WORK IN PROCESS
- *   parameter 2 (K) : 1105-01-01 INVENTORY - RAW MATERIAL
+ * Jurnal otomatis saat turunkan SPK Produksi:
+ *   - Reguler (Approve_new)     -> template JV019 "Approval Pembuatan SPK Regular (Produksi)" (jenis_trans: SPK_PRODUKSI)
+ *       parameter 1 (D) : 1105-02-01 INVENTORY - WORK IN PROCESS
+ *       parameter 2 (K) : 1105-01-01 INVENTORY - RAW MATERIAL
+ *   - Booking (Approve_Booking) -> template JV021 "Approval SPK Produksi Booking" (jenis_trans: SPK_PRODUKSI)
+ *       parameter 1 (D) : 1105-02-01 INVENTORY - WORK IN PROCESS
+ *       parameter 2 (K) : 1105-03-01 INVENTORY - FINISHED GOODS
  *
  * Nilai jurnal = berat material yang diturunkan x nilai_costbook dari tabel ms_costbook (berdasarkan id_category3).
  *
@@ -18,10 +20,11 @@ class Spk_produksi_jurnal_model extends CI_Model
 	use Acc_nomor_jurnal;
 
 	const TPL_REGULER = 'JV019';
+	const TPL_BOOKING = 'JV021';
 	const JENIS_TRANS = 'SPK_PRODUKSI';
 
 	/**
-	 * Siapkan data jurnal JV019 sebelum Approval SPK Produksi Reguler disimpan.
+	 * Siapkan data jurnal (JV019 Reguler / JV021 Booking) sebelum Approval SPK Produksi disimpan.
 	 *
 	 * @param array  $spk   Baris dt_tr_spk_produksi
 	 * @param array  $stock Baris stock_material asal
@@ -34,12 +37,13 @@ class Spk_produksi_jurnal_model extends CI_Model
 		if (empty($spk) || empty($stock)) {
 			return $this->fail('Data SPK atau stok material tidak ditemukan untuk jurnal.');
 		}
-		if (!empty($spk['sts_over'])) {
-			return array('ok' => true, 'skip' => true, 'message' => '');
-		}
 		if (!$tgl || strtotime($tgl) === false) {
 			return $this->fail('Tanggal jurnal SPK Produksi tidak valid.');
 		}
+
+		$is_booking = !empty($spk['sts_over']);
+		$kode       = $is_booking ? self::TPL_BOOKING : self::TPL_REGULER;
+		$label      = $is_booking ? 'SPK Produksi Booking' : 'SPK Produksi Reguler';
 
 		$berat = (float) $berat;
 		if ($berat <= 0) {
@@ -47,7 +51,7 @@ class Spk_produksi_jurnal_model extends CI_Model
 		}
 
 		$id_cat = trim((string) (!empty($stock['id_category3']) ? $stock['id_category3'] : (isset($spk['id_material']) ? $spk['id_material'] : '')));
-		$per_kg = $this->harga_per_kg($id_cat, $stock['nama_material']);
+		$per_kg = $this->harga_per_kg($id_cat, $stock['nama_material'], $kode);
 		if (!$per_kg['ok']) {
 			return $per_kg;
 		}
@@ -57,7 +61,7 @@ class Spk_produksi_jurnal_model extends CI_Model
 			return $this->fail('Nilai persediaan jurnal nol untuk material ' . $stock['nama_material'] . '.');
 		}
 
-		$coa = $this->coa_template(self::TPL_REGULER);
+		$coa = $this->coa_template($kode);
 		if (!$coa['ok']) {
 			return $coa;
 		}
@@ -65,14 +69,15 @@ class Spk_produksi_jurnal_model extends CI_Model
 		$no_spk  = !empty($spk['no_surat']) ? (string) $spk['no_surat'] : (string) $spk['id_tr_spk_produksi'];
 		$id_tr   = (string) $spk['id_tr_spk_produksi'];
 		$lotno   = trim((string) (isset($stock['lotno']) ? $stock['lotno'] : ''));
-		$ket     = mb_substr('SPK Produksi Reguler ' . $no_spk . ' (' . $id_tr . ') - ' . $stock['nama_material'] . ($lotno !== '' ? ' Lot ' . $lotno : ''), 0, 350);
+		$ket     = mb_substr($label . ' ' . $no_spk . ' (' . $id_tr . ') - ' . $stock['nama_material'] . ($lotno !== '' ? ' Lot ' . $lotno : ''), 0, 350);
 		$reff    = substr($no_spk, 0, 25);
 
 		return array(
 			'ok'         => true,
 			'skip'       => false,
 			'message'    => '',
-			'kode'       => self::TPL_REGULER,
+			'kode'       => $kode,
+			'per_kg'     => $per_kg['per_kg'],
 			'debet_coa'  => $coa['debet'],
 			'kredit_coa' => $coa['kredit'],
 			'nilai'      => $nilai,
@@ -143,10 +148,10 @@ class Spk_produksi_jurnal_model extends CI_Model
 	/**
 	 * Ambil harga per kg material dari tabel ms_costbook (nilai_costbook) berdasarkan id_category3.
 	 */
-	protected function harga_per_kg($id_cat, $nama_material = '')
+	protected function harga_per_kg($id_cat, $nama_material = '', $kode = self::TPL_REGULER)
 	{
 		if ($id_cat === '') {
-			return $this->fail('Kode material (id_category3) kosong, jurnal JV019 tidak bisa dibuat.');
+			return $this->fail('Kode material (id_category3) kosong, jurnal ' . $kode . ' tidak bisa dibuat.');
 		}
 
 		$cb = $this->db->select('nilai_costbook')
@@ -159,7 +164,7 @@ class Spk_produksi_jurnal_model extends CI_Model
 			return array('ok' => true, 'per_kg' => (float) $cb['nilai_costbook']);
 		}
 
-		return $this->fail('Nilai costbook pada ms_costbook untuk material ' . $id_cat . ($nama_material !== '' ? ' (' . $nama_material . ')' : '') . ' belum diisi / masih 0, jurnal JV019 tidak bisa dibuat.');
+		return $this->fail('Nilai costbook pada ms_costbook untuk material ' . $id_cat . ($nama_material !== '' ? ' (' . $nama_material . ')' : '') . ' belum diisi / masih 0, jurnal ' . $kode . ' tidak bisa dibuat.');
 	}
 
 	/**

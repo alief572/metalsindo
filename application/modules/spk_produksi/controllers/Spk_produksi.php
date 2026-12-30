@@ -1715,41 +1715,70 @@ class Spk_produksi extends Admin_Controller
 	}
 
 
+	private function _prepare_jurnal_produksi($id, $tglJurnal, $isBooking = false)
+	{
+		$gudang_row = $this->db->get_where('dt_tr_spk_produksi', array('id_tr_spk_produksi' => $id))->row_array();
+		if (empty($gudang_row)) {
+			return array('ok' => false, 'message' => 'Data SPK Produksi tidak ditemukan.');
+		}
+		if ($isBooking && empty($gudang_row['sts_over'])) {
+			$gudang_row['sts_over'] = '1';
+		}
+
+		$stock_row = $this->db->get_where('stock_material', array('id_stock' => $gudang_row['id_stock']))->row_array();
+		if (empty($stock_row)) {
+			return array('ok' => false, 'message' => 'Data stok material tidak ditemukan.');
+		}
+
+		$berat_jurnal = (float) $stock_row['weight'];
+		$pot_jurnal   = (!empty($stock_row['detail_potongan'])) ? json_decode($stock_row['detail_potongan'], true) : array();
+		if (!empty($pot_jurnal)) {
+			foreach ($pot_jurnal as $valx) {
+				if (!empty($valx['kode']) && $id == $valx['kode']) {
+					$berat_jurnal = (float) $valx['berat'];
+				}
+			}
+		}
+
+		$this->load->model('spk_produksi/spk_produksi_jurnal_model');
+		return $this->spk_produksi_jurnal_model->siapkan($gudang_row, $stock_row, $berat_jurnal, $tglJurnal);
+	}
+
+	private function _simpan_jurnal_produksi($prepJurnal, $tglJurnal, $id, &$status)
+	{
+		if (empty($prepJurnal) || !empty($prepJurnal['skip'])) {
+			return;
+		}
+		$resJurnal = $this->spk_produksi_jurnal_model->simpan($prepJurnal, $tglJurnal, $this->auth->user_id());
+		if (!$resJurnal['ok']) {
+			log_message('error', 'Jurnal ' . $prepJurnal['kode'] . ' SPK Produksi ' . $id . ': ' . $resJurnal['message']);
+			$status['pesan'] = 'Data Inventory berhasil diApprove, tetapi jurnal gagal dibuat: ' . $resJurnal['message'];
+		} elseif ($resJurnal['nomor'] !== '') {
+			$status['pesan'] = 'Data Inventory berhasil diApprove. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+		}
+	}
+
+	private function _update_costbook_stock($id_stock, $id_gudang, $nilai_costbook)
+	{
+		if (empty($id_stock) || (float) $nilai_costbook <= 0) {
+			return;
+		}
+		$this->db->where('id_stock', $id_stock)
+			->where('id_gudang', $id_gudang)
+			->update('stock_material', array('costbook' => (float) $nilai_costbook));
+	}
+
 	public function Approve_new()
 	{
 		$this->auth->restrict($this->deletePermission);
 		$id = $this->input->post('id');
 
-		$gudang_row = $this->db->get_where('dt_tr_spk_produksi', array('id_tr_spk_produksi' => $id))->row_array();
-		if (empty($gudang_row)) {
-			echo json_encode(array('pesan' => 'Data SPK Produksi tidak ditemukan.', 'status' => 0));
-			return;
-		}
-		$stock_row = $this->db->get_where('stock_material', array('id_stock' => $gudang_row['id_stock']))->row_array();
-		if (empty($stock_row)) {
-			echo json_encode(array('pesan' => 'Data stok material tidak ditemukan.', 'status' => 0));
-			return;
-		}
-
-		// Validasi & siapkan jurnal JV019 sebelum transaksi bila SPK Produksi Reguler (sts_over kosong)
+		// Validasi & siapkan jurnal (JV019 Reguler) sebelum transaksi
 		$tglJurnal  = date('Y-m-d');
-		$prepJurnal = null;
-		if (empty($gudang_row['sts_over'])) {
-			$berat_jurnal = (float) $stock_row['weight'];
-			$pot_jurnal   = (!empty($stock_row['detail_potongan'])) ? json_decode($stock_row['detail_potongan'], true) : array();
-			if (!empty($pot_jurnal)) {
-				foreach ($pot_jurnal as $valx) {
-					if (!empty($valx['kode']) && $id == $valx['kode']) {
-						$berat_jurnal = (float) $valx['berat'];
-					}
-				}
-			}
-			$this->load->model('spk_produksi/spk_produksi_jurnal_model');
-			$prepJurnal = $this->spk_produksi_jurnal_model->siapkan($gudang_row, $stock_row, $berat_jurnal, $tglJurnal);
-			if (!$prepJurnal['ok']) {
-				echo json_encode(array('pesan' => $prepJurnal['message'], 'status' => 0));
-				return;
-			}
+		$prepJurnal = $this->_prepare_jurnal_produksi($id, $tglJurnal, false);
+		if (!$prepJurnal['ok']) {
+			echo json_encode(array('pesan' => $prepJurnal['message'], 'status' => 0));
+			return;
 		}
 
 		$this->db->trans_begin();
@@ -1757,6 +1786,7 @@ class Spk_produksi extends Admin_Controller
 		$cariid = $this->db->query("SELECT MAX(id_stock) as maxid FROM stock_material ")->result();
 		$idmax = $cariid[0]->maxid;
 		$id_stock = $gudang[0]->id_stock;
+		$this->_update_costbook_stock($id_stock, '1', $prepJurnal['per_kg']);
 		$materialstock = $this->db->query("SELECT * FROM stock_material WHERE id_stock ='$id_stock' ")->result();
 		$jumlahstock = $materialstock[0]->qty;
 		$beratstock = $materialstock[0]->weight;
@@ -1870,15 +1900,7 @@ class Spk_produksi extends Admin_Controller
 				'pesan'		=> 'Success Save Item. Thanks ...',
 				'status'	=> 1
 			);
-			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
-				$resJurnal = $this->spk_produksi_jurnal_model->simpan($prepJurnal, $tglJurnal, $this->auth->user_id());
-				if (!$resJurnal['ok']) {
-					log_message('error', 'Jurnal JV019 SPK Produksi ' . $id . ': ' . $resJurnal['message']);
-					$status['pesan'] = 'Data Inventory berhasil diApprove, tetapi jurnal gagal dibuat: ' . $resJurnal['message'];
-				} elseif ($resJurnal['nomor'] !== '') {
-					$status['pesan'] = 'Data Inventory berhasil diApprove. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
-				}
-			}
+			$this->_simpan_jurnal_produksi($prepJurnal, $tglJurnal, $id, $status);
 		}
 
 		echo json_encode($status);
@@ -3784,13 +3806,20 @@ class Spk_produksi extends Admin_Controller
 		$this->auth->restrict($this->deletePermission);
 		$id = $this->input->post('id');
 
-
+		// Validasi & siapkan jurnal (JV021 Booking) sebelum transaksi
+		$tglJurnal  = date('Y-m-d');
+		$prepJurnal = $this->_prepare_jurnal_produksi($id, $tglJurnal, true);
+		if (!$prepJurnal['ok']) {
+			echo json_encode(array('pesan' => $prepJurnal['message'], 'status' => 0));
+			return;
+		}
 
 		$this->db->trans_begin();
 		$gudang = $this->db->query("SELECT * FROM dt_tr_spk_produksi WHERE id_tr_spk_produksi ='$id' ")->result();
 		$cariid = $this->db->query("SELECT MAX(id_stock) as maxid FROM stock_material ")->result();
 		$idmax = $cariid[0]->maxid;
 		$id_stock = $gudang[0]->id_stock;
+		$this->_update_costbook_stock($id_stock, '3', $prepJurnal['per_kg']);
 		$materialstock = $this->db->query("SELECT * FROM stock_material WHERE id_stock ='$id_stock' ")->result();
 		$jumlahstock = $materialstock[0]->qty;
 		$beratstock = $materialstock[0]->weight;
@@ -3904,6 +3933,7 @@ class Spk_produksi extends Admin_Controller
 				'pesan'		=> 'Success Save Item. Thanks ...',
 				'status'	=> 1
 			);
+			$this->_simpan_jurnal_produksi($prepJurnal, $tglJurnal, $id, $status);
 		}
 
 		echo json_encode($status);

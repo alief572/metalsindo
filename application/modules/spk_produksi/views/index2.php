@@ -426,7 +426,7 @@ thead input {
 				  if(result.status == '1'){
 					 swal({
 						  title: "Sukses",
-						  text : "Data Inventory berhasil diApprove.",
+						  text : result.pesan ? result.pesan : "Data Inventory berhasil diApprove.",
 						  type : "success"
 						},
 						function (){
@@ -435,7 +435,7 @@ thead input {
 				  } else {
 					swal({
 					  title : "Error",
-					  text  : "Data error. Gagal hapus data",
+					  text  : result.pesan ? result.pesan : "Data error. Gagal approve data",
 					  type  : "error"
 					})
 					
