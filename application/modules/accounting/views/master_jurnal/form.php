@@ -193,7 +193,9 @@ $(function () {
 	$.each(ROWS, function (i, r) { addRow(r); });
 
 	if ($.fn.select2) {
-		$('#f-jenis').select2();
+		$('#f-jenis').select2({
+			width : '100%'
+		});
 	}
 
 	$('#btn-add-row').on('click', function () { addRow({ id: 0, no: '', posisi: 'D', ket: '' }); });
