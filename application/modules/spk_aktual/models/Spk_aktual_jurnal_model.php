@@ -151,15 +151,18 @@ class Spk_aktual_jurnal_model extends CI_Model
 			return $this->fail('Jurnal JV020 tidak balance (debet ' . $tot_d . ', kredit ' . $tot_k . ').');
 		}
 
+		$costbook_fg = ($b_fg > 0 && $n_hpp_fg > 0) ? round($n_hpp_fg / $b_fg, 2) : 0;
+
 		return array(
-			'ok'      => true,
-			'skip'    => false,
-			'message' => '',
-			'tgl'     => $tgl,
-			'ket'     => $ket,
-			'reff'    => $reff,
-			'total'   => $tot_d,
-			'lines'   => $lines,
+			'ok'          => true,
+			'skip'        => false,
+			'message'     => '',
+			'tgl'         => $tgl,
+			'ket'         => $ket,
+			'reff'        => $reff,
+			'total'       => $tot_d,
+			'costbook_fg' => $costbook_fg,
+			'lines'       => $lines,
 		);
 	}
 

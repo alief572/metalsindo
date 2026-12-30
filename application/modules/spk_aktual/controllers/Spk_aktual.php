@@ -1408,6 +1408,7 @@ class Spk_aktual extends Admin_Controller
 		}
 
 		//ID GUDANG 3
+		$costbook_fg = !empty($prepJurnal['costbook_fg']) ? (float) $prepJurnal['costbook_fg'] : 0;
 		$ArrInsertStock = [];
 		foreach ($gudang3 as $key => $value) {
 			$ArrInsertStock[$key]['id_category3'] 	= $value['id_category3'];
@@ -1423,6 +1424,7 @@ class Spk_aktual extends Admin_Controller
 			$ArrInsertStock[$key]['qty'] 			= $value['qty'];
 			$ArrInsertStock[$key]['width'] 			= $value['width'];
 			$ArrInsertStock[$key]['weight'] 		= $value['weight'];
+			$ArrInsertStock[$key]['costbook'] 		= $costbook_fg;
 			$ArrInsertStock[$key]['created_on'] 	=  date('Y-m-d H:i:s');
 			$ArrInsertStock[$key]['created_by'] 	=  $this->auth->user_id();
 			$ArrInsertStock[$key]['keterangan'] 	= $value['id_spkproduksi'];
