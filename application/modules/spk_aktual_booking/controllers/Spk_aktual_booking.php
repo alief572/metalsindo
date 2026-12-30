@@ -1424,11 +1424,16 @@ function cari_inven1()
 
 		$this->db->where('id_stock',$spk_produksi[0]->id_stock)->update("stock_material",$oldstock);
 
-		$this->db->insert_batch('stock_material',$scrap);
+		if (!empty($scrap)) {
+			$this->db->insert_batch('stock_material',$scrap);
+		}
 		//$this->db->insert_batch('stock_material',$sisa);
-		$this->db->insert_batch('stock_material',$ArrInsertStock);
-		
-		$this->db->insert_batch('stock_material',$ncr);
+		if (!empty($ArrInsertStock)) {
+			$this->db->insert_batch('stock_material',$ArrInsertStock);
+		}
+		if (!empty($ncr)) {
+			$this->db->insert_batch('stock_material',$ncr);
+		}
 		
 		//$this->db->insert_batch('stock_material',$lost);
 
