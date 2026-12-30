@@ -1313,6 +1313,14 @@ class Spk_aktual extends Admin_Controller
 		$this->auth->restrict($this->deletePermission);
 		$id = $this->input->post('id');
 
+		// Validasi & siapkan jurnal JV020 sebelum transaksi (untuk LHP Reguler)
+		$this->load->model('spk_aktual/spk_aktual_jurnal_model');
+		$prepJurnal = $this->spk_aktual_jurnal_model->siapkan($id);
+		if (!$prepJurnal['ok']) {
+			echo json_encode(array('pesan' => $prepJurnal['message'], 'status' => 0));
+			return;
+		}
+
 		$id2 = substr($id, 0, 8);
 
 		// print_r($id);
@@ -1553,6 +1561,15 @@ class Spk_aktual extends Admin_Controller
 				'pesan'		=> 'Success. Thanks ...',
 				'status'	=> 1
 			);
+			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
+				$resJurnal = $this->spk_aktual_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				if (!$resJurnal['ok']) {
+					log_message('error', 'Jurnal JV020 LHP Produksi ' . $id . ': ' . $resJurnal['message']);
+					$status['pesan'] = 'LHP Produksi berhasil diApprove, tetapi jurnal gagal dibuat: ' . $resJurnal['message'];
+				} elseif ($resJurnal['nomor'] !== '') {
+					$status['pesan'] = 'LHP Produksi berhasil diApprove. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+				}
+			}
 		}
 
 		echo json_encode($status);
