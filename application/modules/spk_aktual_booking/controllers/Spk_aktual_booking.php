@@ -1321,6 +1321,7 @@ function cari_inven1()
 			}
 
 			//ID GUDANG 1
+			$costbook_rm = !empty($prepJurnal['costbook_rm']) ? (float) $prepJurnal['costbook_rm'] : 0;
 			$sisa = [];
 			foreach ($gudang1 as $key => $value) {
 				$sisa[$key]['id_category3'] 	= $value['id_category3'];
@@ -1333,6 +1334,7 @@ function cari_inven1()
 				$sisa[$key]['thickness'] 		= $value['thickness'];
 				$sisa[$key]['weight'] 			= $value['weight'];
 				$sisa[$key]['totalweight'] 		= $value['totalweight'];
+				$sisa[$key]['costbook'] 		= $costbook_rm;
 				$sisa[$key]['aktif'] 			= $value['aktif'];
 				$sisa[$key]['id_gudang'] 		= $value['id_gudang'];
 				$sisa[$key]['created_on'] 		=  date('Y-m-d H:i:s');

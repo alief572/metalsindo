@@ -1379,6 +1379,7 @@ class Spk_aktual extends Admin_Controller
 		}
 
 		//ID GUDANG 1
+		$costbook_rm = !empty($prepJurnal['costbook_rm']) ? (float) $prepJurnal['costbook_rm'] : 0;
 		$sisa = [];
 		foreach ($gudang1 as $key => $value) {
 			$weight = $value['weight'];
@@ -1398,6 +1399,7 @@ class Spk_aktual extends Admin_Controller
 			$sisa[$key]['thickness'] 		= $value['thickness'];
 			$sisa[$key]['weight'] 			= $value['weight'];
 			$sisa[$key]['totalweight'] 		= $value['totalweight'];
+			$sisa[$key]['costbook'] 		= $costbook_rm;
 			$sisa[$key]['aktif'] 			= $aktif;
 			$sisa[$key]['id_gudang'] 		= $value['id_gudang'];
 			$sisa[$key]['created_on'] 		=  date('Y-m-d H:i:s');

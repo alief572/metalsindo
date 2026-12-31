@@ -161,6 +161,7 @@ class Spk_aktual_jurnal_model extends CI_Model
 			'ket'         => $ket,
 			'reff'        => $reff,
 			'total'       => $tot_d,
+			'costbook_rm' => $costbook,
 			'costbook_fg' => $costbook_fg,
 			'lines'       => $lines,
 		);
