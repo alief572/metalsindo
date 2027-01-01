@@ -27,6 +27,7 @@ $plan = $results['plan'];
 										<label for="customer">No Invoice</label>
 									</div>
 									<div class="col-md-8" hidden>
+										<input type="hidden" name="is_invoice_dp" value="1">
 										<input type="text" class="form-control" id="id_plan_tagih" value="<?= $plan->id_plan_tagih ?>" required name="id_plan_tagih" readonly placeholder="No.SO">
 										<input type="text" class="form-control" id="no_so" value="<?= $hd->id_spkmarketing ?>" required name="no_so" readonly placeholder="No.SO">
 

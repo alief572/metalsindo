@@ -67,6 +67,16 @@ class Penerimaan extends Admin_Controller
 				'status'		=> 1,
 				'pesan'			=> 'Save Process Success. '
 			);
+			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
+				$resJurnal = $this->Penerimaan_jurnal_model->simpan($prepJurnal, $session['id_user']);
+				if (!$resJurnal['ok']) {
+					log_message('error', 'Jurnal BUM001 Penerimaan ' . $kd_bayar . ': ' . $resJurnal['message']);
+					$Arr_Return['pesan'] = 'Penerimaan berhasil disimpan, tetapi jurnal BUM001 gagal dibuat: ' . $resJurnal['message'];
+				} elseif ($resJurnal['nomor'] !== '') {
+					$this->db->where('kd_pembayaran', $kd_bayar)->update('tr_invoice_payment', array('status_jurnal' => '1'));
+					$Arr_Return['pesan'] = 'Penerimaan berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+				}
+			}
 		}
 		echo json_encode($Arr_Return);
 	}
@@ -236,6 +246,46 @@ class Penerimaan extends Admin_Controller
 			}
 		}
 		// === END SERVER-SIDE VALIDATION ===
+
+		// Siapkan jurnal BUM001 sebelum menyimpan data penerimaan
+		$no_surat_jurnal = $this->input->post('no_surat');
+		$invoices_jurnal = array();
+		if (!empty($kode_produk_val)) {
+			for ($j = 0; $j < count($kode_produk_val); $j++) {
+				$row_type_j = isset($types_val[$j]) ? $types_val[$j] : 'invoice';
+				if ($row_type_j !== 'cn') {
+					$invoices_jurnal[] = array(
+						'no_invoice' => $kode_produk_val[$j],
+						'no_surat'   => isset($no_surat_jurnal[$j]) ? $no_surat_jurnal[$j] : '',
+						'bayar'      => floatval(str_replace(",", "", isset($jml_bayar_val[$j]) ? $jml_bayar_val[$j] : 0)) * $kurs,
+					);
+				}
+			}
+		}
+
+		$this->load->model('penerimaan/Penerimaan_jurnal_model');
+		$prepJurnal = $this->Penerimaan_jurnal_model->siapkan(array(
+			'kd_pembayaran'      => $kd_bayar,
+			'tgl_pembayaran'     => $Tgl_Invoice,
+			'kd_bank'            => isset($kd_bank) ? $kd_bank : '',
+			'id_customer'        => $idcs,
+			'nama_customer'      => $nmcs,
+			'keterangan'         => $this->input->post('ket_bayar'),
+			'jumlah_bank'        => $val_total_bank * $kurs,
+			'biaya_adm'          => $val_biaya_adm * $kurs,
+			'biaya_pph'          => $val_biaya_pph * $kurs,
+			'jenis_pph'          => $this->input->post('jenis_pph'),
+			'pakai_lebih_bayar'  => floatval(str_replace(",", "", $this->input->post('pakai_lebih_bayar'))) * $kurs,
+			'tambah_lebih_bayar' => $val_tambah_lebih_bayar * $kurs,
+			'invoices'           => $invoices_jurnal,
+		));
+		if (!$prepJurnal['ok']) {
+			echo json_encode(array(
+				'status' => 2,
+				'pesan'  => $prepJurnal['message'],
+			));
+			return;
+		}
 
 		$data = array(
 			'no_invoice' => $this->input->post('no_invoice'),
@@ -464,6 +514,16 @@ class Penerimaan extends Admin_Controller
 				'status'		=> 1,
 				'pesan'			=> 'Save Process Success. '
 			);
+			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
+				$resJurnal = $this->Penerimaan_jurnal_model->simpan($prepJurnal, $session['id_user']);
+				if (!$resJurnal['ok']) {
+					log_message('error', 'Jurnal BUM001 Penerimaan ' . $kd_bayar . ': ' . $resJurnal['message']);
+					$Arr_Return['pesan'] = 'Penerimaan berhasil disimpan, tetapi jurnal BUM001 gagal dibuat: ' . $resJurnal['message'];
+				} elseif ($resJurnal['nomor'] !== '') {
+					$this->db->where('kd_pembayaran', $kd_bayar)->update('tr_invoice_payment', array('status_jurnal' => '1'));
+					$Arr_Return['pesan'] = 'Penerimaan berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+				}
+			}
 		}
 		echo json_encode($Arr_Return);
 	}
@@ -1033,6 +1093,16 @@ class Penerimaan extends Admin_Controller
 				'status'		=> 1,
 				'pesan'			=> 'Save Process Success. '
 			);
+			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
+				$resJurnal = $this->Penerimaan_jurnal_model->simpan($prepJurnal, $session['id_user']);
+				if (!$resJurnal['ok']) {
+					log_message('error', 'Jurnal BUM001 Penerimaan ' . $kd_bayar . ': ' . $resJurnal['message']);
+					$Arr_Return['pesan'] = 'Penerimaan berhasil disimpan, tetapi jurnal BUM001 gagal dibuat: ' . $resJurnal['message'];
+				} elseif ($resJurnal['nomor'] !== '') {
+					$this->db->where('kd_pembayaran', $kd_bayar)->update('tr_invoice_payment', array('status_jurnal' => '1'));
+					$Arr_Return['pesan'] = 'Penerimaan berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+				}
+			}
 		}
 		echo json_encode($Arr_Return);
 	}
@@ -1414,6 +1484,16 @@ class Penerimaan extends Admin_Controller
 				'status'		=> 1,
 				'pesan'			=> 'Save Process Success. '
 			);
+			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
+				$resJurnal = $this->Penerimaan_jurnal_model->simpan($prepJurnal, $session['id_user']);
+				if (!$resJurnal['ok']) {
+					log_message('error', 'Jurnal BUM001 Penerimaan ' . $kd_bayar . ': ' . $resJurnal['message']);
+					$Arr_Return['pesan'] = 'Penerimaan berhasil disimpan, tetapi jurnal BUM001 gagal dibuat: ' . $resJurnal['message'];
+				} elseif ($resJurnal['nomor'] !== '') {
+					$this->db->where('kd_pembayaran', $kd_bayar)->update('tr_invoice_payment', array('status_jurnal' => '1'));
+					$Arr_Return['pesan'] = 'Penerimaan berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+				}
+			}
 		}
 		echo json_encode($Arr_Return);
 	}
