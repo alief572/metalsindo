@@ -130,15 +130,58 @@ class Penerimaan extends Admin_Controller
 		$datbank = $this->Jurnal_model->get_Coa_Bank_Aja('101');
 		$pphpenjualan = $this->Acc_model->combo_pph_penjualan();
 
+		$this->load->model('penerimaan/Penerimaan_jurnal_model');
+		$jurnal = $this->Penerimaan_jurnal_model->get_jurnal_by_pembayaran($kd_bayar);
+
 		$this->template->set([
 			'kodebayar' => $kd_bayar,
 			'data_header' => $data_header,
 			'data_detail' => $data_detail,
 			'data_cn' => $data_cn,
 			'datbank' => $datbank,
-			'pphpenjualan' => $pphpenjualan
+			'pphpenjualan' => $pphpenjualan,
+			'jurnal' => $jurnal
 		]);
 		$this->template->render('view_penerimaan_new');
+	}
+
+	public function print_penerimaan($kd_bayar = null)
+	{
+		if (empty($kd_bayar)) {
+			$kd_bayar = $this->uri->segment(3);
+		}
+		$data_header = $this->db->where('kd_pembayaran', $kd_bayar)->get('tr_invoice_payment')->row();
+		$data_detail = $this->db->where('kd_pembayaran', $kd_bayar)->get('tr_invoice_payment_detail')->result();
+		$data_cn     = $this->db->where('kd_pembayaran', $kd_bayar)->get('tr_cn_cross')->result();
+		$datbank     = $this->Jurnal_model->get_Coa_Bank_Aja('101');
+
+		$cn_ids = array();
+		foreach ($data_cn as $cn) {
+			$cn_ids[$cn->id_retur] = true;
+		}
+		foreach ($data_detail as $det) {
+			$is_cn = ($det->total_bayar_idr < 0) || isset($cn_ids[$det->no_invoice]);
+			if ($is_cn) {
+				$det->tipe_label = 'CN';
+				$q = $this->db->select('no_cn')->where('id_retur', $det->no_invoice)->get('tr_retur_penjualan')->row();
+				$det->display_no = $q ? $q->no_cn : $det->no_invoice;
+			} else {
+				$det->tipe_label = 'Invoice';
+				$q = $this->db->select('no_surat')->where('no_invoice', $det->no_invoice)->get('tr_invoice')->row();
+				$det->display_no = $q ? $q->no_surat : $det->no_invoice;
+			}
+		}
+
+		$this->load->model('penerimaan/Penerimaan_jurnal_model');
+		$jurnal = $this->Penerimaan_jurnal_model->get_jurnal_by_pembayaran($kd_bayar);
+
+		$this->load->view('penerimaan/print_penerimaan_new', array(
+			'kodebayar'   => $kd_bayar,
+			'data_header' => $data_header,
+			'data_detail' => $data_detail,
+			'datbank'     => $datbank,
+			'jurnal'      => $jurnal,
+		));
 	}
 
 	public function save_penerimaan()

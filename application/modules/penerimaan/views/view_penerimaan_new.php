@@ -191,9 +191,84 @@ $pphpenjualan = $pphpenjualan;
 						<a href="<?= base_url('penerimaan') ?>" class="btn btn-danger">
 							<i class="fa fa-refresh"></i><b> Kembali</b>
 						</a>
+						<a href="<?= base_url('penerimaan/print_penerimaan/' . $data_header->kd_pembayaran) ?>" target="_blank" class="btn btn-success">
+							<i class="fa fa-print"></i><b> Print</b>
+						</a>
 					</div>
 				</div>
 			</div>
+		</div>
+	</div>
+
+	<div class="box box-info">
+		<div class="box-header with-border">
+			<h3 class="box-title"><i class="fa fa-book"></i> Informasi Jurnal</h3>
+		</div>
+		<div class="box-body">
+			<?php if (!empty($jurnal['details'])) : ?>
+				<?php if (!empty($jurnal['headers'])) : ?>
+					<div class="row" style="margin-bottom: 10px;">
+						<?php foreach ($jurnal['headers'] as $jh) : ?>
+							<div class="col-sm-4">
+								<strong>No. Jurnal:</strong> <?= htmlspecialchars($jh->nomor) ?>
+							</div>
+							<div class="col-sm-4">
+								<strong>Tanggal Jurnal:</strong> <?= !empty($jh->tgl) ? date('d-m-Y', strtotime($jh->tgl)) : '-' ?>
+							</div>
+							<div class="col-sm-4">
+								<strong>Total:</strong> <?= number_format((float) $jh->jml) ?>
+							</div>
+						<?php endforeach; ?>
+					</div>
+				<?php endif; ?>
+				<div class="table-responsive">
+					<table class="table table-bordered table-striped">
+						<thead>
+							<tr class="bg-blue">
+								<th class="text-center" width="5%">#</th>
+								<th width="14%">No. Jurnal</th>
+								<th width="12%">No. Perkiraan</th>
+								<th width="20%">Nama Perkiraan</th>
+								<th width="23%">Keterangan</th>
+								<th width="10%">No. Reff</th>
+								<th class="text-right" width="8%">Debet</th>
+								<th class="text-right" width="8%">Kredit</th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php
+							$jn = 0;
+							$tot_debet = 0;
+							$tot_kredit = 0;
+							foreach ($jurnal['details'] as $jd) :
+								$jn++;
+								$tot_debet += (float) $jd->debet;
+								$tot_kredit += (float) $jd->kredit;
+							?>
+								<tr>
+									<td class="text-center"><?= $jn ?></td>
+									<td><?= htmlspecialchars($jd->nomor) ?></td>
+									<td><?= htmlspecialchars($jd->no_perkiraan) ?></td>
+									<td><?= htmlspecialchars($jd->nama_perkiraan) ?></td>
+									<td><?= htmlspecialchars($jd->keterangan) ?></td>
+									<td><?= htmlspecialchars($jd->no_reff) ?></td>
+									<td class="text-right"><?= number_format((float) $jd->debet) ?></td>
+									<td class="text-right"><?= number_format((float) $jd->kredit) ?></td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+						<tfoot>
+							<tr style="font-weight: bold; background: #f9f9f9;">
+								<td colspan="6" class="text-right">Total</td>
+								<td class="text-right"><?= number_format($tot_debet) ?></td>
+								<td class="text-right"><?= number_format($tot_kredit) ?></td>
+							</tr>
+						</tfoot>
+					</table>
+				</div>
+			<?php else : ?>
+				<p class="text-muted" style="margin-bottom: 0;">Belum ada data jurnal untuk penerimaan ini.</p>
+			<?php endif; ?>
 		</div>
 	</div>
 </form>

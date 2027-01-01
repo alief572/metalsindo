@@ -323,4 +323,57 @@ class Penerimaan_jurnal_model extends CI_Model
 	{
 		return array('ok' => false, 'message' => $message);
 	}
+
+	/**
+	 * Ambil header & detail jurnal BUM berdasarkan kd_pembayaran untuk halaman view & print.
+	 *
+	 * @param string $kd_bayar
+	 * @return array ['headers' => array, 'details' => array]
+	 */
+	public function get_jurnal_by_pembayaran($kd_bayar)
+	{
+		$kd_bayar = trim((string) $kd_bayar);
+		if ($kd_bayar === '') {
+			return array('headers' => array(), 'details' => array());
+		}
+
+		$headers = $this->db->from('acc_jarh')
+			->group_start()
+			->where('kd_pembayaran', $kd_bayar)
+			->or_where('no_reff', $kd_bayar)
+			->group_end()
+			->where("IFNULL(batal, '0') !=", '1', false)
+			->order_by('tgl', 'DESC')
+			->order_by('nomor', 'DESC')
+			->get()->result();
+
+		$details = array();
+		if (!empty($headers)) {
+			$nomors = array();
+			foreach ($headers as $h) {
+				$nomors[] = $h->nomor;
+			}
+			$details = $this->db->select('j.*, c.nama AS nama_perkiraan')
+				->from('acc_jurnal j')
+				->join('acc_master_coa c', 'c.no_perkiraan = j.no_perkiraan', 'left')
+				->where('j.tipe', 'BUM')
+				->where_in('j.nomor', $nomors)
+				->order_by('j.nomor', 'ASC')
+				->order_by('j.debet', 'DESC')
+				->order_by('j.id', 'ASC')
+				->get()->result();
+		} else {
+			$details = $this->db->select('j.*, c.nama AS nama_perkiraan')
+				->from('acc_jurnal j')
+				->join('acc_master_coa c', 'c.no_perkiraan = j.no_perkiraan', 'left')
+				->where('j.tipe', 'BUM')
+				->where('j.no_reff', $kd_bayar)
+				->order_by('j.nomor', 'ASC')
+				->order_by('j.debet', 'DESC')
+				->order_by('j.id', 'ASC')
+				->get()->result();
+		}
+
+		return array('headers' => $headers, 'details' => $details);
+	}
 }
