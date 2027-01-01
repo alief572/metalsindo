@@ -30,6 +30,10 @@ $ENABLE_DELETE  = has_permission('Invoicing.Delete');
 	<!-- /.box-header -->
 	<!-- /.box-header -->
 	<div class="box-body">
+		<div class="alert alert-info" style="margin-bottom: 15px;">
+			<i class="fa fa-info-circle"></i>
+			<strong>Informasi:</strong> Data Delivery Order yang ditampilkan di bawah ini hanya DO yang <strong>sudah di-Confirm DO</strong> pada menu <em>Control DO</em> dan belum dibuatkan invoice (<em>Status Open</em>). Jika DO belum muncul, silakan lakukan konfirmasi DO terlebih dahulu di menu <strong>Control DO</strong>.
+		</div>
 		<table id="example1" class="table table-bordered table-striped">
 			<thead>
 				<tr>

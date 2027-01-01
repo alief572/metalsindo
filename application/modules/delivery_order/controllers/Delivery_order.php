@@ -1557,6 +1557,22 @@ class Delivery_order extends Admin_Controller
 		// print_r($ArrDetail);
 		// exit;
 
+		// Siapkan jurnal JV024 sebelum transaksi DO disimpan
+		$itemsJurnal = array_merge(
+			!empty($ArrDetail) ? $ArrDetail : array(),
+			!empty($ArrDetail2) ? $ArrDetail2 : array()
+		);
+		$this->load->model('delivery_order/Delivery_order_jurnal_model');
+		$prepJurnal = $this->Delivery_order_jurnal_model->siapkan($data, $itemsJurnal);
+		if (!$prepJurnal['ok']) {
+			echo json_encode(array(
+				'pesan'  => $prepJurnal['message'],
+				'code'   => '',
+				'status' => 0,
+			));
+			return;
+		}
+
 		$this->db->trans_start();
 		$this->db->insert('tr_delivery_order', $data);
 		if (!empty($_POST['dp'])) {
@@ -1584,6 +1600,15 @@ class Delivery_order extends Admin_Controller
 				'code' 	=> $code,
 				'status'	=> 1
 			);
+			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
+				$resJurnal = $this->Delivery_order_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				if (!$resJurnal['ok']) {
+					log_message('error', 'Jurnal JV024 Delivery Order ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = 'Delivery Order berhasil disimpan, tetapi jurnal JV024 gagal dibuat: ' . $resJurnal['message'];
+				} elseif ($resJurnal['nomor'] !== '') {
+					$status['pesan'] = 'Delivery Order berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+				}
+			}
 		}
 
 		echo json_encode($status);
@@ -1776,6 +1801,22 @@ class Delivery_order extends Admin_Controller
 		// print_r($ArrDetail);
 		// exit;
 
+		// Siapkan jurnal JV024 sebelum transaksi DO disimpan
+		$itemsJurnal = array_merge(
+			!empty($ArrDetail) ? $ArrDetail : array(),
+			!empty($ArrDetail2) ? $ArrDetail2 : array()
+		);
+		$this->load->model('delivery_order/Delivery_order_jurnal_model');
+		$prepJurnal = $this->Delivery_order_jurnal_model->siapkan($data, $itemsJurnal);
+		if (!$prepJurnal['ok']) {
+			echo json_encode(array(
+				'pesan'  => $prepJurnal['message'],
+				'code'   => '',
+				'status' => 0,
+			));
+			return;
+		}
+
 		$this->db->trans_start();
 		$this->db->where('id_delivery_order', $id_delivery);
 		$this->db->update('tr_delivery_order', $data);
@@ -1885,6 +1926,22 @@ class Delivery_order extends Admin_Controller
 		// exit();
 
 		// exit;
+		// Siapkan jurnal JV024 sebelum transaksi DO disimpan
+		$itemsJurnal = array_merge(
+			!empty($ArrDetail) ? $ArrDetail : array(),
+			!empty($ArrDetail2) ? $ArrDetail2 : array()
+		);
+		$this->load->model('delivery_order/Delivery_order_jurnal_model');
+		$prepJurnal = $this->Delivery_order_jurnal_model->siapkan($data, $itemsJurnal);
+		if (!$prepJurnal['ok']) {
+			echo json_encode(array(
+				'pesan'  => $prepJurnal['message'],
+				'code'   => '',
+				'status' => 0,
+			));
+			return;
+		}
+
 		$this->db->trans_start();
 		$this->db->where("id_delivery_order", $id);
 		$this->db->update("tr_delivery_order", $data);
@@ -3048,6 +3105,22 @@ class Delivery_order extends Admin_Controller
 		}
 
 
+		// Siapkan jurnal JV024 sebelum transaksi DO disimpan
+		$itemsJurnal = array_merge(
+			!empty($ArrDetail) ? $ArrDetail : array(),
+			!empty($ArrDetail2) ? $ArrDetail2 : array()
+		);
+		$this->load->model('delivery_order/Delivery_order_jurnal_model');
+		$prepJurnal = $this->Delivery_order_jurnal_model->siapkan($data, $itemsJurnal);
+		if (!$prepJurnal['ok']) {
+			echo json_encode(array(
+				'pesan'  => $prepJurnal['message'],
+				'code'   => '',
+				'status' => 0,
+			));
+			return;
+		}
+
 		$this->db->trans_start();
 		$this->db->insert('tr_delivery_order', $data);
 		if (!empty($_POST['dp'])) {
@@ -3080,6 +3153,15 @@ class Delivery_order extends Admin_Controller
 				'code' 	=> $code,
 				'status'	=> 1
 			);
+			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
+				$resJurnal = $this->Delivery_order_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				if (!$resJurnal['ok']) {
+					log_message('error', 'Jurnal JV024 Delivery Order ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = 'Delivery Order berhasil disimpan, tetapi jurnal JV024 gagal dibuat: ' . $resJurnal['message'];
+				} elseif ($resJurnal['nomor'] !== '') {
+					$status['pesan'] = 'Delivery Order berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+				}
+			}
 		}
 
 		echo json_encode($status);

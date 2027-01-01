@@ -163,6 +163,26 @@ class Control_do extends Admin_Controller
         $post = $this->input->post();
         $do_detail = $this->control_do_model->do_detail($post['id_do']);
 
+        $itemsJurnal = [];
+        $no_j = 0;
+        foreach ($do_detail as $item_do_detail) {
+            $no_j++;
+            if (!isset($post['detail'][$no_j])) continue;
+            $itemsJurnal[] = [
+                'id_stock'    => $item_do_detail->id_stock,
+                'id_material' => $item_do_detail->id_material,
+                'nm_material' => $item_do_detail->nm_material,
+                'qty_in'      => (float) str_replace(',', '', $post['detail'][$no_j]['qty_in']),
+            ];
+        }
+
+        $this->load->model('control_do/Control_do_jurnal_model');
+        $prepJurnal = $this->Control_do_jurnal_model->siapkan($post['id_do'], $itemsJurnal);
+        if (!$prepJurnal['ok']) {
+            echo json_encode(['status' => 0, 'msg' => $prepJurnal['message']]);
+            return;
+        }
+
         $this->db->trans_begin();
 
         try {
@@ -273,6 +293,16 @@ class Control_do extends Admin_Controller
                 $response = ['status' => 1, 'msg' => 'DO Berhasil Dikonfirmasi!'];
 
                 $this->control_do_model->kartu_stock($post['id_do']);
+
+                if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
+                    $resJurnal = $this->Control_do_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+                    if (!$resJurnal['ok']) {
+                        log_message('error', 'Jurnal JV025 Confirm DO ' . $post['id_do'] . ': ' . $resJurnal['message']);
+                        $response['msg'] = 'DO Berhasil Dikonfirmasi, tetapi jurnal JV025 gagal dibuat: ' . $resJurnal['message'];
+                    } elseif ($resJurnal['nomor'] !== '') {
+                        $response['msg'] = 'DO Berhasil Dikonfirmasi! Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+                    }
+                }
             }
         } catch (Exception $e) {
             $this->db->trans_rollback();
