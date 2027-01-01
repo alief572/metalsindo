@@ -51,6 +51,35 @@ class Wt_invoicing extends Admin_Controller
 		$this->template->render('index_invoice');
 	}
 
+	public function view_invoice($no_invoice = null)
+	{
+		$this->auth->restrict($this->viewPermission);
+		if (empty($no_invoice)) {
+			$no_invoice = $this->uri->segment(3);
+		}
+
+		$header = $this->db->select('a.*, b.name_customer, c.nama_top')
+			->from('tr_invoice a')
+			->join('master_customers b', 'b.id_customer = a.id_customer', 'left')
+			->join('ms_top c', 'c.id_top = a.top', 'left')
+			->where('a.no_invoice', $no_invoice)
+			->limit(1)
+			->get()->row();
+
+		$detail = $this->db->where('no_invoice', $no_invoice)->get('tr_invoice_detail')->result();
+		$jurnal = $this->Wt_invoicing_model->get_jurnal_by_invoice($no_invoice);
+
+		$this->template->page_icon('fa fa-file-text-o');
+		$this->template->set([
+			'no_invoice' => $no_invoice,
+			'header'     => $header,
+			'detail'     => $detail,
+			'jurnal'     => $jurnal,
+		]);
+		$this->template->title('View Invoice');
+		$this->template->render('view_invoice');
+	}
+
 	public function index_proforma()
 	{
 		$this->auth->restrict($this->viewPermission);
@@ -490,14 +519,27 @@ class Wt_invoicing extends Admin_Controller
 				'nilai_ppn'     => str_replace(',', '', isset($post['totalppn']) ? $post['totalppn'] : 0),
 				'nilai_invoice' => str_replace(',', '', isset($post['nilai_tagih']) ? $post['nilai_tagih'] : 0),
 			));
-			if (!$prepJurnal['ok']) {
-				echo json_encode(array(
-					'pesan'  => $prepJurnal['message'],
-					'code'   => $code,
-					'status' => 0,
-				));
-				return;
-			}
+		} else {
+			$this->load->model('wt_invoicing/Wt_invoicing_do_jurnal_model');
+			$prepJurnal = $this->Wt_invoicing_do_jurnal_model->siapkan(array(
+				'no_invoice'    => $code,
+				'no_surat'      => $no_surat,
+				'tgl_invoice'   => isset($post['tanggal']) ? $post['tanggal'] : date('Y-m-d'),
+				'id_customer'   => isset($post['id_customer']) ? $post['id_customer'] : '',
+				'id_do'         => isset($post['id_do']) ? $post['id_do'] : '',
+				'total'         => str_replace(',', '', isset($post['total']) ? $post['total'] : 0),
+				'dpp'           => str_replace(',', '', isset($post['dpp']) ? $post['dpp'] : 0),
+				'nilai_ppn'     => str_replace(',', '', isset($post['totalppn']) ? $post['totalppn'] : 0),
+				'nilai_invoice' => str_replace(',', '', isset($post['nilai_tagih']) ? $post['nilai_tagih'] : 0),
+			));
+		}
+		if (!empty($prepJurnal) && !$prepJurnal['ok']) {
+			echo json_encode(array(
+				'pesan'  => $prepJurnal['message'],
+				'code'   => $code,
+				'status' => 0,
+			));
+			return;
 		}
 
 		$this->db->trans_begin();
@@ -671,13 +713,16 @@ class Wt_invoicing extends Admin_Controller
 				'status'	=> 1
 			);
 			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
-				$resJurnal = $this->Wt_invoicing_dp_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				$jurnalModel = $is_invoice_dp ? $this->Wt_invoicing_dp_jurnal_model : $this->Wt_invoicing_do_jurnal_model;
+				$kodeTpl     = $is_invoice_dp ? 'JV023' : 'JV026';
+				$labelInv    = $is_invoice_dp ? 'Invoice Uang Muka' : 'Invoice';
+				$resJurnal   = $jurnalModel->simpan($prepJurnal, $this->auth->user_id());
 				if (!$resJurnal['ok']) {
-					log_message('error', 'Jurnal JV023 Invoice DP ' . $code . ': ' . $resJurnal['message']);
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan, tetapi jurnal JV023 gagal dibuat: ' . $resJurnal['message'];
+					log_message('error', 'Jurnal ' . $kodeTpl . ' ' . $labelInv . ' ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = $labelInv . ' berhasil disimpan, tetapi jurnal ' . $kodeTpl . ' gagal dibuat: ' . $resJurnal['message'];
 				} elseif ($resJurnal['nomor'] !== '') {
 					$this->db->where('no_invoice', $code)->update('tr_invoice', array('status_jurnal' => 'CLS'));
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+					$status['pesan'] = $labelInv . ' berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
 				}
 			}
 		}
@@ -867,13 +912,16 @@ class Wt_invoicing extends Admin_Controller
 				'status'	=> 1
 			);
 			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
-				$resJurnal = $this->Wt_invoicing_dp_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				$jurnalModel = $is_invoice_dp ? $this->Wt_invoicing_dp_jurnal_model : $this->Wt_invoicing_do_jurnal_model;
+				$kodeTpl     = $is_invoice_dp ? 'JV023' : 'JV026';
+				$labelInv    = $is_invoice_dp ? 'Invoice Uang Muka' : 'Invoice';
+				$resJurnal   = $jurnalModel->simpan($prepJurnal, $this->auth->user_id());
 				if (!$resJurnal['ok']) {
-					log_message('error', 'Jurnal JV023 Invoice DP ' . $code . ': ' . $resJurnal['message']);
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan, tetapi jurnal JV023 gagal dibuat: ' . $resJurnal['message'];
+					log_message('error', 'Jurnal ' . $kodeTpl . ' ' . $labelInv . ' ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = $labelInv . ' berhasil disimpan, tetapi jurnal ' . $kodeTpl . ' gagal dibuat: ' . $resJurnal['message'];
 				} elseif ($resJurnal['nomor'] !== '') {
 					$this->db->where('no_invoice', $code)->update('tr_invoice', array('status_jurnal' => 'CLS'));
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+					$status['pesan'] = $labelInv . ' berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
 				}
 			}
 		}
@@ -1041,13 +1089,16 @@ class Wt_invoicing extends Admin_Controller
 				'status'	=> 1
 			);
 			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
-				$resJurnal = $this->Wt_invoicing_dp_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				$jurnalModel = $is_invoice_dp ? $this->Wt_invoicing_dp_jurnal_model : $this->Wt_invoicing_do_jurnal_model;
+				$kodeTpl     = $is_invoice_dp ? 'JV023' : 'JV026';
+				$labelInv    = $is_invoice_dp ? 'Invoice Uang Muka' : 'Invoice';
+				$resJurnal   = $jurnalModel->simpan($prepJurnal, $this->auth->user_id());
 				if (!$resJurnal['ok']) {
-					log_message('error', 'Jurnal JV023 Invoice DP ' . $code . ': ' . $resJurnal['message']);
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan, tetapi jurnal JV023 gagal dibuat: ' . $resJurnal['message'];
+					log_message('error', 'Jurnal ' . $kodeTpl . ' ' . $labelInv . ' ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = $labelInv . ' berhasil disimpan, tetapi jurnal ' . $kodeTpl . ' gagal dibuat: ' . $resJurnal['message'];
 				} elseif ($resJurnal['nomor'] !== '') {
 					$this->db->where('no_invoice', $code)->update('tr_invoice', array('status_jurnal' => 'CLS'));
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+					$status['pesan'] = $labelInv . ' berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
 				}
 			}
 		}
@@ -1213,13 +1264,16 @@ class Wt_invoicing extends Admin_Controller
 				'status'	=> 1
 			);
 			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
-				$resJurnal = $this->Wt_invoicing_dp_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				$jurnalModel = $is_invoice_dp ? $this->Wt_invoicing_dp_jurnal_model : $this->Wt_invoicing_do_jurnal_model;
+				$kodeTpl     = $is_invoice_dp ? 'JV023' : 'JV026';
+				$labelInv    = $is_invoice_dp ? 'Invoice Uang Muka' : 'Invoice';
+				$resJurnal   = $jurnalModel->simpan($prepJurnal, $this->auth->user_id());
 				if (!$resJurnal['ok']) {
-					log_message('error', 'Jurnal JV023 Invoice DP ' . $code . ': ' . $resJurnal['message']);
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan, tetapi jurnal JV023 gagal dibuat: ' . $resJurnal['message'];
+					log_message('error', 'Jurnal ' . $kodeTpl . ' ' . $labelInv . ' ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = $labelInv . ' berhasil disimpan, tetapi jurnal ' . $kodeTpl . ' gagal dibuat: ' . $resJurnal['message'];
 				} elseif ($resJurnal['nomor'] !== '') {
 					$this->db->where('no_invoice', $code)->update('tr_invoice', array('status_jurnal' => 'CLS'));
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+					$status['pesan'] = $labelInv . ' berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
 				}
 			}
 		}
@@ -1390,13 +1444,16 @@ class Wt_invoicing extends Admin_Controller
 				'status'	=> 1
 			);
 			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
-				$resJurnal = $this->Wt_invoicing_dp_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				$jurnalModel = $is_invoice_dp ? $this->Wt_invoicing_dp_jurnal_model : $this->Wt_invoicing_do_jurnal_model;
+				$kodeTpl     = $is_invoice_dp ? 'JV023' : 'JV026';
+				$labelInv    = $is_invoice_dp ? 'Invoice Uang Muka' : 'Invoice';
+				$resJurnal   = $jurnalModel->simpan($prepJurnal, $this->auth->user_id());
 				if (!$resJurnal['ok']) {
-					log_message('error', 'Jurnal JV023 Invoice DP ' . $code . ': ' . $resJurnal['message']);
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan, tetapi jurnal JV023 gagal dibuat: ' . $resJurnal['message'];
+					log_message('error', 'Jurnal ' . $kodeTpl . ' ' . $labelInv . ' ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = $labelInv . ' berhasil disimpan, tetapi jurnal ' . $kodeTpl . ' gagal dibuat: ' . $resJurnal['message'];
 				} elseif ($resJurnal['nomor'] !== '') {
 					$this->db->where('no_invoice', $code)->update('tr_invoice', array('status_jurnal' => 'CLS'));
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+					$status['pesan'] = $labelInv . ' berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
 				}
 			}
 		}
@@ -1578,13 +1635,16 @@ class Wt_invoicing extends Admin_Controller
 				'status'	=> 1
 			);
 			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
-				$resJurnal = $this->Wt_invoicing_dp_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				$jurnalModel = $is_invoice_dp ? $this->Wt_invoicing_dp_jurnal_model : $this->Wt_invoicing_do_jurnal_model;
+				$kodeTpl     = $is_invoice_dp ? 'JV023' : 'JV026';
+				$labelInv    = $is_invoice_dp ? 'Invoice Uang Muka' : 'Invoice';
+				$resJurnal   = $jurnalModel->simpan($prepJurnal, $this->auth->user_id());
 				if (!$resJurnal['ok']) {
-					log_message('error', 'Jurnal JV023 Invoice DP ' . $code . ': ' . $resJurnal['message']);
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan, tetapi jurnal JV023 gagal dibuat: ' . $resJurnal['message'];
+					log_message('error', 'Jurnal ' . $kodeTpl . ' ' . $labelInv . ' ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = $labelInv . ' berhasil disimpan, tetapi jurnal ' . $kodeTpl . ' gagal dibuat: ' . $resJurnal['message'];
 				} elseif ($resJurnal['nomor'] !== '') {
 					$this->db->where('no_invoice', $code)->update('tr_invoice', array('status_jurnal' => 'CLS'));
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+					$status['pesan'] = $labelInv . ' berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
 				}
 			}
 		}
@@ -1666,13 +1726,16 @@ class Wt_invoicing extends Admin_Controller
 				'status'	=> 1
 			);
 			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
-				$resJurnal = $this->Wt_invoicing_dp_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				$jurnalModel = $is_invoice_dp ? $this->Wt_invoicing_dp_jurnal_model : $this->Wt_invoicing_do_jurnal_model;
+				$kodeTpl     = $is_invoice_dp ? 'JV023' : 'JV026';
+				$labelInv    = $is_invoice_dp ? 'Invoice Uang Muka' : 'Invoice';
+				$resJurnal   = $jurnalModel->simpan($prepJurnal, $this->auth->user_id());
 				if (!$resJurnal['ok']) {
-					log_message('error', 'Jurnal JV023 Invoice DP ' . $code . ': ' . $resJurnal['message']);
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan, tetapi jurnal JV023 gagal dibuat: ' . $resJurnal['message'];
+					log_message('error', 'Jurnal ' . $kodeTpl . ' ' . $labelInv . ' ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = $labelInv . ' berhasil disimpan, tetapi jurnal ' . $kodeTpl . ' gagal dibuat: ' . $resJurnal['message'];
 				} elseif ($resJurnal['nomor'] !== '') {
 					$this->db->where('no_invoice', $code)->update('tr_invoice', array('status_jurnal' => 'CLS'));
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+					$status['pesan'] = $labelInv . ' berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
 				}
 			}
 		}
@@ -1931,13 +1994,16 @@ class Wt_invoicing extends Admin_Controller
 				'status'	=> 1
 			);
 			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
-				$resJurnal = $this->Wt_invoicing_dp_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				$jurnalModel = $is_invoice_dp ? $this->Wt_invoicing_dp_jurnal_model : $this->Wt_invoicing_do_jurnal_model;
+				$kodeTpl     = $is_invoice_dp ? 'JV023' : 'JV026';
+				$labelInv    = $is_invoice_dp ? 'Invoice Uang Muka' : 'Invoice';
+				$resJurnal   = $jurnalModel->simpan($prepJurnal, $this->auth->user_id());
 				if (!$resJurnal['ok']) {
-					log_message('error', 'Jurnal JV023 Invoice DP ' . $code . ': ' . $resJurnal['message']);
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan, tetapi jurnal JV023 gagal dibuat: ' . $resJurnal['message'];
+					log_message('error', 'Jurnal ' . $kodeTpl . ' ' . $labelInv . ' ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = $labelInv . ' berhasil disimpan, tetapi jurnal ' . $kodeTpl . ' gagal dibuat: ' . $resJurnal['message'];
 				} elseif ($resJurnal['nomor'] !== '') {
 					$this->db->where('no_invoice', $code)->update('tr_invoice', array('status_jurnal' => 'CLS'));
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+					$status['pesan'] = $labelInv . ' berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
 				}
 			}
 		}
@@ -2094,13 +2160,16 @@ class Wt_invoicing extends Admin_Controller
 				'status'	=> 1
 			);
 			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
-				$resJurnal = $this->Wt_invoicing_dp_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				$jurnalModel = $is_invoice_dp ? $this->Wt_invoicing_dp_jurnal_model : $this->Wt_invoicing_do_jurnal_model;
+				$kodeTpl     = $is_invoice_dp ? 'JV023' : 'JV026';
+				$labelInv    = $is_invoice_dp ? 'Invoice Uang Muka' : 'Invoice';
+				$resJurnal   = $jurnalModel->simpan($prepJurnal, $this->auth->user_id());
 				if (!$resJurnal['ok']) {
-					log_message('error', 'Jurnal JV023 Invoice DP ' . $code . ': ' . $resJurnal['message']);
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan, tetapi jurnal JV023 gagal dibuat: ' . $resJurnal['message'];
+					log_message('error', 'Jurnal ' . $kodeTpl . ' ' . $labelInv . ' ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = $labelInv . ' berhasil disimpan, tetapi jurnal ' . $kodeTpl . ' gagal dibuat: ' . $resJurnal['message'];
 				} elseif ($resJurnal['nomor'] !== '') {
 					$this->db->where('no_invoice', $code)->update('tr_invoice', array('status_jurnal' => 'CLS'));
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+					$status['pesan'] = $labelInv . ' berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
 				}
 			}
 		}
@@ -2168,13 +2237,16 @@ class Wt_invoicing extends Admin_Controller
 				'status'	=> 1
 			);
 			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
-				$resJurnal = $this->Wt_invoicing_dp_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				$jurnalModel = $is_invoice_dp ? $this->Wt_invoicing_dp_jurnal_model : $this->Wt_invoicing_do_jurnal_model;
+				$kodeTpl     = $is_invoice_dp ? 'JV023' : 'JV026';
+				$labelInv    = $is_invoice_dp ? 'Invoice Uang Muka' : 'Invoice';
+				$resJurnal   = $jurnalModel->simpan($prepJurnal, $this->auth->user_id());
 				if (!$resJurnal['ok']) {
-					log_message('error', 'Jurnal JV023 Invoice DP ' . $code . ': ' . $resJurnal['message']);
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan, tetapi jurnal JV023 gagal dibuat: ' . $resJurnal['message'];
+					log_message('error', 'Jurnal ' . $kodeTpl . ' ' . $labelInv . ' ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = $labelInv . ' berhasil disimpan, tetapi jurnal ' . $kodeTpl . ' gagal dibuat: ' . $resJurnal['message'];
 				} elseif ($resJurnal['nomor'] !== '') {
 					$this->db->where('no_invoice', $code)->update('tr_invoice', array('status_jurnal' => 'CLS'));
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+					$status['pesan'] = $labelInv . ' berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
 				}
 			}
 		}
@@ -2355,13 +2427,16 @@ class Wt_invoicing extends Admin_Controller
 				'status'	=> 1
 			);
 			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
-				$resJurnal = $this->Wt_invoicing_dp_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				$jurnalModel = $is_invoice_dp ? $this->Wt_invoicing_dp_jurnal_model : $this->Wt_invoicing_do_jurnal_model;
+				$kodeTpl     = $is_invoice_dp ? 'JV023' : 'JV026';
+				$labelInv    = $is_invoice_dp ? 'Invoice Uang Muka' : 'Invoice';
+				$resJurnal   = $jurnalModel->simpan($prepJurnal, $this->auth->user_id());
 				if (!$resJurnal['ok']) {
-					log_message('error', 'Jurnal JV023 Invoice DP ' . $code . ': ' . $resJurnal['message']);
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan, tetapi jurnal JV023 gagal dibuat: ' . $resJurnal['message'];
+					log_message('error', 'Jurnal ' . $kodeTpl . ' ' . $labelInv . ' ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = $labelInv . ' berhasil disimpan, tetapi jurnal ' . $kodeTpl . ' gagal dibuat: ' . $resJurnal['message'];
 				} elseif ($resJurnal['nomor'] !== '') {
 					$this->db->where('no_invoice', $code)->update('tr_invoice', array('status_jurnal' => 'CLS'));
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+					$status['pesan'] = $labelInv . ' berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
 				}
 			}
 		}
@@ -2428,13 +2503,16 @@ class Wt_invoicing extends Admin_Controller
 				'status'	=> 1
 			);
 			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
-				$resJurnal = $this->Wt_invoicing_dp_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				$jurnalModel = $is_invoice_dp ? $this->Wt_invoicing_dp_jurnal_model : $this->Wt_invoicing_do_jurnal_model;
+				$kodeTpl     = $is_invoice_dp ? 'JV023' : 'JV026';
+				$labelInv    = $is_invoice_dp ? 'Invoice Uang Muka' : 'Invoice';
+				$resJurnal   = $jurnalModel->simpan($prepJurnal, $this->auth->user_id());
 				if (!$resJurnal['ok']) {
-					log_message('error', 'Jurnal JV023 Invoice DP ' . $code . ': ' . $resJurnal['message']);
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan, tetapi jurnal JV023 gagal dibuat: ' . $resJurnal['message'];
+					log_message('error', 'Jurnal ' . $kodeTpl . ' ' . $labelInv . ' ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = $labelInv . ' berhasil disimpan, tetapi jurnal ' . $kodeTpl . ' gagal dibuat: ' . $resJurnal['message'];
 				} elseif ($resJurnal['nomor'] !== '') {
 					$this->db->where('no_invoice', $code)->update('tr_invoice', array('status_jurnal' => 'CLS'));
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+					$status['pesan'] = $labelInv . ' berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
 				}
 			}
 		}
@@ -2501,13 +2579,16 @@ class Wt_invoicing extends Admin_Controller
 				'status'	=> 1
 			);
 			if (!empty($prepJurnal) && empty($prepJurnal['skip'])) {
-				$resJurnal = $this->Wt_invoicing_dp_jurnal_model->simpan($prepJurnal, $this->auth->user_id());
+				$jurnalModel = $is_invoice_dp ? $this->Wt_invoicing_dp_jurnal_model : $this->Wt_invoicing_do_jurnal_model;
+				$kodeTpl     = $is_invoice_dp ? 'JV023' : 'JV026';
+				$labelInv    = $is_invoice_dp ? 'Invoice Uang Muka' : 'Invoice';
+				$resJurnal   = $jurnalModel->simpan($prepJurnal, $this->auth->user_id());
 				if (!$resJurnal['ok']) {
-					log_message('error', 'Jurnal JV023 Invoice DP ' . $code . ': ' . $resJurnal['message']);
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan, tetapi jurnal JV023 gagal dibuat: ' . $resJurnal['message'];
+					log_message('error', 'Jurnal ' . $kodeTpl . ' ' . $labelInv . ' ' . $code . ': ' . $resJurnal['message']);
+					$status['pesan'] = $labelInv . ' berhasil disimpan, tetapi jurnal ' . $kodeTpl . ' gagal dibuat: ' . $resJurnal['message'];
 				} elseif ($resJurnal['nomor'] !== '') {
 					$this->db->where('no_invoice', $code)->update('tr_invoice', array('status_jurnal' => 'CLS'));
-					$status['pesan'] = 'Invoice Uang Muka berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
+					$status['pesan'] = $labelInv . ' berhasil disimpan. Jurnal ' . $resJurnal['nomor'] . ' dibuat.';
 				}
 			}
 		}

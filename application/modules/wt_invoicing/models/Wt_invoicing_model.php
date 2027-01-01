@@ -490,6 +490,10 @@ class Wt_invoicing_model extends BF_Model
         $action .= ' <a class="btn btn-warning btn-sm" href="' . base_url('/wt_invoicing/createDealInvoice/' . $item['id_invoice']) . '" target="_blank" title="Create Invoice" data-no_inquiry="' . $item['no_inquiry'] . '"><i class="fa fa-plus"></i></a> ';
       endif;
 
+      if (has_permission($this->viewPermission) && $item['no_invoice'] != '') :
+        $action .= ' <a class="btn btn-info btn-sm" href="' . base_url('wt_invoicing/view_invoice/' . $item['no_invoice']) . '" title="View Invoice"><i class="fa fa-eye"></i></a> ';
+      endif;
+
       if (has_permission($this->managePermission) && $item['no_invoice'] != '') :
         $action .= ' <a class="btn btn-success btn-sm" href="' . base_url('/wt_invoicing/PrintInvoice/' . $item['no_invoice']) . '" target="_blank" title="Cetak Invoice" data-no_inquiry="' . $item['no_inquiry'] . '"><i class="fa fa-print"></i></a> ';
       endif;
@@ -1111,5 +1115,38 @@ class Wt_invoicing_model extends BF_Model
     return '<a href="' . $url . '" class="btn btn-sm btn-success" style="border-radius:25%;" target="_blank">
               <i class="fa fa-file-excel-o fa-sm"></i>
             </a>';
+  }
+
+  public function get_jurnal_by_invoice($no_invoice)
+  {
+    $no_invoice = trim((string) $no_invoice);
+    if ($no_invoice === '') {
+      return ['headers' => [], 'details' => []];
+    }
+
+    $details = $this->db->select('j.*, c.nama AS nama_perkiraan')
+      ->from('acc_jurnal j')
+      ->join('acc_master_coa c', 'c.no_perkiraan = j.no_perkiraan', 'left')
+      ->where('j.tipe', 'JV')
+      ->where('j.no_reff', $no_invoice)
+      ->order_by('j.nomor', 'ASC')
+      ->order_by('j.debet', 'DESC')
+      ->order_by('j.id', 'ASC')
+      ->get()->result();
+
+    $headers = [];
+    if (!empty($details)) {
+      $nomors = [];
+      foreach ($details as $d) {
+        $nomors[$d->nomor] = true;
+      }
+      $headers = $this->db->from('acc_javh')
+        ->where_in('nomor', array_keys($nomors))
+        ->order_by('tgl', 'DESC')
+        ->order_by('nomor', 'DESC')
+        ->get()->result();
+    }
+
+    return ['headers' => $headers, 'details' => $details];
   }
 }
