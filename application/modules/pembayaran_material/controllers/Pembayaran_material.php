@@ -3168,7 +3168,6 @@ class Pembayaran_material extends Admin_Controller
 		$hutang_idr    = 0;
 		$debet_per_coa = []; // [coa => ['valas' => x, 'idr' => y]], baris Debet param 1
 		$rows = $this->db
-			->select('id, no_doc, tipe, jumlah, total_pph, tipe_pph')
 			->where_in('id', explode(',', $post['id_payment']))
 			->get('payment_approve')
 			->result();
@@ -3204,20 +3203,29 @@ class Pembayaran_material extends Admin_Controller
 		}
 		foreach ($rows as $row) {
 			$kurs_invoice = 1;
+			$get_inv      = null;
 			if (!$is_idr) {
 				// Kurs invoice dari Receive Invoice; bila tidak tercatat, pakai kurs payment (selisih 0)
 				$kurs_invoice = $kurs_payment;
-				$get_inv = $this->db->select('kurs')->get_where('tr_invoice_po', ['id' => $row->no_doc])->row();
+				$get_inv = $this->db->select('kurs, total_invoice')->get_where('tr_invoice_po', ['id' => $row->no_doc])->row();
 				if (!empty($get_inv) && $get_inv->kurs > 1) {
 					$kurs_invoice = $get_inv->kurs;
 				}
 			}
-			$hutang_valas += $row->jumlah;
-			$hutang_idr   += $row->jumlah * $kurs_invoice;
+			$nilai_dok = (float) $row->jumlah;
+			if (!$is_idr) {
+				if (isset($row->nilai_valas) && (float) $row->nilai_valas > 0) {
+					$nilai_dok = (float) $row->nilai_valas;
+				} elseif (!empty($get_inv) && $kurs_invoice > 1 && (float) $get_inv->total_invoice > 0 && $nilai_dok > ((float) $get_inv->total_invoice * 1.5)) {
+					$nilai_dok = round($nilai_dok / $kurs_invoice, 2);
+				}
+			}
+			$hutang_valas += $nilai_dok;
+			$hutang_idr   += $nilai_dok * $kurs_invoice;
 			// Dokumen expense: debet ke COA yang dipilih di detail expense; lainnya ke COA hutang template
-			$alokasi = ($row->tipe == 'expense') ? $this->_alokasi_coa_expense($row->no_doc, $row->jumlah) : [];
+			$alokasi = ($row->tipe == 'expense') ? $this->_alokasi_coa_expense($row->no_doc, $nilai_dok) : [];
 			if (empty($alokasi)) {
-				$alokasi = [$template[1]->no_perkiraan => (float) $row->jumlah];
+				$alokasi = [$template[1]->no_perkiraan => $nilai_dok];
 			}
 			foreach ($alokasi as $coa_debet => $nilai_valas) {
 				if (!isset($debet_per_coa[$coa_debet])) {

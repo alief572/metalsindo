@@ -377,6 +377,14 @@ class Purchase_order_payment extends Admin_Controller
         $persen_top   = (float) $get_top['progress'];
         $cur          = strtoupper($get_po['matauang'] ?: 'IDR');
         $kurs         = ($cur === 'IDR') ? 1 : (float) $get_po['nominal_kurs'];
+        if ($cur !== 'IDR' && $kurs <= 0) {
+            foreach ($get_currency as $mc) {
+                if (strtoupper(trim((string) ($mc['kode'] ?? ''))) === $cur && (float) ($mc['kurs'] ?? 0) > 0) {
+                    $kurs = (float) $mc['kurs'];
+                    break;
+                }
+            }
+        }
 
         // DPP (dasar pajak) & PPn otomatis. Yang dibayar ke supplier = nilai + PPn, bukan DPP + PPn
         $dpp = round($nilai_top * 11 / 12, 2);
@@ -747,7 +755,11 @@ class Purchase_order_payment extends Admin_Controller
         $src        = $post['src'] ?? 'nm';    // 'nm' atau 'mat'
         $no_surat   = $post['nomor_po'];        // no_surat PO atau id_incoming (inc)
         $cur        = strtoupper(trim((string) ($post['currency'] ?? ''))) ?: 'IDR'; // kosong = IDR (kurs 1)
-        $kurs       = ($cur === 'IDR') ? 1 : (float) str_replace(',', '', $post['kurs'] ?? 1);
+        $kurs       = ($cur === 'IDR') ? 1 : (float) str_replace(',', '', $post['kurs'] ?? 0);
+        if ($cur !== 'IDR' && $kurs <= 0) {
+            echo json_encode(['status' => 0, 'pesan' => 'Kurs invoice wajib diisi lebih dari 0.']);
+            return;
+        }
 
         // Nilai invoice sudah dihitung di front-end, kita re-kalkulasi untuk keamanan
         $nilai = (float) str_replace(',', '', $post['nilai_net'] ?? 0);

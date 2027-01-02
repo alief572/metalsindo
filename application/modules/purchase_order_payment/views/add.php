@@ -25,11 +25,11 @@
             <input type="text" name="currency" class="form-control input-sm" readonly value="<?= $cur ?>">
         </div>
         <div class="form-group">
-            <label>Kurs</label>
-            <input type="text" class="form-control input-sm text-right" readonly
-                value="<?= number_format($kurs, 2, ',', '.') ?>">
-            <!-- nilai mentah: save_invoice hanya membuang koma, format "16.000,00" akan terbaca 16 -->
-            <input type="hidden" name="kurs" value="<?= (float) $kurs ?>">
+            <label>Kurs<?= $cur !== 'IDR' ? ' *' : '' ?></label>
+            <input type="number" name="kurs" id="dp_kurs" class="form-control input-sm text-right"
+                step="any" min="<?= $cur === 'IDR' ? '1' : '0.01' ?>" required
+                <?= $cur === 'IDR' ? 'readonly' : '' ?>
+                value="<?= (float) $kurs ?>">
         </div>
         <div class="form-group">
             <label>Persen Termin DP</label>
@@ -70,9 +70,25 @@
         <?php if ($cur !== 'IDR'): ?>
         <div class="form-group">
             <label>Nilai Rupiah</label>
-            <input type="text" class="form-control input-sm text-right" readonly
+            <input type="text" id="dp_nilai_rupiah" class="form-control input-sm text-right" readonly
                 value="Rp <?= number_format($inv * $kurs, 0, ',', '.') ?>">
         </div>
+        <script>
+        (function() {
+            var invVal = <?= json_encode((float) $inv) ?>;
+            var elKurs = document.getElementById('dp_kurs');
+            var elRp   = document.getElementById('dp_nilai_rupiah');
+            if (elKurs && elRp) {
+                var updateRp = function() {
+                    var k = parseFloat(elKurs.value) || 0;
+                    var rp = Math.round(invVal * k);
+                    elRp.value = 'Rp ' + rp.toLocaleString('id-ID');
+                };
+                elKurs.addEventListener('input', updateRp);
+                elKurs.addEventListener('change', updateRp);
+            }
+        })();
+        </script>
         <?php endif; ?>
     </div>
 </div>

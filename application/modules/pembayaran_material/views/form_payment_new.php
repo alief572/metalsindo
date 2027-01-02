@@ -5,11 +5,18 @@ $nm_supplier = [];
 $tgl_bayar = '';
 $ket_bayar = '';
 $curr = '';
+$default_kurs = 0;
 foreach ($results['result_payment'] as $item) {
 
 	$get_rec_invoice = $this->db->get_where('tr_invoice_po', ['id' => $item->no_doc])->row();
 
 	if (!empty($get_rec_invoice)) {
+		if ($curr === '' && !empty($get_rec_invoice->curr)) {
+			$curr = strtoupper(trim((string) $get_rec_invoice->curr));
+		}
+		if ($default_kurs <= 0 && !empty($get_rec_invoice->kurs) && (float) $get_rec_invoice->kurs > 1) {
+			$default_kurs = (float) $get_rec_invoice->kurs;
+		}
 		if ($get_rec_invoice->src === 'mat') {
 			// Invoice PO Material: supplier tersimpan di tr_invoice_po (tidak ada di tabel PO Non Material)
 			if (!empty($get_rec_invoice->id_supplier)) {
@@ -71,6 +78,16 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 		$get_req_payment = $this->db->get_where('request_payment', ['no_doc' => $item->no_doc])->row();
 
 		$curr = $get_req_payment->currency;
+	} elseif ($curr === '' && !empty($item->currency)) {
+		$curr = strtoupper(trim((string) $item->currency));
+	}
+}
+if ($curr !== '' && $curr !== 'IDR' && $default_kurs <= 0) {
+	foreach ($results['list_mata_uang'] as $mu) {
+		if (strtoupper(trim((string) $mu->kode)) === $curr && !empty($mu->kurs) && (float) $mu->kurs > 0) {
+			$default_kurs = (float) $mu->kurs;
+			break;
+		}
 	}
 }
 ?>
@@ -153,7 +170,7 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 					<td width="15%" style="">Kurs</td>
 					<td width="5%" class="text-center">:</td>
 					<td width="25%">
-						<input type="text" name="kurs_payment" id="" class="form-control form-control-sm text-right auto_num">
+						<input type="text" name="kurs_payment" id="" class="form-control form-control-sm text-right auto_num" value="<?= ($curr !== '' && $curr !== 'IDR' && $default_kurs > 0) ? $default_kurs : '' ?>">
 					</td>
 				</tr>
 				<!-- <tr>
@@ -339,6 +356,16 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 						// 	$nilai_ppn = ($item->jumlah * 11 / 100);
 						// }
 
+						$row_curr = !empty($get_rec_invoice->curr) ? strtoupper(trim((string) $get_rec_invoice->curr)) : strtoupper(trim((string) ($item->currency ?? 'IDR')));
+						$nilai_dokumen = (float) $item->jumlah;
+						if ($row_curr !== '' && $row_curr !== 'IDR') {
+							if (isset($item->nilai_valas) && (float) $item->nilai_valas > 0) {
+								$nilai_dokumen = (float) $item->nilai_valas;
+							} elseif (!empty($get_rec_invoice) && (float) $get_rec_invoice->kurs > 1 && (float) $get_rec_invoice->total_invoice > 0 && $nilai_dokumen > ((float) $get_rec_invoice->total_invoice * 1.5)) {
+								$nilai_dokumen = round($nilai_dokumen / (float) $get_rec_invoice->kurs, 2);
+							}
+						}
+
 						echo '<tr>';
 						echo '<td class="text-center">' . $nm_supplier . '</td>';
 						echo '<td class="text-center">
@@ -348,8 +375,8 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 						' . $item->no_doc . '</td>';
 						echo '<td class="text-right">
 					<input type="hidden" class="jumlah_col_' . $item->id . '">
-					<input type="hidden" class="payment_bank_' . $item->id . '" value="' . $item->jumlah . '">
-					' . number_format($item->jumlah, 2) . '
+					<input type="hidden" class="payment_bank_' . $item->id . '" value="' . $nilai_dokumen . '">
+					' . number_format($nilai_dokumen, 2) . '
 					</td>';
 						echo '<td>';
 						// Value = COA PPh, dipakai di jurnal pembayaran (default PPH 23/26)
@@ -366,12 +393,12 @@ $get_no_surat = $this->db->query("SELECT a.no_surat FROM tr_purchase_order_non_m
 						echo '<input type="text" class="form-control form-control-sm text-right auto_num nilai_pph nilai_pph_' . $item->id . ' change_nilai_pph" name="dt[' . $no . '][nilai_pph]" data-id="' . $item->id . '" value="' . $nilai_pph . '">';
 						echo '</td>';
 						echo '<td class="text-right"><input type="hidden" name="dt[' . $no . '][nilai_ppn]" class="nilai_ppn_' . $item->id . '" value="' . $nilai_ppn . '">' . number_format($nilai_ppn, 2) . '</td>';
-						echo '<td class="text-right payment_col_' . $item->id . '">' . number_format($item->jumlah - $nilai_ppn, 2) . '</td>';
+						echo '<td class="text-right payment_col_' . $item->id . '">' . number_format($nilai_dokumen - $nilai_ppn, 2) . '</td>';
 						echo '</tr>';
 
-						$total_payment += ($item->jumlah - $nilai_ppn);
+						$total_payment += ($nilai_dokumen - $nilai_ppn);
 						$total_ppn += ($nilai_ppn);
-						$total_payment_bank += ($item->jumlah);
+						$total_payment_bank += ($nilai_dokumen);
 						$ttl_bank_charge += ($item->admin_bank);
 
 						$total_pph += $nilai_pph;
